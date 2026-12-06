@@ -4,6 +4,17 @@ import type React from "react"
 import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { AlertTriangle } from "lucide-react"
+import {
+  AUTH_ERROR_CLASS,
+  AUTH_FIELD_CLASS,
+  AUTH_LABEL_CLASS,
+  AUTH_NOTICE_CLASS,
+  AUTH_PANEL_BODY_CLASS,
+  AUTH_PANEL_CLASS,
+  AUTH_PANEL_HEADER_CLASS,
+  AUTH_PRIMARY_BUTTON_CLASS,
+} from "@/components/auth-form-styles"
+import { cn } from "@/lib/utils"
 
 export function AttendanceForm({ sessionId }: { sessionId: string }) {
   const router = useRouter()
@@ -82,10 +93,10 @@ export function AttendanceForm({ sessionId }: { sessionId: string }) {
   // Duplicate state view
   if (isDuplicate) {
     return (
-      <div className="animate-fade-in-up rounded-lg border border-[var(--border)] bg-card p-6 text-center shadow-[0_18px_50px_rgba(45,10,10,0.08)] sm:p-8">
+      <div className={cn(AUTH_PANEL_CLASS, "animate-fade-in-up p-6 text-center sm:p-8")}>
         <div className="mb-6">
-          <div className="mx-auto w-20 h-20 bg-[#FFF3DF] rounded-full flex items-center justify-center mb-4 animate-checkmark">
-            <svg className="w-10 h-10 text-[var(--program-accent)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <div className="mx-auto mb-4 flex h-20 w-20 items-center justify-center rounded-full bg-info/10 animate-checkmark">
+            <svg className="h-10 w-10 text-info" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path
                 strokeLinecap="round"
                 strokeLinejoin="round"
@@ -94,18 +105,15 @@ export function AttendanceForm({ sessionId }: { sessionId: string }) {
               />
             </svg>
           </div>
-          <h2 className="text-xl sm:text-2xl font-bold text-[var(--program-text)] mb-2 font-[family-name:var(--font-poppins)]">
+          <h2 className="mb-2 font-[family-name:var(--font-poppins)] text-xl font-bold text-foreground sm:text-2xl">
             Hare Krishna {userName}!
           </h2>
-          <p className="text-sm text-[var(--muted-foreground)] sm:text-base">
+          <p className="text-sm text-muted-foreground sm:text-base">
             Your attendance has already been marked for today
           </p>
-          <p className="mt-2 text-sm text-[var(--muted-foreground)]">Thank you for attending the session</p>
+          <p className="mt-2 text-sm text-muted-foreground">Thank you for attending the session</p>
         </div>
-        <button
-          onClick={handleMarkAnother}
-          className="inline-flex h-12 w-full items-center justify-center rounded-full bg-[var(--program-primary)] px-6 text-sm font-semibold text-white transition-[background-color,transform] hover:-translate-y-0.5 hover:bg-[var(--program-primary-light)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--program-accent)] sm:w-auto"
-        >
+        <button onClick={handleMarkAnother} className={cn(AUTH_PRIMARY_BUTTON_CLASS, "sm:w-auto")}>
           Mark Another Attendance
         </button>
       </div>
@@ -115,23 +123,20 @@ export function AttendanceForm({ sessionId }: { sessionId: string }) {
   // Success state view
   if (isSuccess) {
     return (
-      <div className="animate-fade-in-up rounded-lg border border-[var(--border)] bg-card p-6 text-center shadow-[0_18px_50px_rgba(45,10,10,0.08)] sm:p-8">
+      <div className={cn(AUTH_PANEL_CLASS, "animate-fade-in-up p-6 text-center sm:p-8")}>
         <div className="mb-6">
-          <div className="mx-auto w-20 h-20 bg-green-100 rounded-full flex items-center justify-center mb-4 animate-checkmark">
-            <svg className="w-12 h-12 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <div className="mx-auto mb-4 flex h-20 w-20 items-center justify-center rounded-full bg-success/10 animate-checkmark">
+            <svg className="h-12 w-12 text-success" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
             </svg>
           </div>
-          <h2 className="text-xl sm:text-2xl font-bold text-[var(--program-text)] mb-2 font-[family-name:var(--font-poppins)]">
+          <h2 className="mb-2 font-[family-name:var(--font-poppins)] text-xl font-bold text-foreground sm:text-2xl">
             Hare Krishna {userName}!
           </h2>
-          <p className="text-green-600 font-medium text-base sm:text-lg">Attendance marked successfully</p>
-          <p className="mt-2 text-sm text-[var(--muted-foreground)]">Thank you for attending the session</p>
+          <p className="text-base font-medium text-success sm:text-lg">Attendance marked successfully</p>
+          <p className="mt-2 text-sm text-muted-foreground">Thank you for attending the session</p>
         </div>
-        <button
-          onClick={handleMarkAnother}
-          className="inline-flex h-12 w-full items-center justify-center rounded-full bg-[var(--program-primary)] px-6 text-sm font-semibold text-white transition-[background-color,transform] hover:-translate-y-0.5 hover:bg-[var(--program-primary-light)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--program-accent)] sm:w-auto"
-        >
+        <button onClick={handleMarkAnother} className={cn(AUTH_PRIMARY_BUTTON_CLASS, "sm:w-auto")}>
           Mark Another Attendance
         </button>
       </div>
@@ -140,35 +145,35 @@ export function AttendanceForm({ sessionId }: { sessionId: string }) {
 
   // Form view
   return (
-    <div className="overflow-hidden rounded-lg border border-[var(--border)] bg-card shadow-[0_18px_50px_rgba(45,10,10,0.08)]">
-      <div className="bg-[var(--program-primary)] px-6 py-5 text-white">
+    <div className={AUTH_PANEL_CLASS}>
+      <div className={AUTH_PANEL_HEADER_CLASS}>
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 bg-white/10 rounded-xl flex items-center justify-center">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/10">
             <span className="text-xl">📱</span>
           </div>
           <div>
-            <h2 className="font-semibold text-lg font-[family-name:var(--font-poppins)]">Quick Check-in</h2>
-            <p className="text-white/70 text-sm">Enter your registered mobile number</p>
+            <h2 className="font-[family-name:var(--font-poppins)] text-lg font-semibold">Quick Check-in</h2>
+            <p className="text-sm text-white/75">Enter your registered mobile number</p>
           </div>
         </div>
       </div>
 
-      <div className="p-6">
+      <div className={AUTH_PANEL_BODY_CLASS}>
         {!sessionId && (
-          <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-800">
+          <div className={cn(AUTH_NOTICE_CLASS, "mb-4")}>
             Please use the session-specific attendance link shared by your coordinator.
           </div>
         )}
         {error && (
-          <div className="mb-4 flex items-start gap-3 rounded-lg border border-red-200 bg-red-50 p-4">
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-red-500" aria-hidden="true" />
-            <p className="text-sm text-red-700">{error}</p>
+          <div className={cn(AUTH_ERROR_CLASS, "mb-4 flex items-start gap-3")} role="alert">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+            <p>{error}</p>
           </div>
         )}
 
         <form onSubmit={handleSubmit} className="space-y-5">
           <div>
-            <label htmlFor="mobile" className="block text-sm font-medium text-[var(--program-text)] mb-2">
+            <label htmlFor="mobile" className={cn(AUTH_LABEL_CLASS, "mb-2")}>
               Mobile Number
             </label>
             <input
@@ -180,21 +185,21 @@ export function AttendanceForm({ sessionId }: { sessionId: string }) {
               onChange={(e) => setMobile(e.target.value.replace(/\D/g, "").slice(0, 10))}
               maxLength={10}
               required
-              className="w-full rounded-lg border border-[var(--input)] bg-white px-4 py-3.5 text-lg text-[var(--program-text)] shadow-sm transition-all placeholder:text-[var(--muted-foreground)]/60 focus:border-[var(--program-accent)] focus:outline-none focus:ring-4 focus:ring-[var(--program-accent)]/15"
+              className={AUTH_FIELD_CLASS}
             />
             {mobile && !isMobileValid && (
-              <p className="text-xs text-red-600 mt-2">Please enter a valid 10-digit number</p>
+              <p className="mt-2 text-xs text-destructive">Please enter a valid 10-digit number</p>
             )}
           </div>
 
           <button
             type="submit"
             disabled={isSubmitting || !isMobileValid || !sessionId}
-            className="inline-flex h-12 w-full items-center justify-center rounded-full bg-[var(--program-accent)] px-5 text-sm font-semibold text-[var(--accent-foreground)] shadow-lg shadow-[var(--program-accent)]/20 transition-[background-color,box-shadow,transform] hover:-translate-y-0.5 hover:bg-[var(--program-accent-dark)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--program-primary)] disabled:cursor-not-allowed disabled:bg-gray-300 disabled:shadow-none disabled:hover:translate-y-0"
+            className={AUTH_PRIMARY_BUTTON_CLASS}
           >
             {isSubmitting ? (
               <span className="flex items-center justify-center gap-2">
-                <svg className="animate-spin h-5 w-5" viewBox="0 0 24 24">
+                <svg className="h-5 w-5 animate-spin" viewBox="0 0 24 24">
                   <circle
                     className="opacity-25"
                     cx="12"
@@ -218,7 +223,7 @@ export function AttendanceForm({ sessionId }: { sessionId: string }) {
           </button>
         </form>
 
-        <p className="mt-4 text-center text-xs text-[var(--muted-foreground)]">New member? Enter your number to register</p>
+        <p className="mt-4 text-center text-xs text-muted-foreground">New member? Enter your number to register</p>
       </div>
     </div>
   )

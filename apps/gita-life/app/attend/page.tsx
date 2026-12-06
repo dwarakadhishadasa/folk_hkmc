@@ -9,14 +9,14 @@ export default async function AttendPage({
   const { session } = await searchParams
 
   return (
-    <div className="min-h-screen bg-[#FFF9F0]">
+    <div className="min-h-screen bg-background">
       <Header />
       <main className="container mx-auto max-w-md px-4 py-6 sm:py-10">
         <div className="text-center mb-6">
-          <h1 className="mb-2 font-[family-name:var(--font-poppins)] text-2xl font-bold text-[var(--program-text)] sm:text-3xl">
+          <h1 className="mb-2 font-[family-name:var(--font-poppins)] text-2xl font-bold text-foreground sm:text-3xl">
             Mark Attendance
           </h1>
-          <p className="text-sm text-[var(--muted-foreground)]">Enter your mobile number to record your attendance</p>
+          <p className="text-sm text-muted-foreground">Enter your mobile number to record your attendance</p>
         </div>
         <AttendanceForm sessionId={session || ""} />
       </main>
