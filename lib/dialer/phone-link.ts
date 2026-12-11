@@ -35,10 +35,10 @@ export function androidDialIntent(phone: string, userAgent: string): string | nu
     return null
   }
 
-  return (
-    "intent://#Intent;action=android.intent.action.DIAL;scheme=tel;" +
-    `data=tel:${digits};S.phone=${digits};end`
-  )
+  // The number belongs in the data URI before `#Intent;`. A `data=` key is
+  // not part of the intent-URI grammar: Android reads it as an extra, rejects
+  // the unknown type, and Chrome silently launches nothing.
+  return `intent:${digits}#Intent;action=android.intent.action.DIAL;scheme=tel;end`
 }
 
 /** The href a call control should carry for this device. */
