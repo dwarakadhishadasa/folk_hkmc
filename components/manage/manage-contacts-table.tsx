@@ -9,7 +9,6 @@ import {
   useMemo,
   useRef,
   useState,
-  useTransition,
 } from "react"
 import { createColumnHelper } from "@tanstack/react-table"
 import type { OnChangeFn, RowSelectionState, Table, TableState } from "@tanstack/react-table"
@@ -71,9 +70,10 @@ import {
   createSavedViewRequest,
   deleteSavedViewRequest,
   markSavedViewUsed,
+  showSavedViewHref,
   updateSavedViewRequest,
 } from "@/components/grid/saved-views-client"
-import { SavedViewsBar, UNSAVED_VIEW_ID, type ViewSaveState } from "@/components/grid/saved-views-bar"
+import { SavedViewsBar, type ViewSaveState } from "@/components/grid/saved-views-bar"
 import { mergeSavedViews } from "@/components/grid/saved-view-types"
 import {
   suggestContactViewName,
@@ -1825,8 +1825,6 @@ const columns = useMemo<GridColumnDef<ManageContact>[]>(() => {
    * chrome until the view's data arrives; this id carries that window.
    */
   const [loadingViewId, setLoadingViewId] = useState<string | null>(null)
-  /** Pending until the opened view is on screen, or its navigation is superseded. */
-  const [viewChanging, startViewChange] = useTransition()
   /** Views deleted here, so a payload read before the delete cannot bring one back. */
   const removedViewIdsRef = useRef<Set<string>>(new Set())
 
@@ -1839,8 +1837,7 @@ const columns = useMemo<GridColumnDef<ManageContact>[]>(() => {
   const activeView = activeViewId
     ? views.find((view) => view.id === activeViewId) ?? null
     : null
-  const viewLoading =
-    viewChanging || (loadingViewId !== null && activeViewId !== loadingViewId)
+  const viewLoading = loadingViewId !== null && activeViewId !== loadingViewId
 
   /**
    * Which view's configuration the URL was last seeded from.
@@ -2010,13 +2007,11 @@ const columns = useMemo<GridColumnDef<ManageContact>[]>(() => {
       setSaveState(options?.loading ? "saving" : "saved")
       markSavedViewUsed(CONTACTS_VIEWS_ENDPOINT, view.id)
 
-      startViewChange(() => {
-        if (mode === "push") {
-          router.push(viewHref(view), { scroll: false })
-        } else {
-          router.replace(viewHref(view), { scroll: false })
-        }
-      })
+      if (options?.loading) {
+        router.push(viewHref(view), { scroll: false })
+      } else {
+        showSavedViewHref(viewHref(view), mode)
+      }
     },
     [flushPendingSave, router, viewHref],
   )
@@ -2055,13 +2050,12 @@ const columns = useMemo<GridColumnDef<ManageContact>[]>(() => {
     const current = searchParams.toString()
 
     if (href !== `${pathname}${current.length > 0 ? `?${current}` : ""}`) {
-      router.replace(href, { scroll: false })
+      showSavedViewHref(href, "replace")
     }
   }, [
     activeViewId,
     pathname,
     payload.scope.programId,
-    router,
     searchParams,
     viewHref,
     views,
@@ -2096,10 +2090,8 @@ const columns = useMemo<GridColumnDef<ManageContact>[]>(() => {
 
     const query = params.toString()
 
-    startViewChange(() => {
-      router.push(query.length > 0 ? `${pathname}?${query}` : pathname, { scroll: false })
-    })
-  }, [flushPendingSave, pathname, router, searchParams])
+    showSavedViewHref(query.length > 0 ? `${pathname}?${query}` : pathname, "push")
+  }, [flushPendingSave, pathname, searchParams])
 
   const createView = useCallback(
     async (name: string, visibility: ContactViewVisibility) => {
@@ -2548,7 +2540,7 @@ const columns = useMemo<GridColumnDef<ManageContact>[]>(() => {
         <SavedViewsBar
           views={views}
           activeView={activeView}
-          loadingViewId={viewLoading ? (selectedViewId ?? UNSAVED_VIEW_ID) : null}
+          loadingViewId={viewLoading ? loadingViewId : null}
           saveState={saveState}
           defaultName={suggestContactViewName(views)}
           onSelectView={selectView}

@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useContext, useEffect, useMemo, useRef, useState, useTransition, createContext } from "react"
+import { useCallback, useContext, useEffect, useMemo, useRef, useState, createContext } from "react"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { createColumnHelper } from "@tanstack/react-table"
 import type {
@@ -38,13 +38,14 @@ import {
 } from "@/components/grid/grid-filter-tree"
 import { gridViewConfigToParams, type GridViewConfig } from "@/components/grid/grid-view-config"
 import { applyGridParams, isGridParamKey } from "@/components/grid/grid-view-state"
-import { SavedViewsBar, UNSAVED_VIEW_ID, type ViewSaveState } from "@/components/grid/saved-views-bar"
+import { SavedViewsBar, type ViewSaveState } from "@/components/grid/saved-views-bar"
 import { useGridRowPosition } from "@/components/grid/grid-row-position"
 import {
   CAMPAIGNS_VIEWS_ENDPOINT,
   createSavedViewRequest,
   deleteSavedViewRequest,
   markSavedViewUsed,
+  showSavedViewHref,
   updateSavedViewRequest,
 } from "@/components/grid/saved-views-client"
 import {
@@ -535,8 +536,6 @@ export function AssignContactsSelect({
    * Mirrors the contacts grid: selected immediately, loader until the URL lands.
    */
   const [loadingViewId, setLoadingViewId] = useState<string | null>(null)
-  /** Pending until the opened view is on screen, or its navigation is superseded. */
-  const [viewChanging, startViewChange] = useTransition()
   /** Views deleted here, so a payload read before the delete cannot bring one back. */
   const removedViewIdsRef = useRef<Set<string>>(new Set())
 
@@ -549,8 +548,7 @@ export function AssignContactsSelect({
   const activeView = activeViewId
     ? views.find((view) => view.id === activeViewId) ?? null
     : null
-  const viewLoading =
-    viewChanging || (loadingViewId !== null && activeViewId !== loadingViewId)
+  const viewLoading = loadingViewId !== null && activeViewId !== loadingViewId
 
   /**
    * Which view's configuration the URL was last seeded from.
@@ -694,13 +692,11 @@ export function AssignContactsSelect({
       setSaveState(options?.loading ? "saving" : "saved")
       markSavedViewUsed(CAMPAIGNS_VIEWS_ENDPOINT, view.id)
 
-      startViewChange(() => {
-        if (mode === "push") {
-          router.push(viewHref(view), { scroll: false })
-        } else {
-          router.replace(viewHref(view), { scroll: false })
-        }
-      })
+      if (options?.loading) {
+        router.push(viewHref(view), { scroll: false })
+      } else {
+        showSavedViewHref(viewHref(view), mode)
+      }
     },
     [flushPendingSave, router, viewHref],
   )
@@ -737,9 +733,9 @@ export function AssignContactsSelect({
     const current = searchParams.toString()
 
     if (href !== `${pathname}${current.length > 0 ? `?${current}` : ""}`) {
-      router.replace(href, { scroll: false })
+      showSavedViewHref(href, "replace")
     }
-  }, [activeViewId, pathname, router, searchParams, viewHref, views])
+  }, [activeViewId, pathname, searchParams, viewHref, views])
 
   const selectView = useCallback(
     (viewId: string) => {
@@ -768,10 +764,8 @@ export function AssignContactsSelect({
     params.delete("view")
     const query = params.toString()
 
-    startViewChange(() => {
-      router.push(query.length > 0 ? `${pathname}?${query}` : pathname, { scroll: false })
-    })
-  }, [flushPendingSave, pathname, router, searchParams])
+    showSavedViewHref(query.length > 0 ? `${pathname}?${query}` : pathname, "push")
+  }, [flushPendingSave, pathname, searchParams])
 
   const createView = useCallback(
     async (name: string, visibility: SavedViewVisibility) => {
@@ -1528,7 +1522,7 @@ export function AssignContactsSelect({
       <SavedViewsBar
         views={views}
         activeView={activeView}
-        loadingViewId={viewLoading ? (selectedViewId ?? UNSAVED_VIEW_ID) : null}
+        loadingViewId={viewLoading ? loadingViewId : null}
         saveState={saveState}
         defaultName={suggestSavedViewName(views)}
         onSelectView={selectView}

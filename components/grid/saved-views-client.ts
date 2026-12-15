@@ -95,3 +95,22 @@ export function markSavedViewUsed(endpoint: string, viewId: string): void {
     keepalive: true,
   }).catch(() => {})
 }
+
+/**
+ * Points the URL at a view without a server round trip.
+ *
+ * A view only rearranges rows the grid already holds, while `router.push` would
+ * read every contact again. Next.js mirrors `pushState` and `replaceState` into
+ * `useSearchParams`, so the grid still follows the URL. It patches them in an
+ * effect of its own that runs after the page's on first load, which is what the
+ * microtask waits for.
+ */
+export function showSavedViewHref(href: string, mode: "push" | "replace") {
+  queueMicrotask(() => {
+    if (mode === "push") {
+      window.history.pushState(null, "", href)
+    } else {
+      window.history.replaceState(null, "", href)
+    }
+  })
+}
