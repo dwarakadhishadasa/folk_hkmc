@@ -3,6 +3,20 @@ import { LoaderCard } from "@/components/loading-veil"
 import { ShimmerEffect } from "./shimmer-effect"
 import { Skeleton, SkeletonText } from "./skeleton"
 
+export function AssignHeaderSkeleton({ name }: { name: string }) {
+  return (
+    <div className="flex items-start gap-4">
+      <Skeleton className="size-10 shrink-0 rounded-full" />
+      <div className="flex h-10 min-w-0 flex-1 items-center gap-3">
+        <p className="min-w-0 flex-1 truncate font-[family-name:var(--font-poppins)] text-[22px] font-semibold leading-tight tracking-tight text-[var(--program-text)]">
+          {name}
+        </p>
+        <Skeleton className="h-9 w-36 shrink-0 rounded-lg" />
+      </div>
+    </div>
+  )
+}
+
 /** The grid waits behind a loader card; the assignment panel beside it shimmers. */
 export function AssignContactsLoading() {
   return (

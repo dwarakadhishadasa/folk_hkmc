@@ -1,0 +1,38 @@
+"use client"
+
+import { useLayoutEffect, useState, type ReactNode } from "react"
+import { createPortal } from "react-dom"
+
+/**
+ * Stands in for the page being opened, from the click until its route commits.
+ *
+ * It covers everything below the app header with the destination's own loading
+ * frame, at the same offset the shell gives its `<main>`, so the real page
+ * replaces it in place. Mount it only in response to an interaction: it reads
+ * `document`.
+ */
+export function DestinationLoading({ children }: { children: ReactNode }) {
+  const [top, setTop] = useState(0)
+
+  useLayoutEffect(() => {
+    const measure = () => {
+      setTop(Math.max(0, document.querySelector("header")?.getBoundingClientRect().bottom ?? 0))
+    }
+
+    measure()
+    window.addEventListener("resize", measure)
+
+    return () => window.removeEventListener("resize", measure)
+  }, [])
+
+  return createPortal(
+    <div
+      data-destination-loading=""
+      className="fixed inset-x-0 bottom-0 z-40 flex flex-col gap-5 overflow-hidden bg-background p-6"
+      style={{ top }}
+    >
+      {children}
+    </div>,
+    document.body,
+  )
+}
