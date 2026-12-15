@@ -44,6 +44,7 @@ import type { Modifier } from "@dnd-kit/core"
 import { GRID_ROW_DRAG_PREFIX } from "@/components/grid/grid-row-drag"
 import { GridHeaderCell } from "@/components/grid/grid-header-cell"
 import { GridPanel, gridPanelKey } from "@/components/grid/grid-panel"
+import { LoaderCard } from "@/components/loading-veil"
 import { GridRow, GRID_BASE_FONT_CLASS, GRID_ROW_HEIGHT } from "@/components/grid/grid-row"
 import {
   GridRowAddControl,
@@ -720,7 +721,7 @@ export interface GridProps<TData extends RowData> {
    * A saved view is being created or switched to and its data is still loading.
    *
    * Mimics the reference product's new-view state: toolbar controls become two
-   * loading pills plus the search glyph, the grid body is blank chrome, and the
+   * loading pills plus the search glyph, the grid body is a loader, and the
    * footer is withheld until the view has loaded.
    */
   viewLoading?: boolean
@@ -2048,9 +2049,9 @@ export function Grid<TData extends RowData>({
           to dnd-kit and never rendered as markup.
         */}
         {viewLoading ? (
-          <p role="status" className="sr-only">
-            Loading view
-          </p>
+          <div className="sticky left-0 flex h-full min-h-[120px] items-center justify-center">
+            <LoaderCard label="Loading view" />
+          </div>
         ) : (
         <DndContext
           id={DND_CONTEXT_ID}

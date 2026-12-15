@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useContext, useEffect, useMemo, useRef, useState, createContext } from "react"
+import { useCallback, useContext, useEffect, useMemo, useRef, useState, useTransition, createContext } from "react"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { createColumnHelper } from "@tanstack/react-table"
 import type {
@@ -38,7 +38,7 @@ import {
 } from "@/components/grid/grid-filter-tree"
 import { gridViewConfigToParams, type GridViewConfig } from "@/components/grid/grid-view-config"
 import { applyGridParams, isGridParamKey } from "@/components/grid/grid-view-state"
-import { SavedViewsBar, type ViewSaveState } from "@/components/grid/saved-views-bar"
+import { SavedViewsBar, UNSAVED_VIEW_ID, type ViewSaveState } from "@/components/grid/saved-views-bar"
 import { useGridRowPosition } from "@/components/grid/grid-row-position"
 import {
   CAMPAIGNS_VIEWS_ENDPOINT,
@@ -535,6 +535,8 @@ export function AssignContactsSelect({
    * Mirrors the contacts grid: selected immediately, loader until the URL lands.
    */
   const [loadingViewId, setLoadingViewId] = useState<string | null>(null)
+  /** Pending until the opened view is on screen, or its navigation is superseded. */
+  const [viewChanging, startViewChange] = useTransition()
   /** Views deleted here, so a payload read before the delete cannot bring one back. */
   const removedViewIdsRef = useRef<Set<string>>(new Set())
 
@@ -547,7 +549,8 @@ export function AssignContactsSelect({
   const activeView = activeViewId
     ? views.find((view) => view.id === activeViewId) ?? null
     : null
-  const viewLoading = loadingViewId !== null && activeViewId !== loadingViewId
+  const viewLoading =
+    viewChanging || (loadingViewId !== null && activeViewId !== loadingViewId)
 
   /**
    * Which view's configuration the URL was last seeded from.
@@ -691,11 +694,13 @@ export function AssignContactsSelect({
       setSaveState(options?.loading ? "saving" : "saved")
       markSavedViewUsed(CAMPAIGNS_VIEWS_ENDPOINT, view.id)
 
-      if (mode === "push") {
-        router.push(viewHref(view), { scroll: false })
-      } else {
-        router.replace(viewHref(view), { scroll: false })
-      }
+      startViewChange(() => {
+        if (mode === "push") {
+          router.push(viewHref(view), { scroll: false })
+        } else {
+          router.replace(viewHref(view), { scroll: false })
+        }
+      })
     },
     [flushPendingSave, router, viewHref],
   )
@@ -763,7 +768,9 @@ export function AssignContactsSelect({
     params.delete("view")
     const query = params.toString()
 
-    router.push(query.length > 0 ? `${pathname}?${query}` : pathname, { scroll: false })
+    startViewChange(() => {
+      router.push(query.length > 0 ? `${pathname}?${query}` : pathname, { scroll: false })
+    })
   }, [flushPendingSave, pathname, router, searchParams])
 
   const createView = useCallback(
@@ -1521,7 +1528,7 @@ export function AssignContactsSelect({
       <SavedViewsBar
         views={views}
         activeView={activeView}
-        loadingViewId={viewLoading ? loadingViewId : null}
+        loadingViewId={viewLoading ? (selectedViewId ?? UNSAVED_VIEW_ID) : null}
         saveState={saveState}
         defaultName={suggestSavedViewName(views)}
         onSelectView={selectView}

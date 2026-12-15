@@ -54,15 +54,18 @@ import {
   type SavedViewVisibility,
 } from "@/components/grid/saved-view-types"
 
+/** Stands for "All contacts" where a view id is expected. */
+export const UNSAVED_VIEW_ID = "unsaved"
+
 export type ViewSaveState = "idle" | "saving" | "saved" | "error"
 
 export interface SavedViewsBarProps {
   views: SavedGridView[]
   activeView: SavedGridView | null
   /**
-   * A view that has been created and selected, whose grid is still loading.
+   * A view that has been selected, or `UNSAVED_VIEW_ID`, whose grid is still loading.
    *
-   * The reference product selects the new view in the sidebar immediately,
+   * The reference product selects the view in the sidebar immediately,
    * before its grid data has arrived; the header keeps the loaded view's name
    * until the load finishes. Kept separate from `activeView` for exactly that
    * split.
@@ -175,7 +178,8 @@ export function SavedViewsBar({
   }, [loadingViewId, views])
 
   const activeLabel = activeView?.name ?? "All contacts"
-  const selectedViewId = loadingViewId ?? activeView?.id ?? null
+  const selectedViewId =
+    loadingViewId === UNSAVED_VIEW_ID ? null : (loadingViewId ?? activeView?.id ?? null)
 
   const run = async (action: () => Promise<void>) => {
     setPending(true)
@@ -338,7 +342,7 @@ export function SavedViewsBar({
 
         <button
           type="button"
-          data-grid-view-list-option="unsaved"
+          data-grid-view-list-option={UNSAVED_VIEW_ID}
           aria-current={selectedViewId === null ? "page" : undefined}
           onClick={onSelectUnsaved}
           className={`flex h-8 w-full items-center gap-2 rounded-[3px] px-2 text-left text-[13px] text-[var(--grid-control-ink)] ${
