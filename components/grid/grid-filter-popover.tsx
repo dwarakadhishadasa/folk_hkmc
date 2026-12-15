@@ -35,7 +35,6 @@ import {
   conditionNode,
   createFilterGroup,
   filterGroupKey,
-  flattenConditions,
   groupNode,
   hasNestedGroups,
   pruneFilterTree,
@@ -171,20 +170,25 @@ export function GridFilterPopover({
     onFilterChange,
   )
 
-  const filteredColumnIds = new Set(
-    flattenConditions(renderedFilter).map((condition) => condition.columnId),
-  )
   const showGroupWidth = hasNestedGroups(renderedFilter)
+
+  /**
+   * The field a new condition opens on: one not filtered yet while any is left,
+   * the identity column first, then column order. A newly added condition is
+   * almost always about finding a person, and the first row otherwise opens on
+   * whatever column happens to sort first.
+   */
+  const defaultField = (tree: GridFilterGroup): GridFilterField | undefined => {
+    const taken = collectColumnIds(tree)
+    const unused = fields.filter((field) => !taken.has(field.id))
+    const candidates = unused.length > 0 ? unused : fields
+
+    return candidates.find((field) => field.primary) ?? candidates[0]
+  }
 
   const addCondition = (parentPath: readonly number[]) => {
     const current = filterRef.current
-    const taken = collectColumnIds(current)
-    const available = fields.filter((field) => !taken.has(field.id))
-
-    // The identity column first, then the rest in column order. A newly added
-    // condition is almost always about finding a person, and the first row
-    // otherwise opens on whatever column happens to sort first.
-    const next = available.find((field) => field.primary) ?? available[0]
+    const next = defaultField(current)
 
     if (!next) {
       return
@@ -199,14 +203,11 @@ export function GridFilterPopover({
   /**
    * A new group is seeded with one empty condition so it is a usable surface on
    * the click rather than a box with only a `+` menu. The default field is the
-   * same one `+ Add condition` would pick. If every column is already used the
-   * group is still added; the operator can remove an existing condition first.
+   * same one `+ Add condition` would pick.
    */
   const addGroup = (parentPath: readonly number[]) => {
     const current = filterRef.current
-    const taken = collectColumnIds(current)
-    const available = fields.filter((field) => !taken.has(field.id))
-    const next = available.find((field) => field.primary) ?? available[0]
+    const next = defaultField(current)
     const group = createFilterGroup(
       "all",
       next ? [conditionNode(emptyCondition(next.id, next.fieldType))] : [],
@@ -316,12 +317,6 @@ export function GridFilterPopover({
     const takesValue = operator?.valueShape !== "none"
     const invalid = isConditionValueInvalid(condition, fieldType)
 
-    // A column some OTHER row already filters on is disabled below. The row's
-    // own column is excluded deliberately: disabling it would grey the value
-    // this row is already showing and block every same-row re-pick.
-    const columnTakenElsewhere = (columnId: string) =>
-      columnId !== condition.columnId && filteredColumnIds.has(columnId)
-
     return (
       <div
         key={`${parentPath.join(".")}-${index}-${condition.columnId}`}
@@ -365,23 +360,8 @@ export function GridFilterPopover({
             <SelectValue placeholder="Choose a field" />
           </SelectTrigger>
           <SelectContent>
-            {/* THIS OPTION LIST IS THE ONLY GATE. `onValueChange` below does
-             * not re-check that the picked column is free, because Radix's
-             * `handleSelect` is `if (!disabled)` — a disabled item never
-             * reaches it. Drop the `disabled` without adding the check there
-             * and this control can build two conditions with one id again.
-             *
-             * Disabled rather than absent: the column is not withdrawn from
-             * view, only marked unavailable, which is what
-             * `grid-header-cell.tsx:216` and `grid-toolbar.tsx:210` do for the
-             * menu items they cannot offer. */}
             {fields.map((entry) => (
-              <SelectItem
-                key={entry.id}
-                value={entry.id}
-                disabled={columnTakenElsewhere(entry.id)}
-                className="text-[13px]"
-              >
+              <SelectItem key={entry.id} value={entry.id} className="text-[13px]">
                 {entry.label}
               </SelectItem>
             ))}

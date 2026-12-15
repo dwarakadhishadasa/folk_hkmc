@@ -17,12 +17,9 @@
  * the popover be one recursive operation, and it is why an existing `f.<colId>`
  * link keeps working — it parses into exactly that degenerate root.
  *
- * **One condition per column, across the whole tree.** The current grid treats
- * `columnId` as a condition's identity (see `grid-filter-operators.ts:60`), so a
- * duplicate would collide on React keys and in the URL writer. Airtable itself
- * allows the same field twice; the grid does not, and grouping does not change
- * that product rule. `filterGroupFromSerialized` drops later duplicates rather
- * than letting a malformed link build one.
+ * **One column may carry several conditions.** "Initial contact is after March"
+ * and "is before June" are two leaves naming one column, so a leaf is identified
+ * by its position in the tree, never by its `columnId`.
  *
  * **An empty group is inert.** `all` over nothing is vacuously true, and `any`
  * over nothing must NOT be false — an empty group the operator just added would
@@ -100,15 +97,20 @@ export function hasNestedGroups(group: GridFilterGroup): boolean {
   return group.children.some((node) => node.type === "group")
 }
 
+/** Whether two conditions anywhere in the tree name the same column. */
+export function hasRepeatedColumns(group: GridFilterGroup): boolean {
+  return collectColumnIds(group).size < flattenConditions(group).length
+}
+
 /**
- * Whether TanStack can evaluate this filter on its own.
+ * Whether this filter has to be evaluated here rather than by TanStack.
  *
  * The table ANDs every `columnFilters` entry and has no notion of groups or of
- * a per-group OR, so anything nested or match-any must be evaluated against the
- * source rows here instead.
+ * a per-group OR. It also records one verdict per column id on each row, so of
+ * two entries for one column only the last would count.
  */
 export function needsManualEvaluation(group: GridFilterGroup): boolean {
-  return group.connective === "any" || hasNestedGroups(group)
+  return group.connective === "any" || hasNestedGroups(group) || hasRepeatedColumns(group)
 }
 
 /** The deepest nested-group level below `group`; a flat group is 0. */
@@ -198,39 +200,6 @@ export function replaceNodeAt(
 
     return { ...target, children }
   })
-}
-
-/** Replaces a condition by column id anywhere in the tree. */
-export function replaceCondition(
-  group: GridFilterGroup,
-  condition: GridFilterCondition,
-): GridFilterGroup {
-  const children = group.children.map((node) => {
-    if (node.type === "group") {
-      return groupNode(replaceCondition(node.group, condition))
-    }
-
-    return node.condition.columnId === condition.columnId ? conditionNode(condition) : node
-  })
-
-  return { ...group, children }
-}
-
-export function removeCondition(group: GridFilterGroup, columnId: string): GridFilterGroup {
-  const children: GridFilterNode[] = []
-
-  for (const node of group.children) {
-    if (node.type === "group") {
-      children.push(groupNode(removeCondition(node.group, columnId)))
-      continue
-    }
-
-    if (node.condition.columnId !== columnId) {
-      children.push(node)
-    }
-  }
-
-  return { ...group, children }
 }
 
 export function setGroupConnective(
@@ -433,7 +402,6 @@ function parseGroup(
   depth: number,
   knownColumns: ReadonlySet<string>,
   fieldTypes: Readonly<Record<string, GridFieldType | undefined>>,
-  seenColumns: Set<string>,
 ): GridFilterGroup | null {
   if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
     return null
@@ -468,7 +436,7 @@ function parseGroup(
         continue
       }
 
-      const nested = parseGroup(node, depth + 1, knownColumns, fieldTypes, seenColumns)
+      const nested = parseGroup(node, depth + 1, knownColumns, fieldTypes)
 
       if (nested) {
         children.push(groupNode(nested))
@@ -487,7 +455,7 @@ function parseGroup(
     // A column with no `fieldType` is not filterable in this grid, so a shared
     // `fg` that names one is dropped rather than evaluated with text semantics
     // the rest of the surface cannot produce.
-    if (!knownColumns.has(columnId) || !fieldTypes[columnId] || seenColumns.has(columnId)) {
+    if (!knownColumns.has(columnId) || !fieldTypes[columnId]) {
       continue
     }
 
@@ -501,7 +469,6 @@ function parseGroup(
       continue
     }
 
-    seenColumns.add(columnId)
     children.push(conditionNode({ columnId, operator, value }))
   }
 
@@ -525,7 +492,7 @@ export function parseFilterTreeJson(
   try {
     const parsed: unknown = JSON.parse(raw)
 
-    return parseGroup(parsed, 0, knownColumns, fieldTypes, new Set<string>())
+    return parseGroup(parsed, 0, knownColumns, fieldTypes)
   } catch {
     return null
   }

@@ -187,7 +187,7 @@ describe("grid filter tree", () => {
     expect(evaluateFilterGroup(anyWithEmpty, read({ name: "anand" }), typeById)).toBe(false)
   })
 
-  it("drops duplicate, unknown, and invalid conditions from a shared tree", () => {
+  it("keeps every condition on a repeated column and drops unknown and invalid ones", () => {
     const raw = JSON.stringify({
       conjunction: "and",
       filterSet: [
@@ -195,13 +195,58 @@ describe("grid filter tree", () => {
         { columnId: "name", operator: "contains", value: "b" },
         { columnId: "missing", operator: "contains", value: "x" },
         { columnId: "source", operator: "contains", value: "x" },
+        {
+          type: "nested",
+          conjunction: "or",
+          filterSet: [{ columnId: "name", operator: "contains", value: "c" }],
+        },
       ],
     })
 
     const tree = parseFilterTreeJson(raw, known, fieldTypes)
 
     expect(tree).not.toBeNull()
-    expect(flattenConditions(tree!)).toEqual([condition("name", "contains", "a")])
+    expect(flattenConditions(tree!)).toEqual([
+      condition("name", "contains", "a"),
+      condition("name", "contains", "b"),
+      condition("name", "contains", "c"),
+    ])
+  })
+
+  it("applies every condition on a repeated column under both connectives", () => {
+    const conditions = [
+      condition("dob", "onOrAfter", "1995-01-01"),
+      condition("dob", "before", "2000-01-01"),
+    ]
+    const matches = (connective: "all" | "any", dob: string) =>
+      evaluateFilterGroup(filterGroupFromConditions(conditions, connective), read({ dob }), typeById)
+
+    expect(matches("all", "1994-12-31")).toBe(false)
+    expect(matches("all", "1997-06-15")).toBe(true)
+    expect(matches("all", "2000-01-01")).toBe(false)
+
+    const eitherYear = filterGroupFromConditions(
+      [
+        condition("dob", "within", "1995-01-01..1995-12-31"),
+        condition("dob", "within", "1999-01-01..1999-12-31"),
+      ],
+      "any",
+    )
+
+    expect(evaluateFilterGroup(eitherYear, read({ dob: "1995-05-05" }), typeById)).toBe(true)
+    expect(evaluateFilterGroup(eitherYear, read({ dob: "1999-05-05" }), typeById)).toBe(true)
+    expect(evaluateFilterGroup(eitherYear, read({ dob: "1997-05-05" }), typeById)).toBe(false)
+  })
+
+  it("leaves a flat all-of filter to the table unless a column repeats", () => {
+    const name = condition("name", "contains", "a")
+
+    expect(
+      needsManualEvaluation(filterGroupFromConditions([name, condition("phone", "contains", "9")])),
+    ).toBe(false)
+    expect(
+      needsManualEvaluation(filterGroupFromConditions([name, condition("name", "contains", "b")])),
+    ).toBe(true)
   })
 
   it("stops parsing deeper than the group limit", () => {
