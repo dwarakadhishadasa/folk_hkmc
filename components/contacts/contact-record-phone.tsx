@@ -184,9 +184,14 @@ export function ContactRecordPhoneFrame({
           </p>
         ) : null}
 
+        {/*
+          Keyed by contact: a host that seeds its records steps straight from
+          one to the next, and a draft or a scroll position must not follow.
+        */}
         {ready ? (
           <>
             <ContactRecordBody
+              key={state.contact.id}
               state={state}
               onCommit={onCommit}
               commentActions={commentActions}
@@ -209,6 +214,7 @@ export function ContactRecordPhoneFrame({
                 </SheetDescription>
                 <div className="flex min-h-0 flex-1 flex-col [&>section]:border-l-0">
                   <ContactCommentsPane
+                    key={state.contact.id}
                     contactName={state.contact.name}
                     comments={state.comments}
                     canComment={state.capabilities.canComment}

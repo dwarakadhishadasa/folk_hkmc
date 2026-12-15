@@ -30,7 +30,7 @@ export default async function ContactsGridPage({ searchParams }: ContactsGridPag
           <ContactsEmptyState unassigned={payload.scope.patchOwnerId === null} />
         </div>
       ) : (
-        <ContactsGridSurface payload={payload} />
+        <ContactsGridSurface payload={payload} seedRecords />
       )}
     </ContactsSectionFrame>
   )

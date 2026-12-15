@@ -68,7 +68,10 @@ import {
   ContextMenuLabel,
   ContextMenuSeparator,
 } from "@/components/ui/context-menu"
-import { useContactRecordContext } from "@/components/contacts/contact-record-provider"
+import {
+  preloadContactRecordFrames,
+  useContactRecordContext,
+} from "@/components/contacts/contact-record-provider"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
@@ -1206,7 +1209,13 @@ export function AssignContactsSelect({
                 </>
               )}
 
-              <span className="flex w-8 shrink-0 justify-center">
+              {/* Hovering the slot fetches the record's code, never its data. */}
+              <span
+                className="flex w-8 shrink-0 justify-center"
+                onPointerEnter={
+                  recordContext?.canOpenContactRecord ? preloadContactRecordFrames : undefined
+                }
+              >
                 {recordContext?.canOpenContactRecord ? (
                   <GridRowExpandControl
                     label={`Expand ${row.original.name}`}

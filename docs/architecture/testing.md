@@ -193,7 +193,7 @@ session, 403 for a Volunteer, and that a failed sign-in provisions nothing.
 | " | `e2e/specs/manage-contacts-bulk.spec.ts` | 2 |
 | " | `e2e/specs/manage-contacts-selection.spec.ts` | 6 |
 | " | `e2e/specs/manage-contacts-row-lifecycle.spec.ts` | 3 — the primitive's opt-in and the two delete guarantees; the inline-create cases retired with the control |
-| `components/manage/manage-contact-list.tsx`, `components/contacts/contact-record-phone.tsx`, `manage-contact-field-editor.tsx`, `manage-contact-fields.ts`, `hooks/use-mobile.ts` | `e2e/specs/manage-contacts-list.spec.ts` | 19 |
+| `components/manage/manage-contact-list.tsx`, `components/contacts/contact-record-phone.tsx`, `manage-contact-field-editor.tsx`, `manage-contact-fields.ts`, `hooks/use-mobile.ts` | `e2e/specs/manage-contacts-list.spec.ts` | 20 |
 
 These six are the specs for story 2's 19-row matrix; the row-to-verdict mapping
 lives in
@@ -258,6 +258,18 @@ directly. The trigger on each other surface is covered by that surface's own
 spec (`dashboard-overview`, `dashboard-candidates`, `sessions-overview`,
 `campaign-assign-select`, `manage-contacts-list`). The record's sequence helpers
 are unit-tested in `components/contacts/contact-record-sequence.test.ts`.
+
+How fast a record opens is held by two unit tests and one spec.
+`lib/contacts/record.test.ts` runs the gateway against a database with a faked
+clock: however many reads the record needs, it may wait for the database twice in
+a row, and a refused contact is still the `403`/`404` with none of its figures or
+files asked for. FOLK's Contacts grid also opens the record on the row it already
+holds (`seedRecords`), so `manage-contacts-list.spec.ts` holds the record read
+and asserts the fields are there without it. The rules for merging that row with
+the server's answer are in `components/contacts/contact-record-view.test.ts`: an
+edit made meanwhile survives, a refusal takes the row away, and an outage keeps
+the row and says what is missing. Every other surface, and Gita Life's grid,
+opens the record on its loading state.
 
 The record payload deliberately omits comments: `loadContactRecord` returns
 `comments: null`, the fields render, and `use-contact-record` then reads

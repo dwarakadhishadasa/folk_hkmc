@@ -14,8 +14,16 @@ import { ManageContactsTable } from "@/components/manage/manage-contacts-table"
  *
  * The count is reported to the section shell so a delete moves the scope line
  * with the table instead of waiting for a reload.
+ *
+ * `seedRecords` is the app's choice: see `ManageContactsTable`.
  */
-export function ContactsGridSurface({ payload }: { payload: ContactsSectionPayload }) {
+export function ContactsGridSurface({
+  payload,
+  seedRecords = false,
+}: {
+  payload: ContactsSectionPayload
+  seedRecords?: boolean
+}) {
   const setCount = useContactsCountSetter()
 
   return (
@@ -24,6 +32,7 @@ export function ContactsGridSurface({ payload }: { payload: ContactsSectionPaylo
         payload={payload}
         onRowCountChange={setCount ?? undefined}
         hideInlineCreate
+        seedRecords={seedRecords}
         views={payload.views}
         lastViewId={payload.lastViewId}
       />

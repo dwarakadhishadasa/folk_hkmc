@@ -53,6 +53,14 @@ export interface ContactRecordPayload {
   capabilities: ContactRecordCapabilities
 }
 
+/**
+ * The part of a record a host may already hold.
+ *
+ * The Contacts grid has the contact's whole row in memory, so it can open the
+ * record on that row at once. What is left out is what only the gateway reads.
+ */
+export type ContactRecordSeed = Omit<ContactRecordPayload, "history" | "comments">
+
 /** A lazily-loaded piece of a record, so a host can show its own loading state. */
 export type ContactRecordLoad<T> =
   | { status: "loading" }
@@ -62,9 +70,14 @@ export type ContactRecordLoad<T> =
 /**
  * The one view state the shared body renders.
  *
- * A host builds this from the gateway's payload; the body never fetches and
- * never derives a capability. The resolvers are built here from the payload's
- * naming sets, so both frames resolve a location and a staff id identically.
+ * The hook builds this from the gateway's payload, or first from a host's seed
+ * while that payload is on its way; the body never fetches and never derives a
+ * capability. The resolvers are built from the same naming sets, so both frames
+ * resolve a location and a staff id identically.
+ *
+ * `history` is `loading` exactly while the gateway has not answered, so it is
+ * also what says whether the signed photo and attachment links can be trusted
+ * to be missing.
  */
 export interface ContactRecordViewState {
   contact: ManageContact
