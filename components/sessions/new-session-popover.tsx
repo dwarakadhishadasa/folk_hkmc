@@ -5,7 +5,7 @@ import { useId, useState, useTransition } from "react"
 import { useRouter } from "next/navigation"
 import { Plus } from "lucide-react"
 
-import { FormShimmer } from "@/components/form-shimmer"
+import { OrbitSpinner } from "@/components/loading-veil"
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 
@@ -21,8 +21,8 @@ const LABEL_CLASS = "block text-[12px] font-semibold text-foreground"
  *
  * It still starts a session now, opens attendance immediately, closes it after
  * the duration and enables the public link; nothing is scheduled. A successful
- * create leaves the page for that session's live dashboard; the popover holds
- * its shimmer until that page is ready.
+ * create leaves the page for that session's live dashboard, whose own
+ * loading page takes over as soon as the route commits.
  */
 export function NewSessionPopover({
   locations,
@@ -144,102 +144,97 @@ export function NewSessionPopover({
             No locations are available for this staff account.
           </p>
         ) : (
-          <FormShimmer
-            busy={busy}
-            label={isOpening ? "Opening live attendance…" : "Starting session…"}
-            fields={campaigns.length > 0 ? 4 : 3}
-          >
-            <form onSubmit={handleSubmit} className="flex flex-col gap-3">
-              <div className="space-y-1">
-                <label htmlFor={nameId} className={LABEL_CLASS}>
-                  Session name
-                </label>
-                <input
-                  id={nameId}
-                  data-session-name
-                  value={name}
-                  onChange={(event) => setName(event.target.value)}
-                  required
-                  autoFocus
-                  placeholder="Enter session name"
-                  className={FIELD_CLASS}
-                />
-              </div>
+          <form onSubmit={handleSubmit} className="flex flex-col gap-3">
+            <div className="space-y-1">
+              <label htmlFor={nameId} className={LABEL_CLASS}>
+                Session name
+              </label>
+              <input
+                id={nameId}
+                data-session-name
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+                required
+                autoFocus
+                placeholder="Enter session name"
+                className={FIELD_CLASS}
+              />
+            </div>
 
+            <div className="space-y-1">
+              <label htmlFor={locationId} className={LABEL_CLASS}>
+                Location
+              </label>
+              <select
+                id={locationId}
+                data-session-location
+                value={location}
+                onChange={(event) => setLocation(event.target.value)}
+                required
+                className={FIELD_CLASS}
+              >
+                {locations.map((entry) => (
+                  <option key={entry.id} value={entry.id}>
+                    {entry.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {campaigns.length > 0 ? (
               <div className="space-y-1">
-                <label htmlFor={locationId} className={LABEL_CLASS}>
-                  Location
+                <label htmlFor={campaignId} className={LABEL_CLASS}>
+                  Campaign
                 </label>
                 <select
-                  id={locationId}
-                  data-session-location
-                  value={location}
-                  onChange={(event) => setLocation(event.target.value)}
-                  required
+                  id={campaignId}
+                  data-session-campaign
+                  value={campaign}
+                  onChange={(event) => setCampaign(event.target.value)}
                   className={FIELD_CLASS}
                 >
-                  {locations.map((entry) => (
+                  <option value="">No campaign</option>
+                  {campaignOptions.map((entry) => (
                     <option key={entry.id} value={entry.id}>
-                      {entry.name}
+                      {entry.name} · {entry.campaignDate} · {entry.status}
                     </option>
                   ))}
                 </select>
-              </div>
-
-              {campaigns.length > 0 ? (
-                <div className="space-y-1">
-                  <label htmlFor={campaignId} className={LABEL_CLASS}>
-                    Campaign
-                  </label>
-                  <select
-                    id={campaignId}
-                    data-session-campaign
-                    value={campaign}
-                    onChange={(event) => setCampaign(event.target.value)}
-                    className={FIELD_CLASS}
-                  >
-                    <option value="">No campaign</option>
-                    {campaignOptions.map((entry) => (
-                      <option key={entry.id} value={entry.id}>
-                        {entry.name} · {entry.campaignDate} · {entry.status}
-                      </option>
-                    ))}
-                  </select>
-                  <p className="text-[11px] leading-4 text-[var(--muted-foreground)]">
-                    Links this session to the campaign that invited people to it.
-                  </p>
-                </div>
-              ) : null}
-
-              <div className="space-y-1">
-                <label htmlFor={durationId} className={LABEL_CLASS}>
-                  Duration (minutes)
-                </label>
-                <input
-                  id={durationId}
-                  type="number"
-                  inputMode="numeric"
-                  min={1}
-                  max={MAX_SESSION_DURATION_MINUTES}
-                  step={1}
-                  value={durationMinutes}
-                  onChange={(event) => setDurationMinutes(event.target.value)}
-                  required
-                  className={FIELD_CLASS}
-                />
-              </div>
-
-              {message ? (
-                <p role="alert" className="text-[12px] leading-4 text-destructive">
-                  {message}
+                <p className="text-[11px] leading-4 text-[var(--muted-foreground)]">
+                  Links this session to the campaign that invited people to it.
                 </p>
-              ) : null}
+              </div>
+            ) : null}
 
-              <Button type="submit" disabled={busy} className="mt-1 h-10 w-full">
-                Start session
-              </Button>
-            </form>
-          </FormShimmer>
+            <div className="space-y-1">
+              <label htmlFor={durationId} className={LABEL_CLASS}>
+                Duration (minutes)
+              </label>
+              <input
+                id={durationId}
+                type="number"
+                inputMode="numeric"
+                min={1}
+                max={MAX_SESSION_DURATION_MINUTES}
+                step={1}
+                value={durationMinutes}
+                onChange={(event) => setDurationMinutes(event.target.value)}
+                required
+                className={FIELD_CLASS}
+              />
+            </div>
+
+            {message ? (
+              <p role="alert" className="text-[12px] leading-4 text-destructive">
+                {message}
+              </p>
+            ) : null}
+
+            <Button type="submit" disabled={busy} aria-busy={busy} className="mt-1 h-10 w-full">
+              {busy ? <OrbitSpinner tone="current" /> : null}
+              {busy ? "Starting session…" : "Start session"}
+            </Button>
+          </form>
         )}
       </PopoverContent>
     </Popover>

@@ -4,8 +4,7 @@ import { useState, useTransition } from "react"
 import { useRouter } from "next/navigation"
 
 import { CampaignDateField } from "@/components/campaign/campaign-date-field"
-import { FormShimmer } from "@/components/form-shimmer"
-import { PageLoadingVeil } from "@/components/loading-veil"
+import { OrbitSpinner } from "@/components/loading-veil"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -39,12 +38,13 @@ export function NewCampaignPopover({
   const [error, setError] = useState<string | null>(null)
   const [isSaving, setIsSaving] = useState(false)
   const [isOpening, startOpening] = useTransition()
+  const busy = isSaving || isOpening
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     setError(null)
 
-    if (isSaving) {
+    if (busy) {
       return
     }
 
@@ -86,7 +86,6 @@ export function NewCampaignPopover({
       }
 
       startOpening(() => router.push(`/campaigns/${campaignId}/assign-contacts`))
-      setOpen(false)
       setIsSaving(false)
     } catch {
       setError("Unable to reach the server. Your campaign was not created.")
@@ -95,77 +94,71 @@ export function NewCampaignPopover({
   }
 
   return (
-    <>
-      {isOpening ? (
-        <PageLoadingVeil label={`Opening ${name.trim()}`} detail="Campaign created · preparing contacts" />
-      ) : null}
-      <Popover
-        open={open}
-        onOpenChange={(next) => {
-          if (isSaving) {
-            return
-          }
+    <Popover
+      open={open}
+      onOpenChange={(next) => {
+        if (busy) {
+          return
+        }
 
-          setOpen(next)
-          if (!next) {
-            setError(null)
-          }
-        }}
-      >
-        <PopoverTrigger asChild>
-          <Button size="lg" className="h-10 rounded-lg px-4">
-            {label}
+        setOpen(next)
+        if (!next) {
+          setError(null)
+        }
+      }}
+    >
+      <PopoverTrigger asChild>
+        <Button size="lg" className="h-10 rounded-lg px-4">
+          {label}
+        </Button>
+      </PopoverTrigger>
+
+      <PopoverContent align="end" side="bottom" collisionPadding={8} className="w-[340px] p-4">
+        <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
+          <div>
+            <h2 className="font-[family-name:var(--font-poppins)] text-[15px] font-semibold text-[var(--program-text)]">
+              New campaign
+            </h2>
+            <p className="mt-0.5 text-xs text-[var(--muted-foreground)]">
+              Name it and choose when it ends.
+            </p>
+          </div>
+
+          <div className="grid gap-1.5">
+            <Label htmlFor="new-campaign-name" className="text-[13px] font-semibold text-[var(--program-text)]">
+              Campaign name
+            </Label>
+            <Input
+              id="new-campaign-name"
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              placeholder="Weekend Camp 2026"
+              maxLength={120}
+              autoComplete="off"
+              className="h-10 rounded-lg"
+            />
+          </div>
+
+          <CampaignDateField
+            id="new-campaign-date"
+            label="End date"
+            value={campaignDate}
+            onChange={setCampaignDate}
+            disabledBefore={today}
+          />
+
+          {error ? (
+            <p role="alert" className="text-[13px] text-[var(--destructive)]">
+              {error}
+            </p>
+          ) : null}
+
+          <Button type="submit" disabled={busy} aria-busy={busy} className="h-10 w-full">
+            {busy ? <OrbitSpinner tone="current" /> : null}
+            {isOpening ? "Opening campaign…" : isSaving ? "Creating campaign…" : "Create campaign"}
           </Button>
-        </PopoverTrigger>
-
-        <PopoverContent align="end" side="bottom" collisionPadding={8} className="w-[340px] p-4">
-          <FormShimmer busy={isSaving} label="Creating campaign…" fields={2}>
-            <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
-              <div>
-                <h2 className="font-[family-name:var(--font-poppins)] text-[15px] font-semibold text-[var(--program-text)]">
-                  New campaign
-                </h2>
-                <p className="mt-0.5 text-xs text-[var(--muted-foreground)]">
-                  Name it and choose when it ends.
-                </p>
-              </div>
-
-              <div className="grid gap-1.5">
-                <Label htmlFor="new-campaign-name" className="text-[13px] font-semibold text-[var(--program-text)]">
-                  Campaign name
-                </Label>
-                <Input
-                  id="new-campaign-name"
-                  value={name}
-                  onChange={(event) => setName(event.target.value)}
-                  placeholder="Weekend Camp 2026"
-                  maxLength={120}
-                  autoComplete="off"
-                  className="h-10 rounded-lg"
-                />
-              </div>
-
-              <CampaignDateField
-                id="new-campaign-date"
-                label="End date"
-                value={campaignDate}
-                onChange={setCampaignDate}
-                disabledBefore={today}
-              />
-
-              {error ? (
-                <p role="alert" className="text-[13px] text-[var(--destructive)]">
-                  {error}
-                </p>
-              ) : null}
-
-              <Button type="submit" disabled={isSaving} className="h-10 w-full">
-                Create campaign
-              </Button>
-            </form>
-          </FormShimmer>
-        </PopoverContent>
-      </Popover>
-    </>
+        </form>
+      </PopoverContent>
+    </Popover>
   )
 }

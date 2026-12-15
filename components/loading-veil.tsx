@@ -9,12 +9,20 @@ import { cn } from "@/lib/utils"
 
 const ORBIT_GRADIENT =
   "conic-gradient(from 0deg, transparent 12%, rgb(46, 100, 222) 52%, rgb(60, 143, 227) 72%, rgb(152, 123, 233) 100%)"
+const ORBIT_GRADIENT_CURRENT = "conic-gradient(from 0deg, transparent 12%, currentColor 100%)"
 const ORBIT_MASK = "radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px))"
 
 /** Short waits finish before the veil appears, so a fast response never flashes. */
 const REVEAL_DELAY_SECONDS = 0.12
 
-export function OrbitSpinner({ className }: { className?: string }) {
+export function OrbitSpinner({
+  tone = "aurora",
+  className,
+}: {
+  /** `current` follows the text colour, for use on a filled button. */
+  tone?: "aurora" | "current"
+  className?: string
+}) {
   return (
     <span
       aria-hidden="true"
@@ -23,7 +31,11 @@ export function OrbitSpinner({ className }: { className?: string }) {
         "block size-4 shrink-0 animate-spin rounded-full motion-reduce:animate-none",
         className,
       )}
-      style={{ backgroundImage: ORBIT_GRADIENT, maskImage: ORBIT_MASK, WebkitMaskImage: ORBIT_MASK }}
+      style={{
+        backgroundImage: tone === "current" ? ORBIT_GRADIENT_CURRENT : ORBIT_GRADIENT,
+        maskImage: ORBIT_MASK,
+        WebkitMaskImage: ORBIT_MASK,
+      }}
     />
   )
 }
