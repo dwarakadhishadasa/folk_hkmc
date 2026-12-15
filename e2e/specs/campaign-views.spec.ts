@@ -77,6 +77,7 @@ test("a campaign view is created and remembered, apart from contacts views", asy
 
     await expect(page.getByRole("dialog")).toHaveCount(0)
     await expect(page.locator("[data-grid-view-switcher]")).toContainText(name)
+    await expect(page.locator("[data-loading-veil]")).toHaveCount(0)
     trackCurrentView(page)
 
     // The saved view is reloaded from its URL rather than from memory.

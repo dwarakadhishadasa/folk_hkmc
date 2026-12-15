@@ -65,6 +65,7 @@ async function createView(
 
   await expect(page.getByRole("dialog")).toHaveCount(0)
   await expect(page.locator("[data-grid-view-switcher]")).toContainText(name)
+  await expect(page.locator("[data-loading-veil]")).toHaveCount(0)
   trackCurrentView(page)
 }
 
@@ -265,6 +266,7 @@ test.describe("contacts saved views", () => {
     await page.locator("[data-grid-view-menu]").click()
     await page.getByRole("menuitem", { name: "Duplicate view" }).click()
     await expect(page.locator("[data-grid-view-switcher]")).toContainText(`${renamed} copy`)
+    await expect(page.locator("[data-loading-veil]")).toHaveCount(0)
     trackCurrentView(page)
 
     await deleteActiveView(page)

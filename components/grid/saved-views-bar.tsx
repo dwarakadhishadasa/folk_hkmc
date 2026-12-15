@@ -92,6 +92,10 @@ const SAVE_LABELS: Record<ViewSaveState, string> = {
 /** Matches the navigation-feedback timeout: a superseded navigation must not strand the veil. */
 const OPENING_TIMEOUT_MS = 12_000
 
+function scrollIntoNearestView(element: HTMLElement | null) {
+  element?.scrollIntoView({ block: "nearest" })
+}
+
 type NameDialog =
   | { mode: "create"; value: string; visibility: SavedViewVisibility }
   | { mode: "rename"; value: string; viewId: string }
@@ -131,7 +135,11 @@ export function SavedViewsBar({
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [copied, setCopied] = useState(false)
   /** `id` is null until the server has stored the view. */
-  const [creating, setCreating] = useState<{ name: string; id: string | null } | null>(null)
+  const [creating, setCreating] = useState<{
+    name: string
+    visibility: SavedViewVisibility
+    id: string | null
+  } | null>(null)
 
   if (creating?.id && creating.id === activeView?.id) {
     setCreating(null)
@@ -159,7 +167,11 @@ export function SavedViewsBar({
     return () => clearTimeout(timer)
   }, [copied])
 
-  const activeLabel = activeView?.name ?? "All contacts"
+  // The sidebar selects a new view as soon as it is named; only the grid waits
+  // for it, so the two disagree until the navigation lands.
+  const selectedViewId = creating ? creating.id : (activeView?.id ?? null)
+  const unsavedSelected = !creating && activeView === null
+  const activeLabel = creating?.name ?? activeView?.name ?? "All contacts"
 
   const run = async (action: () => Promise<void>) => {
     setPending(true)
@@ -174,13 +186,17 @@ export function SavedViewsBar({
     }
   }
 
-  const runCreation = (name: string, create: () => Promise<string | null>) => {
-    setCreating({ name, id: null })
+  const runCreation = (
+    name: string,
+    visibility: SavedViewVisibility,
+    create: () => Promise<string | null>,
+  ) => {
+    setCreating({ name, visibility, id: null })
 
     void run(async () => {
       try {
         const id = await create()
-        setCreating(id ? { name, id } : null)
+        setCreating(id ? { name, visibility, id } : null)
       } catch (cause) {
         setCreating(null)
         throw cause
@@ -204,7 +220,7 @@ export function SavedViewsBar({
     setDialog(null)
 
     if (current.mode === "create") {
-      runCreation(name, () => onCreateView(name, current.visibility))
+      runCreation(name, current.visibility, () => onCreateView(name, current.visibility))
     } else {
       void run(() => onRenameView(current.viewId, name))
     }
@@ -238,10 +254,11 @@ export function SavedViewsBar({
               <Button
                 type="button"
                 variant="ghost"
+                disabled={creating !== null}
                 aria-label={`View menu for ${activeLabel}`}
                 data-grid-view-switcher=""
                 data-grid-view-menu=""
-                className="hover:bg-[var(--grid-chrome-hover)] h-[26px] min-w-0 flex-1 justify-start gap-1.5 rounded-[3px] px-2 text-[13px] font-semibold has-[>svg]:px-2"
+                className="hover:bg-[var(--grid-chrome-hover)] h-[26px] min-w-0 flex-1 justify-start gap-1.5 rounded-[3px] px-2 text-[13px] font-semibold disabled:opacity-100 has-[>svg]:px-2"
               >
                 <Grid2x2 aria-hidden="true" className="size-4 shrink-0 text-[var(--tag-1)]" />
                 <span className="truncate">{activeLabel}</span>
@@ -265,7 +282,9 @@ export function SavedViewsBar({
                   <DropdownMenuItem
                     className="h-8 gap-2 text-[13px]"
                     onSelect={() =>
-                      runCreation(`${activeView.name} copy`, () => onDuplicateView(activeView.id))
+                      runCreation(`${activeView.name} copy`, activeView.visibility, () =>
+                        onDuplicateView(activeView.id),
+                      )
                     }
                   >
                     <Copy aria-hidden="true" className="size-3.5" />
@@ -337,17 +356,18 @@ export function SavedViewsBar({
           <button
             type="button"
             data-grid-view-list-option="unsaved"
-            aria-current={activeView === null ? "page" : undefined}
+            aria-current={unsavedSelected ? "page" : undefined}
+            disabled={creating !== null}
             onClick={onSelectUnsaved}
             className={`flex h-8 w-full items-center gap-2 rounded-[3px] px-2 text-left text-[13px] text-[var(--grid-control-ink)] ${
-              activeView === null
+              unsavedSelected
                 ? "bg-[var(--grid-list-selected)]"
                 : "hover:bg-[var(--grid-control-hover)]"
             }`}
           >
             <Grid2x2 aria-hidden="true" className="size-4 shrink-0 text-[var(--tag-1)]" />
             <span className="min-w-0 flex-1 truncate">All contacts</span>
-            {activeView === null ? <Check aria-hidden="true" className="size-3.5 shrink-0" /> : null}
+            {unsavedSelected ? <Check aria-hidden="true" className="size-3.5 shrink-0" /> : null}
           </button>
 
           {views.map((view) => (
@@ -355,10 +375,11 @@ export function SavedViewsBar({
               key={view.id}
               type="button"
               data-grid-view-list-option={view.id}
-              aria-current={view.id === activeView?.id ? "page" : undefined}
+              aria-current={view.id === selectedViewId ? "page" : undefined}
+              disabled={creating !== null}
               onClick={() => onSelectView(view.id)}
               className={`flex h-8 w-full items-center gap-2 rounded-[3px] px-2 text-left text-[13px] text-[var(--grid-control-ink)] ${
-                view.id === activeView?.id
+                view.id === selectedViewId
                   ? "bg-[var(--grid-list-selected)]"
                   : "hover:bg-[var(--grid-control-hover)]"
               }`}
@@ -370,17 +391,29 @@ export function SavedViewsBar({
               ) : (
                 <Lock aria-hidden="true" className="size-3.5 shrink-0 text-[var(--grid-control-icon)]" />
               )}
-              {view.id === activeView?.id ? <Check aria-hidden="true" className="size-3.5 shrink-0" /> : null}
+              {view.id !== selectedViewId ? null : creating ? (
+                <OrbitSpinner className="size-3.5" />
+              ) : (
+                <Check aria-hidden="true" className="size-3.5 shrink-0" />
+              )}
             </button>
           ))}
 
           {creating && !views.some((view) => view.id === creating.id) ? (
             <div
+              ref={scrollIntoNearestView}
               data-grid-view-creating=""
+              aria-current="page"
               className="flex h-8 w-full shrink-0 items-center gap-2 rounded-[3px] bg-[var(--grid-list-selected)] px-2 text-[13px] text-[var(--grid-control-ink)]"
             >
-              <OrbitSpinner />
+              <Grid2x2 aria-hidden="true" className="size-4 shrink-0 text-[var(--tag-1)]" />
               <span className="min-w-0 flex-1 truncate">{creating.name}</span>
+              {creating.visibility === "collaborative" ? (
+                <Users aria-hidden="true" className="size-3.5 shrink-0 text-[var(--grid-control-icon)]" />
+              ) : (
+                <Lock aria-hidden="true" className="size-3.5 shrink-0 text-[var(--grid-control-icon)]" />
+              )}
+              <OrbitSpinner className="size-3.5" />
             </div>
           ) : null}
         </div>
@@ -515,8 +548,8 @@ export function SavedViewsBar({
 
       {creating ? (
         <LoadingVeil
-          label={creating.id ? `Opening ${creating.name}` : `Creating ${creating.name}`}
-          detail={creating.id ? "Applying its arrangement" : "Saving this arrangement as a view"}
+          label={`Loading ${creating.name}`}
+          detail="Getting your contacts ready"
           className={cn("top-12", open && "left-[280px]", veilClassName)}
         />
       ) : null}
