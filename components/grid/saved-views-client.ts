@@ -104,9 +104,16 @@ export function markSavedViewUsed(endpoint: string, viewId: string): void {
  * `useSearchParams`, so the grid still follows the URL. It patches them in an
  * effect of its own that runs after the page's on first load, which is what the
  * microtask waits for.
+ *
+ * Storing a new view takes a moment, and the operator may have left the page by
+ * the time it answers: the URL of whatever they opened is not this one's to set.
  */
 export function showSavedViewHref(href: string, mode: "push" | "replace") {
   queueMicrotask(() => {
+    if (new URL(href, window.location.href).pathname !== window.location.pathname) {
+      return
+    }
+
     if (mode === "push") {
       window.history.pushState(null, "", href)
     } else {

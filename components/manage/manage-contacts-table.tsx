@@ -12,7 +12,7 @@ import {
 } from "react"
 import { createColumnHelper } from "@tanstack/react-table"
 import type { OnChangeFn, RowSelectionState, Table, TableState } from "@tanstack/react-table"
-import { usePathname, useRouter, useSearchParams } from "next/navigation"
+import { usePathname, useSearchParams } from "next/navigation"
 
 import { ContactRecordDialog } from "@/components/contacts/contact-record-dialog"
 import { useContactRecord } from "@/components/contacts/use-contact-record"
@@ -1764,7 +1764,6 @@ const columns = useMemo<GridColumnDef<ManageContact>[]>(() => {
   )
 
 
-  const router = useRouter()
   const pathname = usePathname()
   const searchParams = useSearchParams()
 
@@ -1819,12 +1818,14 @@ const columns = useMemo<GridColumnDef<ManageContact>[]>(() => {
   const [viewsSource, setViewsSource] = useState<ManageContactView[] | undefined>(viewsProp)
   const [saveState, setSaveState] = useState<ViewSaveState>("idle")
   /**
-   * The newly created view whose grid is loading as its URL route resolves.
+   * The newly created view, loading until the URL names it.
    *
    * The reference product selects the new row immediately and shows loading
    * chrome until the view's data arrives; this id carries that window.
    */
   const [loadingViewId, setLoadingViewId] = useState<string | null>(null)
+  /** A new view is being stored; it has no id to select until that answers. */
+  const [storingView, setStoringView] = useState(false)
   /** Views deleted here, so a payload read before the delete cannot bring one back. */
   const removedViewIdsRef = useRef<Set<string>>(new Set())
 
@@ -1837,7 +1838,8 @@ const columns = useMemo<GridColumnDef<ManageContact>[]>(() => {
   const activeView = activeViewId
     ? views.find((view) => view.id === activeViewId) ?? null
     : null
-  const viewLoading = loadingViewId !== null && activeViewId !== loadingViewId
+  const viewLoading =
+    storingView || (loadingViewId !== null && activeViewId !== loadingViewId)
 
   /**
    * Which view's configuration the URL was last seeded from.
@@ -2007,13 +2009,9 @@ const columns = useMemo<GridColumnDef<ManageContact>[]>(() => {
       setSaveState(options?.loading ? "saving" : "saved")
       markSavedViewUsed(CONTACTS_VIEWS_ENDPOINT, view.id)
 
-      if (options?.loading) {
-        router.push(viewHref(view), { scroll: false })
-      } else {
-        showSavedViewHref(viewHref(view), mode)
-      }
+      showSavedViewHref(viewHref(view), mode)
     },
-    [flushPendingSave, router, viewHref],
+    [flushPendingSave, viewHref],
   )
 
   /*
@@ -2093,14 +2091,32 @@ const columns = useMemo<GridColumnDef<ManageContact>[]>(() => {
     showSavedViewHref(query.length > 0 ? `${pathname}?${query}` : pathname, "push")
   }, [flushPendingSave, pathname, searchParams])
 
+  /** Stores a view, then opens it on the rows already here. */
+  const openNewView = useCallback(
+    async (input: Parameters<typeof createSavedViewRequest>[1]) => {
+      setStoringView(true)
+      setSaveState("saving")
+
+      try {
+        const created = await createSavedViewRequest(CONTACTS_VIEWS_ENDPOINT, input)
+
+        setViews((current) => [...current, created])
+        activateView(created, "push", { loading: true })
+      } catch (cause) {
+        setSaveState("idle")
+        throw cause
+      } finally {
+        setStoringView(false)
+      }
+    },
+    [activateView],
+  )
+
   const createView = useCallback(
     async (name: string, visibility: ContactViewVisibility) => {
-      const created = await createSavedViewRequest(CONTACTS_VIEWS_ENDPOINT, { name, config: currentConfig, visibility })
-
-      setViews((current) => [...current, created])
-      activateView(created, "push", { loading: true })
+      await openNewView({ name, config: currentConfig, visibility })
     },
-    [activateView, currentConfig],
+    [currentConfig, openNewView],
   )
 
   const renameView = useCallback(
@@ -2121,17 +2137,14 @@ const columns = useMemo<GridColumnDef<ManageContact>[]>(() => {
         return
       }
 
-      const created = await createSavedViewRequest(CONTACTS_VIEWS_ENDPOINT, {
+      await openNewView({
         name: `${source.name} copy`,
         config: currentConfig,
         // A copy belongs to whoever made it, even when the source is shared.
         visibility: source.visibility,
       })
-
-      setViews((current) => [...current, created])
-      activateView(created, "push", { loading: true })
     },
-    [activateView, currentConfig, views],
+    [currentConfig, openNewView, views],
   )
 
   const deleteView = useCallback(

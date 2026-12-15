@@ -117,19 +117,18 @@ test.describe("contacts saved views", () => {
     await page.keyboard.press("Escape")
   })
 
-  test("creating a view selects it immediately and shows the grid loading state until it arrives", async ({
+  test("creating a view shows the grid loading state until it is stored, then selects it without a reload", async ({
     page,
   }) => {
     const name = uniqueViewName("Loading")
-    let holdNavigation = true
+    let contactReads = 0
 
     await openContactsGrid(page)
 
-    // Delay the RSC navigation the newly created view triggers, so the
-    // transient loading chrome can be asserted rather than raced.
-    await page.route("**/contacts/grid**", async (route) => {
-      if (holdNavigation && route.request().headers()["rsc"]) {
-        holdNavigation = false
+    // Delay storing the view, so the transient loading chrome can be asserted
+    // rather than raced.
+    await page.route("**/api/manage/views", async (route) => {
+      if (route.request().method() === "POST") {
         await new Promise((resolve) => setTimeout(resolve, 1500))
       }
 
@@ -141,12 +140,18 @@ test.describe("contacts saved views", () => {
 
       const dialog = page.getByRole("dialog")
       await dialog.getByLabel("View name").fill(name)
+
+      page.on("request", (request) => {
+        if (request.headers()["rsc"] && new URL(request.url()).searchParams.has("view")) {
+          contactReads += 1
+        }
+      })
+
       await dialog.getByRole("button", { name: "Create new view" }).click()
 
       await expect(page.getByRole("dialog")).toHaveCount(0)
 
       const option = page.locator("[data-grid-view-list-option]").filter({ hasText: name })
-      await expect(option).toHaveAttribute("aria-current", "page")
       await expect(page.locator('[data-grid-view-save="saving"]')).toBeVisible()
       await expect(page.locator("[data-grid-view-save-spinner]")).toBeVisible()
       await expect(page.locator("[data-grid-toolbar-loading]")).toBeVisible()
@@ -162,8 +167,9 @@ test.describe("contacts saved views", () => {
       await expect(option).toHaveAttribute("aria-current", "page")
       await expect(page.locator('[data-grid-view-save="saved"]')).toBeAttached()
       trackCurrentView(page)
+      expect(contactReads).toBe(0)
     } finally {
-      await page.unroute("**/contacts/grid**")
+      await page.unroute("**/api/manage/views")
     }
   })
 
