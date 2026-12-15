@@ -322,8 +322,13 @@ export function ContactRecordDialog({
           </p>
         ) : null}
 
+        {/*
+          Keyed by contact: a host that seeds its records steps straight from
+          one to the next, and a draft or a scroll position must not follow.
+        */}
         {ready ? (
           <ContactRecordBody
+            key={state.contact.id}
             state={state}
             onCommit={onCommit}
             commentActions={commentActions}

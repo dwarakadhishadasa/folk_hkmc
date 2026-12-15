@@ -17,6 +17,7 @@ import { usePathname, useSearchParams } from "next/navigation"
 import { ContactRecordDialog } from "@/components/contacts/contact-record-dialog"
 import { useContactRecord } from "@/components/contacts/use-contact-record"
 import { isContactRecordReady } from "@/components/contacts/contact-record-types"
+import { contactRecordSeed } from "@/components/contacts/contact-record-view"
 import type {
   ManageContact,
   ManageContactPatch,
@@ -723,6 +724,7 @@ export function ManageContactsTable({
   payload,
   onRowCountChange,
   hideInlineCreate = false,
+  seedRecords = false,
   views: viewsProp,
   lastViewId = null,
 }: {
@@ -737,6 +739,14 @@ export function ManageContactsTable({
    * it to remove a create button would take the row context menu with it.
    */
   hideInlineCreate?: boolean
+  /**
+   * Whether a record opens on the row the grid already holds.
+   *
+   * The fields are then there with the dialog, and only what the row cannot
+   * know is still loading. Off, the record opens empty and waits for its read.
+   * Both apps mount this table, so an app turns this on for itself.
+   */
+  seedRecords?: boolean
   /**
    * Saved views for this grid, in display order.
    *
@@ -846,18 +856,33 @@ export function ManageContactsTable({
    *
    * `onCommentsChange` keeps the mirror's gutter badge true after a comment is
    * written or deleted in the record; without it a close would leave the old
-   * count behind the record it just changed.
+   * count behind the record it just changed. The record reports its count on
+   * every state change, so an unchanged one must leave the mirror alone: a new
+   * rows array re-renders the whole grid behind the dialog.
    */
   const [recordNotice, setRecordNotice] = useState<string | null>(null)
 
+  const seedRecord = useCallback(
+    (contactId: string) => {
+      const contact = contacts.find((row) => row.id === contactId)
+      return contact ? contactRecordSeed(payload, contact) : null
+    },
+    [contacts, payload],
+  )
+
   const record = useContactRecord({
+    seedRecord: seedRecords ? seedRecord : undefined,
     onCommentsChange: useCallback((contactId: string, count: number) => {
-      setContacts((current) => ({
-        ...current,
-        rows: current.rows.map((contact) =>
-          contact.id === contactId ? { ...contact, commentCount: count } : contact,
-        ),
-      }))
+      setContacts((current) =>
+        current.rows.some((contact) => contact.id === contactId && contact.commentCount !== count)
+          ? {
+              ...current,
+              rows: current.rows.map((contact) =>
+                contact.id === contactId ? { ...contact, commentCount: count } : contact,
+              ),
+            }
+          : current,
+      )
     }, []),
   })
 
@@ -1006,14 +1031,23 @@ export function ManageContactsTable({
     return [...options]
   }, [contacts])
 
-  const applyWrite = useCallback((written: ManageContactWriteResult) => {
-    setContacts((current) => ({
-      ...current,
-      rows: current.rows.map((contact) =>
-        contact.id === written.id ? { ...contact, ...written } : contact,
-      ),
-    }))
-  }, [])
+  const applyRecordWrite = record.applyWrite
+
+  const applyWrite = useCallback(
+    (written: ManageContactWriteResult) => {
+      setContacts((current) => ({
+        ...current,
+        rows: current.rows.map((contact) =>
+          contact.id === written.id ? { ...contact, ...written } : contact,
+        ),
+      }))
+
+      // A cell's write can still be on the wire when its row is expanded. The
+      // record was seeded without it, so it hears about the result too.
+      applyRecordWrite(written)
+    },
+    [applyRecordWrite],
+  )
 
   /**
    * The one write path an inline edit and a row action both take.

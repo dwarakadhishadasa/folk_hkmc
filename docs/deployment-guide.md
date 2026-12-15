@@ -25,6 +25,24 @@ Production environment are not part of this runbook. Leave both untouched.
 
 The Vercel organization/team is `team_VyUTSoRnf2uz8IBsMVyZhOS4`.
 
+### Function region
+
+`apps/folk/vercel.json` runs the app's functions in Mumbai (`bom1`), beside the
+databases. Without it Vercel runs them in Washington (`iad1`), and every database
+round trip crosses the world and back: about half a second each, measured on
+preview in December 2026. A page that asks five questions in a row then takes
+over two seconds however well it is written.
+
+The setting applies from the next deployment. Check it there; the second region
+is where the function ran:
+
+```bash
+curl -s -o /dev/null -D - https://<deployment>/api/auth/me | grep -i x-vercel-id
+# expected: x-vercel-id: bom1::bom1::...
+```
+
+If the databases ever move, this moves with them.
+
 ### Branches
 
 | Branch | Use |
