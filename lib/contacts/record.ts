@@ -5,12 +5,14 @@ import { KNOWN_SOURCE_VALUES } from "@/components/manage/manage-contact-fields"
 import { createSupabaseAdminClient } from "@/lib/supabase/admin"
 import { contactInPatch, locationInPatch } from "@/lib/patch-scope"
 import type { StaffContext } from "@/lib/authz"
-import type { ManageContact } from "@/components/manage/manage-types"
+import type { ManageContactAttachment } from "@/components/manage/manage-types"
 import {
+  loadManageContactCounts,
   loadManageContactHistory,
   loadManageContactRecordRow,
   loadProgramLocations,
   loadStaffDisplayNames,
+  signManageContactPhotoUrl,
 } from "@/lib/supabase/manage"
 import { createSupabaseServerClient } from "@/lib/supabase/server"
 
@@ -23,9 +25,14 @@ import { createSupabaseServerClient } from "@/lib/supabase/server"
  * It deliberately does **not** call `loadContactsSectionData` or
  * `loadManagePortalData`, and it never reads the full contact set.
  *
- * Authorization happens before any of the reads: `loadManageContactRecordRow`
- * reads the full row through the RLS client, so the contact scope is the
- * boundary rather than a page-built filter.
+ * `loadManageContactRecordRow` is the authorization: it reads the full row
+ * through the RLS client, so the contact scope is the boundary rather than a
+ * page-built filter. The reads that need nothing from that row start with it
+ * instead of after it, but it is awaited first, so a refused contact is still
+ * the `403`/`404` and whatever else was read is thrown away.
+ *
+ * Every wait here is a round trip to the database, and the record is as slow as
+ * the number of them in a row. That number is two; `record.test.ts` holds it.
  */
 export async function loadContactRecord(params: {
   staff: StaffContext
@@ -33,25 +40,37 @@ export async function loadContactRecord(params: {
 }): Promise<ContactRecordPayload> {
   const { staff, contactId } = params
 
-  const contact = await withSignedAttachmentUrls(
-    await loadManageContactRecordRow({ staff, contactId }),
-  )
+  const alongside = Promise.all([
+    loadProgramLocations(staff.programId),
+    loadScopedBooksReadOptions(staff),
+    loadManageContactHistory({ staff, contactId }),
+  ])
+  // A refused contact leaves this unawaited, and its own failure must not
+  // surface as an unhandled rejection. An accepted one awaits it below.
+  alongside.catch(() => undefined)
+
+  const row = await loadManageContactRecordRow({ staff, contactId })
 
   const owner = staff.patchOwner
   const ownerId = owner?.userId ?? null
   const ownerLocationIds = owner?.locationIds ?? []
-  const canComment = contactInPatch(contact.assignedPreacherId, ownerId)
+  const canComment = contactInPatch(row.assignedPreacherId, ownerId)
 
-  const referencedStaffIds = [contact.assignedPreacherId, contact.collectedById].filter(
+  const referencedStaffIds = [row.assignedPreacherId, row.collectedById].filter(
     (userId): userId is string => Boolean(userId),
   )
 
-  const [locations, staffNames, history, scopedBooks] = await Promise.all([
-    loadProgramLocations(staff.programId),
-    loadStaffDisplayNames(staff.programId, referencedStaffIds),
-    loadManageContactHistory({ staff, contactId }),
-    loadScopedBooksReadOptions(staff),
-  ])
+  const [[locations, scopedBooks, activity], counts, staffNames, attachments, photoUrl] =
+    await Promise.all([
+      alongside,
+      loadManageContactCounts(row.id),
+      loadStaffDisplayNames(staff.programId, referencedStaffIds),
+      signAttachmentUrls(row.attachments ?? []),
+      // A photo that cannot be signed costs the photo, never the record.
+      signManageContactPhotoUrl(row.photoPath).catch(() => null),
+    ])
+
+  const contact = { ...row, ...counts, attachments }
 
   const sourceOptions = [
     ...new Set([...KNOWN_SOURCE_VALUES, ...(contact.source ? [contact.source] : [])]),
@@ -70,7 +89,7 @@ export async function loadContactRecord(params: {
     staffNames,
     sourceOptions,
     booksReadOptions,
-    history,
+    history: { ...activity, photoUrl },
     // The record frame fetches the comment list after these fields render; a
     // reader who cannot comment never asks for it.
     comments: null,
@@ -163,10 +182,11 @@ const ATTACHMENT_URL_TTL_SECONDS = 60 * 60
  * signing here cannot widen the record's scope; a signing failure degrades to
  * "Unavailable" on that row rather than failing the whole record.
  */
-async function withSignedAttachmentUrls(contact: ManageContact): Promise<ManageContact> {
-  const attachments = contact.attachments ?? []
+async function signAttachmentUrls(
+  attachments: ManageContactAttachment[],
+): Promise<ManageContactAttachment[]> {
   if (attachments.length === 0) {
-    return contact
+    return attachments
   }
 
   const supabaseAdmin = createSupabaseAdminClient()
@@ -179,18 +199,15 @@ async function withSignedAttachmentUrls(contact: ManageContact): Promise<ManageC
 
   if (error) {
     console.error("[contacts] unable to sign attachment urls", error)
-    return contact
+    return attachments
   }
 
   const signedByPath = new Map(
     (data ?? []).map((entry) => [entry.path, entry.signedUrl] as const),
   )
 
-  return {
-    ...contact,
-    attachments: attachments.map((attachment) => ({
-      ...attachment,
-      url: signedByPath.get(attachment.path) ?? null,
-    })),
-  }
+  return attachments.map((attachment) => ({
+    ...attachment,
+    url: signedByPath.get(attachment.path) ?? null,
+  }))
 }

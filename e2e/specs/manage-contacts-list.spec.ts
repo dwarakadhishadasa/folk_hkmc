@@ -342,6 +342,50 @@ test.describe("the contact list", () => {
     }
   })
 
+  test("the grid's record shows the row's own values before its read answers", async ({ page }) => {
+    const [contact] = await inScopeContacts()
+
+    if (!contact) {
+      throw new Error("No in-scope contact; the suite needs generated fixtures.")
+    }
+
+    await page.setViewportSize(DESKTOP_VIEWPORT)
+    await openContactsGrid(page, { params: { q: contact.phone } })
+
+    // The read is held rather than slowed, so nothing below can pass by luck.
+    let answer: () => void = () => {}
+    const held = new Promise<void>((resolve) => {
+      answer = resolve
+    })
+
+    await page.route(/\/api\/manage\/contacts\/[^/]+\/record$/, async (route) => {
+      await held
+      await route.continue()
+    })
+
+    try {
+      const row = rowById(page, contact.id)
+      await row.hover()
+      await row.locator("[data-grid-row-expand]").click()
+
+      const dialog = page.locator("[data-contact-record-dialog]")
+      await expect(dialog.getByLabel("Name")).toHaveValue(contact.name)
+      await expect(dialog.getByLabel("Phone")).toHaveValue(contact.phone)
+
+      // What the row cannot know is announced as loading, never as empty.
+      const attendance = dialog.locator('[data-contact-section="attendance"]')
+      await expect(attendance.getByRole("status")).toContainText("Loading attendance")
+      await expect(attendance).not.toContainText("No attendance recorded")
+
+      answer()
+      await expect(attendance.getByRole("status")).toHaveCount(0)
+      await expect(dialog.getByLabel("Phone")).toHaveValue(contact.phone)
+    } finally {
+      answer()
+      await page.unroute(/\/api\/manage\/contacts\/[^/]+\/record$/)
+    }
+  })
+
   test("a refused record write re-reads, reports the message, and keeps the original value", async ({
     page,
   }) => {

@@ -29,6 +29,7 @@ import { CampaignStatusPill } from "@/components/campaign/campaign-status-pill"
 import { formatCampaignDate, formatCampaignTimestamp } from "@/components/campaign/campaign-format"
 import { ContactCommentsPane } from "@/components/manage/contact-comments-pane"
 import { ManageContactFieldEditor } from "@/components/manage/manage-contact-field-editor"
+import { ContactRecordSheen } from "@/components/manage/contact-record-shimmer"
 import { CONTACT_FIELD_SHADOW } from "@/components/manage/contact-record-styles"
 import {
   CONTACT_FIELD_IDS,
@@ -100,15 +101,37 @@ function ReadOnlyValue({ text }: { text: string }) {
   )
 }
 
-function PhotoValue({ contactName, photoUrl }: { contactName: string; photoUrl: string | null }) {
+/**
+ * The contact's photo.
+ *
+ * The row says whether there is one; its link is signed by the gateway. So a
+ * photo that is still on its way holds its place, and one whose link never came
+ * is not reported as a contact without a photo.
+ */
+function PhotoValue({ state }: { state: ContactRecordViewState }) {
+  const { contact, history } = state
+  const photoUrl = history.status === "ready" ? history.value.photoUrl : null
+
   if (photoUrl) {
     return (
       // eslint-disable-next-line @next/next/no-img-element -- a signed URL, not an optimizable local asset
       <img
         src={photoUrl}
-        alt={`${contactName}'s photo`}
+        alt={`${contact.name}'s photo`}
         className="h-16 w-16 rounded-[6px] object-cover ring-1 ring-border"
       />
+    )
+  }
+
+  if (contact.photoPath && history.status === "loading") {
+    return (
+      <div
+        role="status"
+        className="relative h-16 w-16 overflow-hidden rounded-[6px] bg-foreground/10 ring-1 ring-border"
+      >
+        <span className="sr-only">Loading photo</span>
+        <ContactRecordSheen />
+      </div>
     )
   }
 
@@ -119,7 +142,7 @@ function PhotoValue({ contactName, photoUrl }: { contactName: string; photoUrl: 
         CONTACT_FIELD_SHADOW,
       )}
     >
-      No photo
+      {contact.photoPath ? "Photo unavailable" : "No photo"}
     </div>
   )
 }
@@ -128,12 +151,10 @@ function PhotoValue({ contactName, photoUrl }: { contactName: string; photoUrl: 
 function DesktopFieldRow({
   state,
   fieldId,
-  photoUrl,
   onCommit,
 }: {
   state: ContactRecordViewState
   fieldId: ContactFieldId
-  photoUrl: string | null
   onCommit?: ContactRecordBodyProps["onCommit"]
 }) {
   const inputId = useId()
@@ -158,7 +179,7 @@ function DesktopFieldRow({
       </div>
       <div className="min-w-0 flex-1">
         {fieldId === CONTACT_FIELD_IDS.photo ? (
-          <PhotoValue contactName={state.contact.name} photoUrl={photoUrl} />
+          <PhotoValue state={state} />
         ) : editable && onCommit ? (
           <ManageContactFieldEditor
             contact={state.contact}
@@ -183,12 +204,10 @@ function DesktopFieldRow({
 function PhoneFieldRow({
   state,
   fieldId,
-  photoUrl,
   onCommit,
 }: {
   state: ContactRecordViewState
   fieldId: ContactFieldId
-  photoUrl: string | null
   onCommit?: ContactRecordBodyProps["onCommit"]
 }) {
   const inputId = useId()
@@ -211,7 +230,7 @@ function PhoneFieldRow({
       </div>
       <div className="min-w-0">
         {fieldId === CONTACT_FIELD_IDS.photo ? (
-          <PhotoValue contactName={state.contact.name} photoUrl={photoUrl} />
+          <PhotoValue state={state} />
         ) : editable && onCommit ? (
           <ManageContactFieldEditor
             contact={state.contact}
@@ -245,7 +264,8 @@ function RecordSection({
   id: string
   title: string
   icon: LucideIcon
-  count: number
+  /** `null` while the list is not known. An unread list is not an empty one. */
+  count: number | null
   children: React.ReactNode
 }) {
   return (
@@ -253,7 +273,9 @@ function RecordSection({
       <h2 className="mb-3 flex items-center gap-2 text-[13px] font-medium leading-5 text-foreground">
         <Icon aria-hidden="true" className="size-4 text-muted-foreground" />
         {title}
-        <span className="text-[11px] font-normal text-muted-foreground">{count}</span>
+        {count === null ? null : (
+          <span className="text-[11px] font-normal text-muted-foreground">{count}</span>
+        )}
       </h2>
       <div className="flex flex-col gap-2">{children}</div>
     </section>
@@ -264,6 +286,30 @@ function RecordSection({
 function HistoryCard({ children }: { children: React.ReactNode }) {
   return (
     <div className={cn("rounded-[6px] bg-field px-3 py-2", CONTACT_FIELD_SHADOW)}>{children}</div>
+  )
+}
+
+/**
+ * A card that has not arrived yet, on the surface and at about the height of
+ * the one that replaces it. `lines` are the widths of its lines of text.
+ */
+function HistoryCardLoading({ label, lines }: { label: string; lines: readonly string[] }) {
+  return (
+    <div
+      role="status"
+      className={cn(
+        "relative overflow-hidden rounded-[6px] bg-field px-3 py-3.5",
+        CONTACT_FIELD_SHADOW,
+      )}
+    >
+      <span className="sr-only">{label}</span>
+      <span aria-hidden="true" className="flex flex-col gap-2.5">
+        {lines.map((width) => (
+          <span key={width} className={cn("h-2 rounded-full bg-foreground/10", width)} />
+        ))}
+      </span>
+      <ContactRecordSheen />
+    </div>
   )
 }
 
@@ -294,7 +340,14 @@ function attachmentMeta(attachment: ManageContactAttachment): string | null {
 }
 
 /** Files attached to the contact, with a short-lived link when one was signed. */
-function AttachmentsSection({ attachments }: { attachments?: ManageContactAttachment[] }) {
+function AttachmentsSection({
+  attachments,
+  linksLoading,
+}: {
+  attachments?: ManageContactAttachment[]
+  /** The links are signed by the gateway, so a seeded record lists files without them. */
+  linksLoading: boolean
+}) {
   const items = attachments ?? []
   if (items.length === 0) {
     return null
@@ -328,6 +381,11 @@ function AttachmentsSection({ attachments }: { attachments?: ManageContactAttach
                   View
                   <ExternalLink aria-hidden="true" className="size-3" />
                 </a>
+              ) : linksLoading ? (
+                <span role="status" className="shrink-0">
+                  <span className="sr-only">Loading link</span>
+                  <span aria-hidden="true" className="block h-2 w-8 rounded-full bg-foreground/10" />
+                </span>
               ) : (
                 <span className="shrink-0 text-[11px] text-muted-foreground">Unavailable</span>
               )}
@@ -397,8 +455,8 @@ function CampaignCard({ entry }: { entry: ManageContactHistory["campaigns"][numb
 
 function ActivitySections({ state }: { state: ContactRecordViewState }) {
   const history = state.history
-  const attendance = history.status === "ready" ? history.value.attendance : []
-  const campaigns = history.status === "ready" ? history.value.campaigns : []
+  const attendance = history.status === "ready" ? history.value.attendance : null
+  const campaigns = history.status === "ready" ? history.value.campaigns : null
 
   return (
     <>
@@ -408,14 +466,19 @@ function ActivitySections({ state }: { state: ContactRecordViewState }) {
         </p>
       ) : null}
 
-      <RecordSection id="attendance" title="Attendance" icon={CalendarDays} count={attendance.length}>
+      <RecordSection
+        id="attendance"
+        title="Attendance"
+        icon={CalendarDays}
+        count={attendance?.length ?? null}
+      >
         {history.status === "loading" ? (
-          <p className="text-[12px] text-muted-foreground">Loading attendance…</p>
+          <HistoryCardLoading label="Loading attendance" lines={["w-40", "w-28"]} />
         ) : null}
-        {history.status === "ready" && attendance.length === 0 ? (
+        {attendance?.length === 0 ? (
           <p className="text-[12px] text-muted-foreground">No attendance recorded.</p>
         ) : null}
-        {attendance.map((entry) => (
+        {attendance?.map((entry) => (
           <AttendanceCard key={entry.id} entry={entry} />
         ))}
       </RecordSection>
@@ -424,17 +487,20 @@ function ActivitySections({ state }: { state: ContactRecordViewState }) {
         id="campaigns"
         title="Campaign history"
         icon={Megaphone}
-        count={campaigns.length}
+        count={campaigns?.length ?? null}
       >
         {history.status === "loading" ? (
-          <p className="text-[12px] text-muted-foreground">Loading campaign history…</p>
+          <HistoryCardLoading
+            label="Loading campaign history"
+            lines={["w-40", "w-24", "w-36", "w-28", "w-48"]}
+          />
         ) : null}
-        {history.status === "ready" && campaigns.length === 0 ? (
+        {campaigns?.length === 0 ? (
           <p className="text-[12px] text-muted-foreground">
             This contact has not been in a campaign yet.
           </p>
         ) : null}
-        {campaigns.map((entry) => (
+        {campaigns?.map((entry) => (
           <CampaignCard key={entry.id} entry={entry} />
         ))}
       </RecordSection>
@@ -450,7 +516,6 @@ export function ContactRecordBody({
   layout = "desktop",
 }: ContactRecordBodyProps) {
   const nameId = useId()
-  const photoUrl = state.history.status === "ready" ? state.history.value.photoUrl : null
   const orderedFields = CONTACT_FIELD_ORDER.filter((fieldId) => fieldId !== CONTACT_FIELD_IDS.name)
   const editableName = state.capabilities.canEdit && onCommit
 
@@ -491,17 +556,14 @@ export function ContactRecordBody({
 
         <div className="flex flex-col gap-6">
           {orderedFields.map((fieldId) => (
-            <DesktopFieldRow
-              key={fieldId}
-              state={state}
-              fieldId={fieldId}
-              photoUrl={photoUrl}
-              onCommit={onCommit}
-            />
+            <DesktopFieldRow key={fieldId} state={state} fieldId={fieldId} onCommit={onCommit} />
           ))}
         </div>
 
-        <AttachmentsSection attachments={state.contact.attachments} />
+        <AttachmentsSection
+          attachments={state.contact.attachments}
+          linksLoading={state.history.status === "loading"}
+        />
 
         <div className="mb-8 mt-8 h-px bg-border" />
         <ActivitySections state={state} />
@@ -532,17 +594,14 @@ export function ContactRecordBody({
 
         <div className="flex flex-col gap-6">
           {orderedFields.map((fieldId) => (
-            <PhoneFieldRow
-              key={fieldId}
-              state={state}
-              fieldId={fieldId}
-              photoUrl={photoUrl}
-              onCommit={onCommit}
-            />
+            <PhoneFieldRow key={fieldId} state={state} fieldId={fieldId} onCommit={onCommit} />
           ))}
         </div>
 
-        <AttachmentsSection attachments={state.contact.attachments} />
+        <AttachmentsSection
+          attachments={state.contact.attachments}
+          linksLoading={state.history.status === "loading"}
+        />
 
         <ActivitySections state={state} />
       </div>

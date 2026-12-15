@@ -641,6 +641,12 @@ function mapManageContact(
   }
 }
 
+/** The figures about a contact that are kept outside its own row. */
+type ManageContactCounts = Pick<
+  ManageContact,
+  "totalAttendanceCount" | "past60DayAttendanceCount" | "commentCount"
+>
+
 /**
  * One contact's full row, for the cross-surface record gateway.
  *
@@ -651,13 +657,14 @@ function mapManageContact(
  * (in this programme, out of scope) from `404` (not in this programme) — the
  * same distinction every other manage read already makes.
  *
- * Rollups and the comment count are resolved for this one id. The record never
- * asks for the grid's payload, and never reads every contact.
+ * The counts are not part of the row, so the result leaves them off and the
+ * gateway adds them with `loadManageContactCounts`. The record never asks for
+ * the grid's payload, and never reads every contact.
  */
 export async function loadManageContactRecordRow(params: {
   staff: StaffContext
   contactId: string
-}): Promise<ManageContact> {
+}): Promise<Omit<ManageContact, keyof ManageContactCounts>> {
   const { staff, contactId } = params
   const supabase = await createSupabaseServerClient()
   const { data, error } = await supabase
@@ -678,13 +685,27 @@ export async function loadManageContactRecordRow(params: {
     throw new AuthzError(404, "contact_not_found", "Contact not found in this program.")
   }
 
-  const row = data as unknown as ContactRow
-  const [rollups, commentCounts] = await Promise.all([
-    loadRollupCounts([row.id]),
-    loadCommentCounts([row.id]),
-  ])
+  return mapManageContact(data as unknown as ContactRow)
+}
 
-  return mapManageContact(row, rollups.get(row.id), commentCounts.get(row.id))
+/**
+ * One contact's rollups and comment count.
+ *
+ * Both views answer for any contact, so the id must come from a row the caller
+ * has already read in scope.
+ */
+export async function loadManageContactCounts(contactId: string): Promise<ManageContactCounts> {
+  const [rollups, commentCounts] = await Promise.all([
+    loadRollupCounts([contactId]),
+    loadCommentCounts([contactId]),
+  ])
+  const rollup = rollups.get(contactId)
+
+  return {
+    totalAttendanceCount: rollup?.total ?? 0,
+    past60DayAttendanceCount: rollup?.past60 ?? 0,
+    commentCount: commentCounts.get(contactId) ?? 0,
+  }
 }
 
 export async function loadManagePortalData(params: {
@@ -1704,24 +1725,38 @@ export async function createManageContactPhotoUrl(params: {
     throw new AuthzError(404, "photo_not_found", "This contact has no photo.")
   }
 
+  const url = await signManageContactPhotoUrl(photoPath)
+
+  if (!url) {
+    throw new AuthzError(404, "photo_not_found", "This contact has no photo.")
+  }
+
+  return { url }
+}
+
+/** Signs a photo path taken from an in-scope row; `null` when there is nothing to sign. */
+export async function signManageContactPhotoUrl(photoPath: string | null): Promise<string | null> {
+  if (!photoPath) {
+    return null
+  }
+
   const signed = await createSupabaseAdminClient().storage
     .from(CONTACT_PHOTOS_BUCKET)
     .createSignedUrl(photoPath, CONTACT_PHOTO_SIGNED_URL_TTL_SECONDS)
 
-  if (signed.error || !signed.data?.signedUrl) {
-    throw new AuthzError(404, "photo_not_found", "This contact has no photo.")
-  }
-
-  return { url: signed.data.signedUrl }
+  return signed.error ? null : (signed.data?.signedUrl ?? null)
 }
+
 /**
  * One contact's attendance and campaign history, for the record view.
  *
  * The record view is the place an operator asks "what has this person done?",
- * so the two lists are read together rather than one request per panel. Both
- * are scoped by the same contact the caller already proved it can read; the
- * nested session/campaign rows are still RLS-filtered, so a session outside the
+ * so the two lists are read together rather than one request per panel. The
+ * nested session/campaign rows are RLS-filtered, so a session outside the
  * caller's patch arrives as a null join rather than a leak.
+ *
+ * This does not check the contact's scope. Its one caller starts it beside the
+ * scoped row read and throws the result away when that read refuses.
  *
  * Campaign history is the contact's five most recent assignments, ordered by
  * when the assignment was created. The note is the latest call log's
@@ -1731,9 +1766,8 @@ export async function createManageContactPhotoUrl(params: {
 export async function loadManageContactHistory(params: {
   staff: StaffContext
   contactId: string
-}): Promise<ManageContactHistory> {
+}): Promise<Omit<ManageContactHistory, "photoUrl">> {
   const { staff, contactId } = params
-  await assertManageContactInScope(staff, contactId)
   const supabase = await createSupabaseServerClient()
   const programId = staff.programId
 
@@ -1818,13 +1852,5 @@ export async function loadManageContactHistory(params: {
     }
   })
 
-  let photoUrl: string | null = null
-
-  try {
-    photoUrl = (await createManageContactPhotoUrl({ staff, contactId })).url
-  } catch {
-    photoUrl = null
-  }
-
-  return { attendance, campaigns, photoUrl }
+  return { attendance, campaigns }
 }

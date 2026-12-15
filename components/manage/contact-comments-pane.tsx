@@ -18,6 +18,7 @@ import {
 } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
+import { ContactRecordSheen } from "@/components/manage/contact-record-shimmer"
 import { CONTACT_FIELD_SHADOW } from "@/components/manage/contact-record-styles"
 import { cn } from "@/lib/utils"
 import {
@@ -83,9 +84,7 @@ function relativeTime(iso: string): string {
 
 /**
  * The comments skeleton. The record's fields render first and this fills the
- * pane while the separate comment read is in flight. The sheen is one soft
- * pass across the block, not a bouncing spinner, so it reads as a quiet placeholder
- * in an office view; reduced motion keeps the same shapes without the sweep.
+ * pane while the separate comment read is in flight.
  */
 function CommentsLoading() {
   const reduceMotion = useReducedMotion()
@@ -112,15 +111,7 @@ function CommentsLoading() {
         ))}
       </div>
 
-      {reduceMotion ? null : (
-        <motion.span
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-y-0 w-1/3 bg-gradient-to-r from-transparent via-white/60 to-transparent dark:via-white/10"
-          initial={{ x: "-120%" }}
-          animate={{ x: "320%" }}
-          transition={{ duration: 1.4, repeat: Infinity, ease: "easeInOut" }}
-        />
-      )}
+      <ContactRecordSheen />
 
       <p className="pt-3 text-[11px] leading-4 text-muted-foreground">Loading conversation…</p>
     </div>

@@ -17,16 +17,24 @@ import {
   type CommentActions,
   type ContactRecordLoad,
   type ContactRecordPayload,
+  type ContactRecordSeed,
   type ContactRecordState,
-  type ContactRecordViewState,
   type OpenContactRecordInput,
   type UseContactRecordResult,
 } from "@/components/contacts/contact-record-types"
 import { resolveRecordAnchor, resolveRecordStep } from "@/components/contacts/contact-record-sequence"
+import {
+  failedRecordView,
+  loadedRecordView,
+  seededRecordView,
+  withLandedComments,
+} from "@/components/contacts/contact-record-view"
 
 const RECORD_ENDPOINT = "/api/manage/contacts"
 const COMMENT_ENDPOINT = "/api/manage/contacts/comments"
 const REACTION_ENDPOINT = "/api/manage/contacts/comment-reactions"
+
+const RECORD_LOAD_FAILED = "Unable to load this contact's record."
 
 interface PendingComments {
   contactId: string
@@ -51,23 +59,6 @@ function readError(payload: unknown, fallback: string): string {
   }
 
   return fallback
-}
-
-function buildViewState(payload: ContactRecordPayload): ContactRecordViewState {
-  return {
-    contact: payload.contact,
-    locations: payload.locations,
-    locationOptions: payload.locationOptions,
-    resolvers: {
-      locationNameById: new Map(payload.locations.map((location) => [location.id, location.name])),
-      staffNameById: new Map(Object.entries(payload.staffNames)),
-    },
-    sourceOptions: payload.sourceOptions,
-    booksReadOptions: payload.booksReadOptions,
-    history: { status: "ready", value: payload.history },
-    comments: payload.capabilities.canComment ? { status: "loading" } : null,
-    capabilities: payload.capabilities,
-  }
 }
 
 function withCommentsLoad(
@@ -126,8 +117,16 @@ export function useContactRecord(options: {
    * keep its mirror's gutter badge true without a second read.
    */
   onCommentsChange?: (contactId: string, count: number) => void
+  /**
+   * The record as the host already holds it, or `null` when it does not.
+   *
+   * With one, the record opens on the contact's fields at once and the read
+   * fills in the rest. Without one it opens on the loading state. Either way
+   * there is one read per open, and its answer is the one that counts.
+   */
+  seedRecord?: (contactId: string) => ContactRecordSeed | null
 } = {}): UseContactRecordResult {
-  const { onCommentsChange } = options
+  const { onCommentsChange, seedRecord } = options
   const [state, setState] = useState<ContactRecordState | null>(null)
   const [openState, setOpenState] = useState<OpenState | null>(null)
 
@@ -142,6 +141,18 @@ export function useContactRecord(options: {
    * comment result is parked here and merged the moment the record arrives.
    */
   const pendingCommentsRef = useRef<PendingComments | null>(null)
+  /**
+   * The last write the server accepted since the current read began.
+   *
+   * A seeded record can be edited before its read answers. That answer may be
+   * older than the edit, and must not put the old value back.
+   */
+  const writtenRef = useRef<ManageContactWriteResult | null>(null)
+  const seedRecordRef = useRef(seedRecord)
+
+  useEffect(() => {
+    seedRecordRef.current = seedRecord
+  }, [seedRecord])
 
   // The hook can unmount while a read is in flight; abort it rather than let a
   // response land on a component that no longer exists.
@@ -202,7 +213,7 @@ export function useContactRecord(options: {
   )
 
   const loadRecord = useCallback(
-    async (contactId: string, mode: "show-loading" | "silent"): Promise<ContactRecordViewState | null> => {
+    async (contactId: string, mode: "show-loading" | "silent"): Promise<void> => {
       requestRef.current += 1
       const requestId = requestRef.current
 
@@ -211,15 +222,18 @@ export function useContactRecord(options: {
       controllerRef.current = controller
 
       if (mode === "show-loading") {
-        setState({ status: "loading" })
+        const seed = seedRecordRef.current?.(contactId) ?? null
+        setState(seed ? seededRecordView(seed) : { status: "loading" })
       }
+
+      writtenRef.current = null
 
       // The comment read does not depend on this payload: its endpoint runs its
       // own scope check and the pane decides whether to show the result. Start
       // both together instead of chaining comments behind the record, and park
       // an early comment result until there is a record state to attach it to.
       pendingCommentsRef.current = null
-      const commentsRead = loadComments(contactId, requestId, controller)
+      void loadComments(contactId, requestId, controller)
 
       try {
         const response = await fetch(
@@ -233,56 +247,45 @@ export function useContactRecord(options: {
 
         const body: unknown = await response.json().catch(() => null)
 
-        if (!response.ok) {
-          if (response.status === 403) {
-            throw new Error("This record is outside your contact scope.")
-          }
-
-          throw new Error(readError(body, "Unable to load this contact's record."))
-        }
-
         if (requestId !== requestRef.current) {
-          return null
+          return
         }
 
-        const view = buildViewState(body as ContactRecordPayload)
-        setState(view)
+        if (!response.ok) {
+          const message =
+            response.status === 403
+              ? "This record is outside your contact scope."
+              : readError(body, RECORD_LOAD_FAILED)
 
-        if (view.comments?.status === "loading") {
-          const pending = pendingCommentsRef.current as PendingComments | null
-
-          if (
-            pending &&
-            pending.contactId === contactId &&
-            pending.requestId === requestId
-          ) {
-            setState((current) => withCommentsLoad(current, contactId, pending.load))
-          }
+          setState((current) =>
+            failedRecordView(current, { message, refused: response.status < 500 }),
+          )
+          return
         }
+
+        // Built here rather than in the updater below: a malformed payload must
+        // reach the `catch`, not throw while React is rendering.
+        const view = loadedRecordView(body as ContactRecordPayload, writtenRef.current)
+        const pending = pendingCommentsRef.current as PendingComments | null
+        const parked =
+          pending && pending.contactId === contactId && pending.requestId === requestId
+            ? pending.load
+            : null
 
         // A record the caller cannot comment on drops the speculative read;
         // the pane renders its fixed "outside your patch" copy instead.
         pendingCommentsRef.current = null
-        void commentsRead
-
-        return view
-      } catch (error) {
+        setState((current) => withLandedComments(view, current, parked))
+      } catch {
         if (controller.signal.aborted || requestId !== requestRef.current) {
-          return null
+          return
         }
 
-        // A silent re-read after a rejected write must not replace a readable
-        // record with an error screen: the write's own message is the one the
-        // operator needs, and the host reports it.
-        if (mode === "silent") {
-          return null
-        }
-
-        setState({
-          status: "error",
-          message: error instanceof Error ? error.message : "Unable to load this contact's record.",
-        })
-        return null
+        // Nothing here is the server's own wording, so it is named rather than
+        // passed through: an operator cannot act on "Failed to fetch".
+        setState((current) =>
+          failedRecordView(current, { message: RECORD_LOAD_FAILED, refused: false }),
+        )
       }
     },
     [loadComments],
@@ -383,6 +386,10 @@ export function useContactRecord(options: {
   }, [nextTarget, stepTo])
 
   const applyWrite = useCallback((written: ManageContactWriteResult) => {
+    if (openStateRef.current?.contactId === written.id) {
+      writtenRef.current = written
+    }
+
     setState((current) => {
       if (!current || !isContactRecordReady(current) || current.contact.id !== written.id) {
         return current
