@@ -7,40 +7,17 @@ import { AuroraRing } from "@/components/dashboard/aurora-ring"
 import { EASE_OUT_CUBIC } from "@/lib/motion"
 import { cn } from "@/lib/utils"
 
-const ORBIT_GRADIENT =
-  "conic-gradient(from 0deg, transparent 12%, rgb(46, 100, 222) 52%, rgb(60, 143, 227) 72%, rgb(152, 123, 233) 100%)"
-const ORBIT_MASK = "radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px))"
-
 /** Short waits finish before the veil appears, so a fast response never flashes. */
 const REVEAL_DELAY_SECONDS = 0.12
-
-function OrbitSpinner({ className }: { className?: string }) {
-  return (
-    <span
-      aria-hidden="true"
-      data-orbit-spinner=""
-      className={cn(
-        "block size-4 shrink-0 animate-spin rounded-full motion-reduce:animate-none",
-        className,
-      )}
-      style={{
-        backgroundImage: ORBIT_GRADIENT,
-        maskImage: ORBIT_MASK,
-        WebkitMaskImage: ORBIT_MASK,
-      }}
-    />
-  )
-}
 
 export function LoaderCard({ label, detail }: { label: string; detail?: string }) {
   return (
     <div
       role="status"
       aria-live="polite"
-      className="relative isolate flex max-w-[min(88vw,360px)] items-center gap-3.5 rounded-2xl bg-card py-3.5 pl-4 pr-5 text-left shadow-[0_18px_50px_-12px_rgba(15,23,42,0.28)] ring-1 ring-foreground/5"
+      className="relative isolate flex max-w-[min(88vw,360px)] items-center rounded-2xl bg-card px-5 py-3.5 text-left shadow-[0_18px_50px_-12px_rgba(15,23,42,0.28)] ring-1 ring-foreground/5"
     >
       <AuroraRing active />
-      <OrbitSpinner className="size-7" />
       <span className="min-w-0">
         <span className="block truncate font-[family-name:var(--font-poppins)] text-[13px] font-semibold text-[var(--program-text)]">
           {label}
