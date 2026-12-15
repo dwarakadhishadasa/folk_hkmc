@@ -38,7 +38,7 @@ export function LiveSessionSkeleton() {
                 <Skeleton className="h-10 rounded-full" />
               </div>
             </div>
-            <ShimmerEffect className="via-card/60" />
+            <ShimmerEffect />
           </div>
 
           <div className={CARD_CLASS}>
@@ -55,7 +55,7 @@ export function LiveSessionSkeleton() {
                 </div>
               ))}
             </div>
-            <ShimmerEffect className="via-card/60" />
+            <ShimmerEffect />
           </div>
         </div>
       </div>

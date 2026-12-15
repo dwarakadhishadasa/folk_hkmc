@@ -12,7 +12,7 @@ export function AssignContactsLoading() {
       className="flex h-[calc(var(--app-viewport-height,100dvh)_-_200px)] min-h-[420px] items-stretch overflow-hidden border border-[var(--border)] bg-card"
     >
       <div className="flex min-w-0 flex-1 flex-col">
-        <div className="h-12 shrink-0 border-b border-b-[color:var(--grid-header-border)] bg-[var(--grid-chrome-bg)]" />
+        <div className="h-12 shrink-0 border-b border-[var(--border)] bg-muted/40" />
         <div className="flex flex-1 items-center justify-center p-4">
           <LoaderCard label="Preparing your campaign" detail="Gathering contacts and callers" />
         </div>
@@ -37,7 +37,7 @@ export function AssignContactsLoading() {
           <Skeleton className="h-28 w-full rounded-xl" />
           <Skeleton className="mt-auto h-10 w-full rounded-lg" />
         </div>
-        <ShimmerEffect className="via-card/80" />
+        <ShimmerEffect />
       </div>
     </div>
   )

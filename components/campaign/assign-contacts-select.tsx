@@ -1520,6 +1520,7 @@ export function AssignContactsSelect({
         currentUserId={currentUserId}
         open={viewsSidebarOpen}
         onToggle={toggleViewsSidebar}
+        veilClassName="lg:right-[408px]"
       />
 
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">

@@ -54,6 +54,7 @@ import {
   type SavedGridView,
   type SavedViewVisibility,
 } from "@/components/grid/saved-view-types"
+import { cn } from "@/lib/utils"
 
 export type ViewSaveState = "idle" | "saving" | "saved" | "error"
 
@@ -77,6 +78,8 @@ export interface SavedViewsBarProps {
   open: boolean
   /** Toggles the sidebar; the parent owns the persisted choice. */
   onToggle: () => void
+  /** Keeps the creation veil off anything beside the grid, e.g. a side panel. */
+  veilClassName?: string
 }
 
 const SAVE_LABELS: Record<ViewSaveState, string> = {
@@ -120,6 +123,7 @@ export function SavedViewsBar({
   currentUserId,
   open,
   onToggle,
+  veilClassName,
 }: SavedViewsBarProps) {
   const [dialog, setDialog] = useState<NameDialog>(null)
   const [pending, setPending] = useState(false)
@@ -512,8 +516,8 @@ export function SavedViewsBar({
       {creating ? (
         <LoadingVeil
           label={creating.id ? `Opening ${creating.name}` : `Creating ${creating.name}`}
-          detail="Saving this arrangement as a view"
-          className={open ? "left-[280px] top-12" : "top-12"}
+          detail={creating.id ? "Applying its arrangement" : "Saving this arrangement as a view"}
+          className={cn("top-12", open && "left-[280px]", veilClassName)}
         />
       ) : null}
     </>
