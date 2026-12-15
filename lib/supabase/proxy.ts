@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server"
 import { createServerClient } from "@supabase/ssr"
-import { getSupabasePublicUrl, getSupabaseServerPublicKey } from "@/lib/supabase/env"
+import { getSupabaseAuthCookieName, getSupabasePublicUrl, getSupabaseServerPublicKey } from "@/lib/supabase/env"
 
 export async function updateSupabaseSession(request: NextRequest) {
   let response = NextResponse.next({ request })
@@ -9,6 +9,7 @@ export async function updateSupabaseSession(request: NextRequest) {
     getSupabasePublicUrl(),
     getSupabaseServerPublicKey(),
     {
+      cookieOptions: { name: getSupabaseAuthCookieName() },
       cookies: {
         getAll() {
           return request.cookies.getAll()

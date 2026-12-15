@@ -1,8 +1,14 @@
 "use client"
 
 import { createBrowserClient } from "@supabase/ssr"
-import { getSupabaseBrowserKey, getSupabasePublicUrl } from "@/lib/supabase/env"
+import {
+  getSupabaseAuthCookieName,
+  getSupabaseBrowserKey,
+  getSupabaseBrowserUrl,
+} from "@/lib/supabase/env"
 
 export function createSupabaseBrowserClient() {
-  return createBrowserClient(getSupabasePublicUrl(), getSupabaseBrowserKey())
+  return createBrowserClient(getSupabaseBrowserUrl(), getSupabaseBrowserKey(), {
+    cookieOptions: { name: getSupabaseAuthCookieName() },
+  })
 }

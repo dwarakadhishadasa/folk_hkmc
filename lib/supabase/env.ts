@@ -64,6 +64,33 @@ export function getSupabasePublicUrl(): string {
   ])
 }
 
+// Same-origin path that next.config.mjs rewrites to the Supabase project URL.
+// Browsers call Supabase through the app's own host because some Indian ISPs
+// block *.supabase.co at the DNS level; server-side code keeps the direct URL.
+export const SUPABASE_BROWSER_PROXY_PATH = "/supabase-api"
+
+function isSupabaseBrowserProxyDisabled(): boolean {
+  const value = cleanEnv(process.env.NEXT_PUBLIC_SUPABASE_BROWSER_PROXY)?.toLowerCase()
+  return value === "0" || value === "false" || value === "off"
+}
+
+export function getSupabaseBrowserUrl(origin?: string): string {
+  const resolvedOrigin = origin ?? (typeof window === "undefined" ? undefined : window.location.origin)
+  if (!resolvedOrigin || isSupabaseBrowserProxyDisabled()) {
+    return getSupabasePublicUrl()
+  }
+
+  return `${resolvedOrigin.replace(/\/$/, "")}${SUPABASE_BROWSER_PROXY_PATH}`
+}
+
+// supabase-js derives the auth cookie name from the API hostname. Browser and
+// server clients use different hostnames once the browser goes through the
+// proxy, so both pin the name the direct project URL would produce.
+export function getSupabaseAuthCookieName(): string {
+  const hostname = new URL(getSupabasePublicUrl()).hostname
+  return `sb-${hostname.split(".")[0]}-auth-token`
+}
+
 export function getSupabaseBrowserKey(): string {
   return firstValue([
     ["NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY],
