@@ -716,6 +716,14 @@ export interface GridProps<TData extends RowData> {
   onNotice?: (message: string) => void
   /** Forces a CAP-9 variant, for the review harness. Derived from rows otherwise. */
   panel?: GridPanelState
+  /**
+   * A saved view is being created or switched to and its data is still loading.
+   *
+   * Mimics the reference product's new-view state: toolbar controls become two
+   * loading pills plus the search glyph, the grid body is blank chrome, and the
+   * footer is withheld until the view has loaded.
+   */
+  viewLoading?: boolean
   className?: string
 }
 
@@ -997,6 +1005,7 @@ export function Grid<TData extends RowData>({
   onUnreachableNewRow,
   onNotice,
   panel,
+  viewLoading = false,
   className,
 }: GridProps<TData>) {
   const scrollRef = useRef<HTMLDivElement | null>(null)
@@ -1941,12 +1950,15 @@ export function Grid<TData extends RowData>({
   const grid = (
     <div
       data-grid-root=""
+      data-grid-view-loading={viewLoading ? "" : undefined}
+      aria-busy={viewLoading || undefined}
       className={cn(
         "bg-card flex min-h-0 flex-1 flex-col overflow-hidden",
         className,
       )}
     >
       <GridToolbar
+        loading={viewLoading}
         columns={toolbarColumns}
         onColumnVisibilityChange={(columnId, visible) => {
           table.getColumn(columnId)?.toggleVisibility(visible)
@@ -2001,10 +2013,15 @@ export function Grid<TData extends RowData>({
       <div
         ref={scrollRef}
         data-grid-scroll=""
+        data-grid-loading={viewLoading ? "" : undefined}
         role="group"
         aria-label={ariaLabel}
+        aria-busy={viewLoading || undefined}
         tabIndex={0}
-        className="focus-visible:ring-ring/50 min-h-0 flex-1 overflow-auto outline-none focus-visible:ring-[3px] focus-visible:ring-inset"
+        className={cn(
+          "focus-visible:ring-ring/50 min-h-0 flex-1 overflow-auto outline-none focus-visible:ring-[3px] focus-visible:ring-inset",
+          viewLoading && "bg-[var(--grid-chrome-bg)]",
+        )}
         onScroll={syncFooterScroll}
         onContextMenu={handleRowContextMenu}
         {...keyboard.containerProps}
@@ -2030,6 +2047,11 @@ export function Grid<TData extends RowData>({
           sides, which is exactly the assumption that broke. The id is internal
           to dnd-kit and never rendered as markup.
         */}
+        {viewLoading ? (
+          <p role="status" className="sr-only">
+            Loading view
+          </p>
+        ) : (
         <DndContext
           id={DND_CONTEXT_ID}
           sensors={sensors}
@@ -2165,6 +2187,7 @@ export function Grid<TData extends RowData>({
           />
         </table>
         </DndContext>
+        )}
 
         {/*
           The consumer's status row, *below* the scroll container and outside
@@ -2193,7 +2216,7 @@ export function Grid<TData extends RowData>({
         ) : null}
       </ContextMenu>
 
-      {tableFooter ? (
+      {tableFooter && !viewLoading ? (
         <div
           ref={footerStripRef}
           data-grid-footer=""

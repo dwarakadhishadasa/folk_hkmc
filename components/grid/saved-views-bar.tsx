@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import {
   Check,
   ChevronDown,
@@ -59,6 +59,15 @@ export type ViewSaveState = "idle" | "saving" | "saved" | "error"
 export interface SavedViewsBarProps {
   views: SavedGridView[]
   activeView: SavedGridView | null
+  /**
+   * A view that has been created and selected, whose grid is still loading.
+   *
+   * The reference product selects the new view in the sidebar immediately,
+   * before its grid data has arrived; the header keeps the loaded view's name
+   * until the load finishes. Kept separate from `activeView` for exactly that
+   * split.
+   */
+  loadingViewId?: string | null
   /** What the grid is showing right now, used to seed a create or a duplicate. */
   saveState: ViewSaveState
   defaultName: string
@@ -101,6 +110,7 @@ type NameDialog =
 export function SavedViewsBar({
   views,
   activeView,
+  loadingViewId = null,
   saveState,
   defaultName,
   onSelectView,
@@ -118,6 +128,7 @@ export function SavedViewsBar({
   const [error, setError] = useState<string | null>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [copied, setCopied] = useState(false)
+  const listRef = useRef<HTMLDivElement | null>(null)
 
   useEffect(() => {
     if (!copied) {
@@ -129,7 +140,42 @@ export function SavedViewsBar({
     return () => clearTimeout(timer)
   }, [copied])
 
+  /*
+   * Reveal the freshly created view: the reference product scrolls the sidebar
+   * to the selected row as soon as it appears, so the auto-selection is visible
+   * even when the list was scrolled above the new entry.
+   */
+  useEffect(() => {
+    if (!loadingViewId) {
+      return
+    }
+
+    const container = listRef.current
+
+    if (!container) {
+      return
+    }
+
+    const row = Array.from(
+      container.querySelectorAll<HTMLElement>("[data-grid-view-list-option]"),
+    ).find((element) => element.dataset.gridViewListOption === loadingViewId)
+
+    if (!row) {
+      return
+    }
+
+    const viewport = container.getBoundingClientRect()
+    const bounds = row.getBoundingClientRect()
+
+    if (bounds.bottom > viewport.bottom) {
+      container.scrollTop += bounds.bottom - viewport.bottom
+    } else if (bounds.top < viewport.top) {
+      container.scrollTop -= viewport.top - bounds.top
+    }
+  }, [loadingViewId, views])
+
   const activeLabel = activeView?.name ?? "All contacts"
+  const selectedViewId = loadingViewId ?? activeView?.id ?? null
 
   const run = async (action: () => Promise<void>) => {
     setPending(true)
@@ -265,6 +311,7 @@ export function SavedViewsBar({
       </div>
 
       <div
+        ref={listRef}
         className={`flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto p-2 pt-14 ${
           open ? "" : "hidden"
         }`}
@@ -292,17 +339,17 @@ export function SavedViewsBar({
         <button
           type="button"
           data-grid-view-list-option="unsaved"
-          aria-current={activeView === null ? "page" : undefined}
+          aria-current={selectedViewId === null ? "page" : undefined}
           onClick={onSelectUnsaved}
           className={`flex h-8 w-full items-center gap-2 rounded-[3px] px-2 text-left text-[13px] text-[var(--grid-control-ink)] ${
-            activeView === null
+            selectedViewId === null
               ? "bg-[var(--grid-list-selected)]"
               : "hover:bg-[var(--grid-control-hover)]"
           }`}
         >
           <Grid2x2 aria-hidden="true" className="size-4 shrink-0 text-[var(--tag-1)]" />
           <span className="min-w-0 flex-1 truncate">All contacts</span>
-          {activeView === null ? <Check aria-hidden="true" className="size-3.5 shrink-0" /> : null}
+          {selectedViewId === null ? <Check aria-hidden="true" className="size-3.5 shrink-0" /> : null}
         </button>
 
         {views.map((view) => (
@@ -310,10 +357,10 @@ export function SavedViewsBar({
             key={view.id}
             type="button"
             data-grid-view-list-option={view.id}
-            aria-current={view.id === activeView?.id ? "page" : undefined}
+            aria-current={view.id === selectedViewId ? "page" : undefined}
             onClick={() => onSelectView(view.id)}
             className={`flex h-8 w-full items-center gap-2 rounded-[3px] px-2 text-left text-[13px] text-[var(--grid-control-ink)] ${
-              view.id === activeView?.id
+              view.id === selectedViewId
                 ? "bg-[var(--grid-list-selected)]"
                 : "hover:bg-[var(--grid-control-hover)]"
             }`}
@@ -325,7 +372,7 @@ export function SavedViewsBar({
             ) : (
               <Lock aria-hidden="true" className="size-3.5 shrink-0 text-[var(--grid-control-icon)]" />
             )}
-            {view.id === activeView?.id ? <Check aria-hidden="true" className="size-3.5 shrink-0" /> : null}
+            {view.id === selectedViewId ? <Check aria-hidden="true" className="size-3.5 shrink-0" /> : null}
           </button>
         ))}
       </div>
@@ -335,10 +382,17 @@ export function SavedViewsBar({
           <p
             role="status"
             data-grid-view-save={saveState}
-            className={`text-[12px] ${
+            className={`inline-flex items-center gap-1.5 text-[12px] ${
               saveState === "error" ? "text-destructive" : "text-[var(--grid-footer-ink)]"
             }`}
           >
+            {!copied && saveState === "saving" ? (
+              <span
+                aria-hidden="true"
+                data-grid-view-save-spinner=""
+                className="size-3 shrink-0 animate-spin rounded-full border border-current border-r-transparent motion-reduce:animate-none"
+              />
+            ) : null}
             {copied ? "Link copied" : SAVE_LABELS[saveState]}
           </p>
 

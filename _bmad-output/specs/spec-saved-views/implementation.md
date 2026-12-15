@@ -89,6 +89,15 @@ A new view starts as a copy of the arrangement on screen, which is what the
 source product does (`copyFromViewId`). `Duplicate` copies the configuration and
 names the copy `<name> copy`; the server resolves name collisions per owner.
 
+Creating or duplicating a view mimics the source product's loading window: the
+new view is selected and revealed in the sidebar immediately, the save state
+shows `Saving…` with a spinner, the toolbar becomes two loading pills plus the
+search glyph, and the grid body is blank chrome with the header/footer withheld
+until the route resolves to the new view URL. The view-name button and loaded
+grid then settle together. Both the Contacts grid and the campaign
+assign-contacts grid implement this through `SavedViewsBar`'s `loadingViewId`
+and `Grid`'s `viewLoading` prop.
+
 `Delete` is confirmed in an `AlertDialog` and then calls `DELETE`. This is the
 one deliberate behaviour difference: the observed product deletes immediately.
 

@@ -528,6 +528,11 @@ export function AssignContactsSelect({
   const [views, setViews] = useState<SavedGridView[]>(() => viewsProp)
   const [viewsSource, setViewsSource] = useState<SavedGridView[]>(viewsProp)
   const [saveState, setSaveState] = useState<ViewSaveState>("idle")
+  /**
+   * The newly created view whose grid is loading as its URL route resolves.
+   * Mirrors the contacts grid: selected immediately, loader until the URL lands.
+   */
+  const [loadingViewId, setLoadingViewId] = useState<string | null>(null)
   /** Views deleted here, so a payload read before the delete cannot bring one back. */
   const removedViewIdsRef = useRef<Set<string>>(new Set())
 
@@ -540,6 +545,7 @@ export function AssignContactsSelect({
   const activeView = activeViewId
     ? views.find((view) => view.id === activeViewId) ?? null
     : null
+  const viewLoading = loadingViewId !== null && activeViewId !== loadingViewId
 
   /**
    * Which view's configuration the URL was last seeded from.
@@ -669,13 +675,18 @@ export function AssignContactsSelect({
    * fact about what `searchParams` shows, and only the effect below observes it.
    */
   const activateView = useCallback(
-    (view: SavedGridView, mode: "push" | "replace" = "push") => {
+    (
+      view: SavedGridView,
+      mode: "push" | "replace" = "push",
+      options?: { loading?: boolean },
+    ) => {
       // The view being left may still owe a write; flush it before its URL is
       // replaced, or the edit dies with the timer that was going to send it.
       flushPendingSave()
       setSelectedViewId(view.id)
       setDensity(view.config.density)
-      setSaveState("saved")
+      setLoadingViewId(options?.loading ? view.id : null)
+      setSaveState(options?.loading ? "saving" : "saved")
       markSavedViewUsed(CAMPAIGNS_VIEWS_ENDPOINT, view.id)
 
       if (mode === "push") {
@@ -706,6 +717,7 @@ export function AssignContactsSelect({
     hydratedViewRef.current = view.id
     setSelectedViewId(view.id)
     setDensity(view.config.density)
+    setLoadingViewId((current) => (current === view.id ? null : current))
     setSaveState("saved")
     markSavedViewUsed(CAMPAIGNS_VIEWS_ENDPOINT, view.id)
 
@@ -738,6 +750,7 @@ export function AssignContactsSelect({
     flushPendingSave()
     hydratedViewRef.current = null
     setSelectedViewId(null)
+    setLoadingViewId(null)
     setSaveState("idle")
     setDensity(GRID_DEFAULT_DENSITY)
 
@@ -760,7 +773,7 @@ export function AssignContactsSelect({
       })
 
       setViews((current) => [...current, created])
-      activateView(created)
+      activateView(created, "push", { loading: true })
     },
     [activateView, currentConfig],
   )
@@ -788,7 +801,7 @@ export function AssignContactsSelect({
       })
 
       setViews((current) => [...current, created])
-      activateView(created)
+      activateView(created, "push", { loading: true })
     },
     [activateView, currentConfig, views],
   )
@@ -1505,6 +1518,7 @@ export function AssignContactsSelect({
       <SavedViewsBar
         views={views}
         activeView={activeView}
+        loadingViewId={viewLoading ? loadingViewId : null}
         saveState={saveState}
         defaultName={suggestSavedViewName(views)}
         onSelectView={selectView}
@@ -1542,6 +1556,7 @@ export function AssignContactsSelect({
                   ariaLabel="Contacts in scope"
                   density={density}
                   onDensityChange={handleDensityChange}
+                  viewLoading={viewLoading}
                   transient={{
                     begin: beginTransientChange,
                     commit: commitTransientChange,

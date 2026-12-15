@@ -1817,6 +1817,13 @@ const columns = useMemo<GridColumnDef<ManageContact>[]>(() => {
   const [views, setViews] = useState<ManageContactView[]>(() => viewsProp ?? [])
   const [viewsSource, setViewsSource] = useState<ManageContactView[] | undefined>(viewsProp)
   const [saveState, setSaveState] = useState<ViewSaveState>("idle")
+  /**
+   * The newly created view whose grid is loading as its URL route resolves.
+   *
+   * The reference product selects the new row immediately and shows loading
+   * chrome until the view's data arrives; this id carries that window.
+   */
+  const [loadingViewId, setLoadingViewId] = useState<string | null>(null)
   /** Views deleted here, so a payload read before the delete cannot bring one back. */
   const removedViewIdsRef = useRef<Set<string>>(new Set())
 
@@ -1829,6 +1836,7 @@ const columns = useMemo<GridColumnDef<ManageContact>[]>(() => {
   const activeView = activeViewId
     ? views.find((view) => view.id === activeViewId) ?? null
     : null
+  const viewLoading = loadingViewId !== null && activeViewId !== loadingViewId
 
   /**
    * Which view's configuration the URL was last seeded from.
@@ -1984,13 +1992,18 @@ const columns = useMemo<GridColumnDef<ManageContact>[]>(() => {
    * not landed yet.
    */
   const activateView = useCallback(
-    (view: ManageContactView, mode: "push" | "replace" = "push") => {
+    (
+      view: ManageContactView,
+      mode: "push" | "replace" = "push",
+      options?: { loading?: boolean },
+    ) => {
       // The view being left may still owe a write; flush it before its URL is
       // replaced, or the edit dies with the timer that was going to send it.
       flushPendingSave()
       setSelectedViewId(view.id)
       setDensity(view.config.density)
-      setSaveState("saved")
+      setLoadingViewId(options?.loading ? view.id : null)
+      setSaveState(options?.loading ? "saving" : "saved")
       markSavedViewUsed(CONTACTS_VIEWS_ENDPOINT, view.id)
 
       if (mode === "push") {
@@ -2023,6 +2036,7 @@ const columns = useMemo<GridColumnDef<ManageContact>[]>(() => {
     hydratedViewRef.current = view.id
     setSelectedViewId(view.id)
     setDensity(view.config.density)
+    setLoadingViewId((current) => (current === view.id ? null : current))
     setSaveState("saved")
     markSavedViewUsed(CONTACTS_VIEWS_ENDPOINT, view.id)
 
@@ -2064,6 +2078,7 @@ const columns = useMemo<GridColumnDef<ManageContact>[]>(() => {
     flushPendingSave()
     hydratedViewRef.current = null
     setSelectedViewId(null)
+    setLoadingViewId(null)
     setSaveState("idle")
     setDensity(GRID_DEFAULT_DENSITY)
 
@@ -2083,7 +2098,7 @@ const columns = useMemo<GridColumnDef<ManageContact>[]>(() => {
       const created = await createSavedViewRequest(CONTACTS_VIEWS_ENDPOINT, { name, config: currentConfig, visibility })
 
       setViews((current) => [...current, created])
-      activateView(created)
+      activateView(created, "push", { loading: true })
     },
     [activateView, currentConfig],
   )
@@ -2114,7 +2129,7 @@ const columns = useMemo<GridColumnDef<ManageContact>[]>(() => {
       })
 
       setViews((current) => [...current, created])
-      activateView(created)
+      activateView(created, "push", { loading: true })
     },
     [activateView, currentConfig, views],
   )
@@ -2525,6 +2540,7 @@ const columns = useMemo<GridColumnDef<ManageContact>[]>(() => {
         <SavedViewsBar
           views={views}
           activeView={activeView}
+          loadingViewId={viewLoading ? loadingViewId : null}
           saveState={saveState}
           defaultName={suggestContactViewName(views)}
           onSelectView={selectView}
@@ -2579,6 +2595,7 @@ const columns = useMemo<GridColumnDef<ManageContact>[]>(() => {
               ariaLabel="Contacts"
               density={density}
               onDensityChange={handleDensityChange}
+              viewLoading={viewLoading}
               transient={{
                 begin: beginTransientChange,
                 commit: commitTransientChange,

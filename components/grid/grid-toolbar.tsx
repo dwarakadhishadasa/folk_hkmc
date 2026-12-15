@@ -94,6 +94,12 @@ export interface GridToolbarProps {
    * a consumer with chrome that genuinely belongs *in* the band still needs it.
    */
   toolbarExtra?: ReactNode
+  /**
+   * A view switch/creation is loading its grid data. The reference product
+   * replaces the toolbar controls with two placeholder pills and keeps only
+   * the search glyph while the view loads.
+   */
+  loading?: boolean
 }
 
 /**
@@ -135,6 +141,7 @@ export function GridToolbar({
   onSortingChange,
   rowAction,
   toolbarExtra,
+  loading = false,
 }: GridToolbarProps) {
   const [searchFocused, setSearchFocused] = useState(false)
   const [sortOpen, setSortOpen] = useState(false)
@@ -156,6 +163,29 @@ export function GridToolbar({
     .filter((column) => conditionColumnIds.has(column.id))
     .map((column) => column.label)
     .join(", ")
+
+  if (loading) {
+    return (
+      <div
+        data-grid-toolbar=""
+        data-grid-toolbar-loading=""
+        aria-busy="true"
+        className={`${GRID_BASE_FONT_CLASS} bg-[var(--grid-chrome-bg)] flex min-h-12 shrink-0 items-center justify-end gap-2 border-b border-b-[color:var(--grid-header-border)] px-3 py-2`}
+      >
+        <span
+          aria-hidden="true"
+          data-grid-loading-pill=""
+          className="bg-foreground/10 h-4 w-[52px] animate-pulse rounded-full motion-reduce:animate-none"
+        />
+        <span
+          aria-hidden="true"
+          data-grid-loading-pill=""
+          className="bg-foreground/10 h-4 w-[124px] animate-pulse rounded-full motion-reduce:animate-none"
+        />
+        <Search aria-hidden="true" className="text-[var(--grid-control-icon)] size-4 shrink-0" />
+      </div>
+    )
+  }
 
   return (
     <div

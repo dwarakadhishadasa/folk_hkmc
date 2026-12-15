@@ -243,6 +243,40 @@ issues the view-config writes.
 - Collaborative/Personal/Locked enforcement — the dialog was seen, the
   permission behaviour was not exercised.
 
+## New-view grid loading (observed 2026-12-15)
+
+A second REA observation of the same live base captured the transition after
+creating a view (view id `viwmbbK6oTSkTFFlf`, named `grid test 2`). REA was
+attached passively to the operator-driven Chrome tab on `127.0.0.1:9222`; the
+operator clicked **Create new view** while screenshots were sampled roughly
+every 250 ms and a 15-second page inspection recorded network metadata.
+
+| Evidence | What it shows |
+|---|---|
+| `ev_05de093bf9f35025d25b1f20d8de125eda786cd6fd977c6b4a32eacc098ce22e` | Screenshot of the loading state |
+| `ev_f00420198479cca1c1c6981a9e887442398b78e3421be8cc20fb23b36910d217` | Screenshot once the grid has loaded |
+| `ev_4860205777bdc3d60c5d70b62f81e5f2ddfe979a3f032da982820d6757d09edf` | Page/network observation spanning the transition |
+
+Observed loading state (roughly 2.1 s from URL change to loaded grid):
+
+- **Selection is immediate.** The new row (`grid test 2`) is appended and
+  highlighted as the selected view in the sidebar while the grid is still
+  loading; the list scrolls to reveal it. The view-name button keeps the
+  previously loaded view's name until the new grid arrives, then switches to
+  `grid test 2`.
+- **Toolbar placeholders.** The toolbar controls are replaced by two rounded
+  skeleton pills (a short one and a longer one) with the search glyph at the
+  right edge; the view chrome remains otherwise unchanged.
+- **Blank grid body.** The header row, rows and footer are absent while loading;
+  the grid area is one flat chrome surface.
+- **Save indicator.** The app bar shows a small spinner with `Saving...`, then
+  `All changes saved` once the grid is rendered.
+- **Network.** `POST /v0.3/view/{newViewId}/create` precedes the transition.
+  The loading window spans `GET /v0.3/table/{tableId}/readData` with
+  `includeDataForViewIds:[{newViewId}]` (200, `application/msgpack`, 184,227
+  encoded bytes) followed by `POST /v0.3/view/{newViewId}/setAsLastUsed` (200).
+  The URL is updated to the new view's id before the read completes.
+
 ## What this repository built from it
 
 See `implementation.md`. Deliberate deviations: views live in this app's
