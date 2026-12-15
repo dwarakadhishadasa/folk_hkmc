@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useId, useState } from "react"
-import { format, isValid, parseISO } from "date-fns"
+import { format, isSameYear, isValid, parseISO } from "date-fns"
 import type { DateRange } from "react-day-picker"
 
 import { Calendar } from "@/components/ui/calendar"
@@ -44,6 +44,11 @@ const DISPLAY_FORMAT = "d MMM yyyy"
 
 function toIso(date: Date): string {
   return format(date, ISO_FORMAT)
+}
+
+/** A shared year is named once: the trigger is too narrow to show two full dates. */
+function formatSpan(from: Date, to: Date): string {
+  return `${format(from, isSameYear(from, to) ? "d MMM" : DISPLAY_FORMAT)} – ${format(to, DISPLAY_FORMAT)}`
 }
 
 function parseBoundary(raw: string): { from?: Date; to?: Date } {
@@ -120,7 +125,7 @@ export function GridFilterDateControl({
     ? pendingFrom
       ? `${format(parseISO(pendingFrom), DISPLAY_FORMAT)} – …`
       : committedFrom && committedTo
-        ? `${format(committedFrom, DISPLAY_FORMAT)} – ${format(committedTo, DISPLAY_FORMAT)}`
+        ? formatSpan(committedFrom, committedTo)
         : null
     : (committedFrom ? format(committedFrom, DISPLAY_FORMAT) : null)
 
@@ -149,6 +154,7 @@ export function GridFilterDateControl({
           data-grid-filter-value=""
           data-grid-filter-calendar-trigger=""
           className={`${className} text-left ${text ? "" : "text-muted-foreground"}`}
+          title={text ?? undefined}
         >
           {/* `block`, because `truncate` does nothing on an inline element. See
            * the same note on the multi-select trigger. */}
@@ -168,17 +174,13 @@ export function GridFilterDateControl({
       >
         <Calendar
           mode="range"
+          defaultMonth={committedFrom}
           selected={selected}
-          onSelect={(next) => {
-            const day = next?.from
-
-            // react-day-picker reports a cleared range as `from: undefined`.
-            // Clearing is not an operation here — `Clear all` is.
-            if (!day || !isValid(day)) {
-              return
-            }
-
-            const iso = toIso(day)
+          // The clicked day, never the range react-day-picker proposes: that range
+          // keeps its earlier endpoint as `from`, so reading it back turns a second
+          // click on a later day into the first day again.
+          onSelect={(_range, clickedDay) => {
+            const iso = toIso(clickedDay)
 
             if (!range) {
               onCommit(iso)

@@ -1005,7 +1005,7 @@ test.describe("CAP-12 — the four reported defects", () => {
     await expect(dateRow.locator("[data-grid-filter-calendar-trigger]")).not.toHaveText("Choose a date")
   })
 
-  test("AC-D4: `is within` takes two clicks and serialises a span", async ({ page }) => {
+  test("AC-D4: `is within` takes two clicks and serialises the two days clicked", async ({ page }) => {
     await gotoGrid(page, {})
     await openPopover(page)
     await popover(page).getByRole("button", { name: "Add condition", exact: true }).click()
@@ -1048,9 +1048,12 @@ test.describe("CAP-12 — the four reported defects", () => {
     await calendar.locator(`button[data-day="${second}"]`).click()
 
     await expect(calendar).toHaveCount(0)
+    // The cells clicked are the 3rd and the 7th of one month. Both ends are pinned,
+    // not just the shape: `03..03` is a well-formed span that filters by one day.
     await expect
       .poll(() => new URL(page.url()).searchParams.get("f.dateOfBirth"))
-      .toMatch(/^within:\d{4}-\d{2}-\d{2}\.\.\d{4}-\d{2}-\d{2}$/)
+      .toMatch(/^within:(\d{4}-\d{2})-03\.\.\1-07$/)
+    await expect(row.locator("[data-grid-filter-calendar-trigger]")).toHaveText(/^3 \w+ – 7 \w+ \d{4}$/)
   })
 
   test("AC-D4: an unparseable date from a URL is still reported", async ({ page }) => {
