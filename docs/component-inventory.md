@@ -6,6 +6,7 @@
 | --- | --- | --- |
 | `Header` | Navigation/app chrome | Used across public and staff pages |
 | `AttendanceForm` | Public feature form | `/attend` attendance marking |
+| `DateOfBirthInput` | Public form field | FOLK `/register` date of birth: a calendar with a box below it to type into |
 | `ContactForm` | Staff feature form | `/contact` outreach contact creation |
 | `SessionsManager` | Staff feature surface | `/sessions` session creation and active-session handoff |
 | `LiveAttendanceDashboard` | Staff dashboard | `/dashboard` and active session view inside `/sessions` |
