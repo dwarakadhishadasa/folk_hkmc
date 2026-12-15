@@ -4,6 +4,7 @@ import type React from "react"
 import { useState, useEffect, Suspense } from "react"
 import { useSearchParams } from "next/navigation"
 import { CloudOff } from "lucide-react"
+import { DateOfBirthInput } from "@/components/date-of-birth-input"
 import { Header } from "@/components/header"
 import {
   AUTH_ERROR_CLASS,
@@ -287,14 +288,11 @@ function RegisterForm() {
             <label htmlFor="dateOfBirth" className={AUTH_LABEL_CLASS}>
               Date of Birth <span className="text-destructive">*</span>
             </label>
-            <input
+            <DateOfBirthInput
               id="dateOfBirth"
-              name="dateOfBirth"
-              type="date"
               value={formData.dateOfBirth}
-              onChange={handleChange}
+              onChange={(dateOfBirth) => setFormData((prev) => ({ ...prev, dateOfBirth }))}
               required
-              className={AUTH_FIELD_CLASS}
             />
           </div>
 

@@ -1303,13 +1303,12 @@ export function Grid<TData extends RowData>({
   )
 
   /**
-   * A tree with a nested group or a match-any root cannot be expressed as
-   * TanStack column filters, which only AND. Those trees are evaluated here
-   * against the source rows and the table is handed the surviving rows with an
-   * EMPTY `columnFilters`, leaving the global `q` filter to compose on top
+   * A tree TanStack cannot evaluate — see `needsManualEvaluation` — is evaluated
+   * here against the source rows and the table is handed the surviving rows with
+   * an EMPTY `columnFilters`, leaving the global `q` filter to compose on top
    * exactly as it does in the flat match-all case.
    *
-   * A flat all-of tree still takes the TanStack path: it is the common case and
+   * Every other tree still takes the TanStack path: it is the common case and
    * the table already does that AND for us.
    */
   const conditionedRows = useMemo<TData[]>(() => {
@@ -1370,7 +1369,7 @@ export function Grid<TData extends RowData>({
       ...state,
       sorting: state.sorting ?? [],
       globalFilter: state.globalFilter ?? "",
-      // A nested or match-any tree has already been applied to
+      // A manually evaluated tree has already been applied to
       // `conditionedRows`, and TanStack would AND anything left in here on top
       // of it — so the table is told there are no column filters. `state` keeps
       // them for the indicator and the URL.
@@ -1428,10 +1427,10 @@ export function Grid<TData extends RowData>({
 
       // With a URL-backed tree the writer reads `filterTreeRef`, so an emptied
       // `columnFilters` here cannot erase the filter. The flat fallback still
-      // needs the real list re-attached: in match-any mode it was deliberately
-      // handed EMPTY `columnFilters`, and a sort or hide would otherwise write
-      // that emptiness back.
-      if (!onFilterTreeChange && filterConnective === "any") {
+      // needs the real list re-attached: a manually evaluated filter was
+      // deliberately handed EMPTY `columnFilters`, and a sort or hide would
+      // otherwise write that emptiness back.
+      if (!onFilterTreeChange && needsManualEvaluation(resolvedFilterTree)) {
         forwarded.columnFilters = parsedConditions.map((condition) => ({
           id: condition.columnId,
           value: condition,
@@ -1453,11 +1452,11 @@ export function Grid<TData extends RowData>({
       onStateChange(forUrlWriter(forwarded))
     },
     [
-      filterConnective,
       onFilterTreeChange,
       onRowSelectionChange,
       onStateChange,
       parsedConditions,
+      resolvedFilterTree,
     ],
   )
 
@@ -1668,8 +1667,8 @@ export function Grid<TData extends RowData>({
       return { kind: "ready" }
     }
 
-    // `rows` is the SOURCE count, not what the table was handed: in match-any mode
-    // `conditionedRows` is what TanStack holds, so reading its length here would
+    // `rows` is the SOURCE count, not what the table was handed: under manual
+    // evaluation TanStack holds `conditionedRows`, so reading its length here would
     // report a filter that matched nothing as "no records" — the wrong panel, and
     // the wrong answer to "did my filter do anything".
     return { kind: "empty", reason: rows.length === 0 ? "no-records" : "no-matches" }

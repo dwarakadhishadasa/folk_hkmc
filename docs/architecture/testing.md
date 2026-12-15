@@ -365,6 +365,15 @@ change there still escalates to the full `pnpm test:e2e`.
 `apps/*/app/dev/grid-preview/page.tsx` only. A grid change therefore widens to
 the manage contacts specs — see §5.
 
+### Registration form — the date of birth — `pnpm test:e2e register-`
+
+| Source | Spec | Tests |
+|---|---|---|
+| `lib/date-of-birth.ts` | `lib/date-of-birth.test.ts` (unit) | 21 |
+| `components/date-of-birth-input.tsx`, `apps/folk/app/register/page.tsx` | `e2e/specs/register-date-of-birth.spec.ts` | 5 |
+
+The spec answers the registration request itself, so it writes no row.
+
 ### Theme and legibility — `pnpm test:e2e:theme`
 
 | Source | Spec | Tests |

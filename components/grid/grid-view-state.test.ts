@@ -66,6 +66,21 @@ describe("grid view state filter codec", () => {
     expect(JSON.parse(params.fg)).toEqual(filterGroupToSerialized(tree))
   })
 
+  it("carries a repeated column as fg and reads every condition back in order", () => {
+    const tree = createFilterGroup("all", [
+      conditionNode({ columnId: "name", operator: "contains", value: "a" }),
+      conditionNode({ columnId: "phone", operator: "contains", value: "9" }),
+      conditionNode({ columnId: "name", operator: "notContains", value: "b" }),
+    ])
+
+    const params = serializeGridViewState({ filterTree: tree }, columns)
+
+    expect(Object.keys(params)).toEqual(["fg"])
+    expect(parseGridViewState(new URLSearchParams(params), columns, fieldTypes).filterTree).toEqual(
+      tree,
+    )
+  })
+
   it("reads fg back into the same tree and projects the flat list", () => {
     const raw = JSON.stringify({
       conjunction: "and",

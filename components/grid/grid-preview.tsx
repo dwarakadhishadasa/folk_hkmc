@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button"
 import { Grid, type GridColumnDef } from "@/components/grid/grid"
 import { GRID_DEFAULT_DENSITY } from "@/components/grid/grid-row"
 import type { GridDensity, GridPanelState } from "@/components/grid/grid-types"
+import type { GridColumnFieldTypes } from "@/components/grid/grid-view-state"
 import { useGridViewState } from "@/components/grid/use-grid-view-state"
 
 /** Synthetic and generic: no `Manage*` type, no contacts shape. */
@@ -240,6 +241,10 @@ const PREVIEW_COLUMN_IDS = buildPreviewColumns([])
   .map((definition) => definition.id)
   .filter((id): id is string => typeof id === "string")
 
+const PREVIEW_FIELD_TYPES: GridColumnFieldTypes = Object.fromEntries(
+  buildPreviewColumns([]).map((definition) => [definition.id, definition.meta?.grid?.fieldType]),
+)
+
 /** Writes aimed at this reference reject, so the visible revert is observable. */
 const GRID_PREVIEW_FAILING_REF = "REF-0250"
 
@@ -306,12 +311,14 @@ export function GridPreview({
 
   const {
     state,
+    filterTree,
     onStateChange,
+    onFilterTreeChange,
     clearFilters,
     beginTransientChange,
     commitTransientChange,
     cancelTransientChange,
-  } = useGridViewState({ columnIds: PREVIEW_COLUMN_IDS })
+  } = useGridViewState({ columnIds: PREVIEW_COLUMN_IDS, fieldTypes: PREVIEW_FIELD_TYPES })
 
   const columns = useMemo(() => buildPreviewColumns(users), [users])
 
@@ -388,6 +395,8 @@ export function GridPreview({
         getRowId={(row) => row.id}
         state={state}
         onStateChange={onStateChange}
+        filterTree={filterTree}
+        onFilterTreeChange={onFilterTreeChange}
         ariaLabel="Grid preview rows"
         density={density}
         onDensityChange={setDensity}

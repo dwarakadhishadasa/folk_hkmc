@@ -86,6 +86,26 @@ describe("saved view config codec", () => {
     expect(parsed.columnSizing).toEqual({ name: 220 })
   })
 
+  it("stores every condition on a repeated column", () => {
+    const filter = filterGroupToSerialized(
+      createFilterGroup("any", [
+        conditionNode({ columnId: "name", operator: "contains", value: "ram" }),
+        conditionNode({ columnId: "name", operator: "contains", value: "hari" }),
+      ]),
+    )
+    const params = gridViewConfigToParams({ ...EMPTY_GRID_VIEW_CONFIG, filter }, columns, {
+      fieldTypes,
+      defaultHiddenColumnIds: defaultHidden,
+    })
+    const parsed = gridViewConfigFromParams(new URLSearchParams(params), columns, {
+      fieldTypes,
+      defaultHiddenColumnIds: defaultHidden,
+      density: "default",
+    })
+
+    expect(parsed.filter).toEqual(filter)
+  })
+
   it("keeps row height in the config, not in the URL", () => {
     const params = gridViewConfigToParams(
       { ...EMPTY_GRID_VIEW_CONFIG, density: "dense" },

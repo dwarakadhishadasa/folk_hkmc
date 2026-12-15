@@ -11,7 +11,7 @@
  * | `q`            | global filter text                                   |
  * | `f.<colId>`    | one condition, ANDed across columns                  |
  * | `fa.<colId>`   | one condition, ORed across columns                   |
- * | `fg`           | a complete filter tree, groups included (JSON)       |
+ * | `fg`           | a complete filter tree (JSON) — see below            |
  * | `cols`         | ordered, comma-joined column ids                     |
  * | `hide`         | COMPLETE hidden set, comma-joined — see below        |
  * | `size.<colId>` | committed column width in integer px                 |
@@ -44,13 +44,14 @@
  * no `fa.` keys, which means nothing. A flat list has one connective, so both
  * cases are SETS of columns: nothing is order-sensitive, and no list is parsed.
  *
- * **A GROUPED filter travels as `fg`, because no flat encoding can express it.**
- * An OR inside an AND is not a set of columns; it is a tree. `fg` holds the
+ * **A filter the flat keys cannot express travels as `fg`.** There are two: a
+ * GROUP, because an OR inside an AND is a tree and not a set of columns, and a
+ * REPEATED COLUMN, because `f.<colId>` holds one condition. `fg` holds the
  * complete `{ conjunction, filterSet }` shape Airtable itself sends to
- * `updateFilters`, with `{ type: "nested" }` for a group. A grouped link never
- * writes `f.`/`fa.` keys, and a flat link never writes `fg`; reading prefers
- * `fg` when present, so the two forms cannot be silently merged into a filter
- * nobody composed. See `grid-filter-tree.ts` for the shape and its evaluator.
+ * `updateFilters`, with `{ type: "nested" }` for a group. A link carries `fg` or
+ * the flat keys, never both; reading prefers `fg` when present, so the two forms
+ * cannot be silently merged into a filter nobody composed. See
+ * `grid-filter-tree.ts` for the shape and its evaluator.
  *
  * **A condition token is never empty.** `f.<colId>` holds `<operator>:<value>`,
  * so `is empty` serializes as `isEmpty:` — eight characters — and survives the
@@ -77,6 +78,7 @@ import {
   filterGroupToSerialized,
   flattenConditions,
   hasNestedGroups,
+  hasRepeatedColumns,
   parseFilterTreeJson,
   type GridFilterGroup,
 } from "@/components/grid/grid-filter-tree"
@@ -266,8 +268,7 @@ export function parseGridViewState(
       const existing = byColumn.get(id)
 
       // `fa.` still wins over `f.` for the same column, but the position is the
-      // first appearance of either — two entries for one column would also
-      // collide on the popover's `key`, which is the column id.
+      // first appearance of either.
       if (existing?.any) {
         continue
       }
@@ -309,11 +310,10 @@ export function parseGridViewState(
     }
 
     /**
-     * `fg` is the complete tree and WINS over the flat keys. A nested tree has
-     * no faithful flat projection — `f.`/`fa.` cannot express an OR inside an
-     * AND — so reading both and merging would invent a filter nobody wrote.
-     * A flat tree is still written as `f.`/`fa.` for links that predate groups;
-     * `fg` is the only form a grouped tree takes.
+     * `fg` is the complete tree and WINS over the flat keys. It is written only
+     * for a filter they cannot express, so reading both and merging would invent
+     * a filter nobody wrote. Every other tree is written as `f.`/`fa.`, for links
+     * that predate groups.
      */
     const flatConditions = columnFilters.map((entry) => ({
       ...(entry.value as GridFilterCondition),
@@ -465,9 +465,9 @@ export function serializeGridViewState(
   )
 
   if (treeConditions.length > 0) {
-    if (hasNestedGroups(filterTree)) {
-      // Groups have no faithful flat encoding, so the whole tree travels as
-      // `fg`. Its shape is Airtable's observed `filters` shape: conjunction +
+    if (hasNestedGroups(filterTree) || hasRepeatedColumns(filterTree)) {
+      // Neither has a faithful flat encoding, so the whole tree travels as `fg`.
+      // Its shape is Airtable's observed `filters` shape: conjunction +
       // filterSet, with `{ type: "nested" }` for a group.
       params.fg = JSON.stringify(filterGroupToSerialized(filterTree))
     } else {

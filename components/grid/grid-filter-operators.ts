@@ -54,8 +54,8 @@ export interface GridFilterOperator {
 }
 
 /**
- * One condition. `columnId` is the identity — there is at most one condition per
- * column, which is why `f.<colId>` is a single param and not a list.
+ * One condition. Several may name the same column, so `columnId` says what a
+ * condition reads and never which condition it is.
  */
 export interface GridFilterCondition {
   columnId: string

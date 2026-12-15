@@ -531,6 +531,7 @@ name — density and row selection are the two deliberate exceptions, and both a
 | `q` | Global filter text |
 | `f.<colId>` | One condition, ANDed across columns. Value is `<operator>:<value>` — see below |
 | `fa.<colId>` | One condition, ORed across columns. Present only when the connective is match-any |
+| `fg` | The complete filter tree, as JSON. Present only for a filter the two keys above cannot express — see below |
 | `cols` | Ordered, comma-joined column ids |
 | `hide` | **The complete** hidden column-id set, comma-joined. Absent = the consumer's defaults. See below |
 | `size.<colId>` | Committed column width in integer px |
@@ -549,8 +550,14 @@ writing, so an unregistered prefix is silently erased on the first write.
 
 **The connective is carried by the prefix, not by a flag.** `f.` means all-of, `fa.` means any-of,
 and match-any is on exactly when some `fa.` key exists. A `fm=any` param would be a second way to
-say the same thing and the two could disagree. Because one connective governs the whole list, both
+say the same thing and the two could disagree. Because one connective governs a flat list, both
 cases are sets of columns: nothing is order-sensitive and no list is ever parsed.
+
+**A filter the flat keys cannot express travels as `fg`.** There are two: a condition group, because
+an OR inside an AND is a tree, and a repeated column, because `f.<colId>` holds one condition. A link
+carries `fg` or the flat keys, never both, and reading prefers `fg`. `fg` reads back only the columns
+named in the `fieldTypes` passed to `useGridViewState`, so a surface that omits it loses every group
+and every repeated column on the next render.
 
 `sort` is written by the global sort popover (one field plus one direction, cleared to absent);
 `cols` is written once per header drop through the transient handle, and only when the resulting
@@ -783,18 +790,20 @@ Known gaps at the time of writing:
   `grid-cell-metrics.spec.ts`.
 - The per-column filter popovers are gone and are not coming back. Filtering is one popover anchored
   under the toolbar's Filter control, holding a visible list of `Field · operator · value` conditions
-  joined by one all-or-nothing connective. Headers carry no filter control at all (CAP-14), and the
-  column menu's fourth item opens that same popover with its column pre-filled rather than opening a
-  popover of its own.
+  and condition groups, each level joined by its own all-or-nothing connective. Every column is
+  offered to every condition, so one column may carry several. Headers carry no filter control at all
+  (CAP-14), and the column menu's fourth item opens that same popover with its column pre-filled
+  rather than opening a popover of its own.
 - **No relative-date presets reach the URL.** A date condition serializes an ABSOLUTE `YYYY-MM-DD`
   boundary, computed when the preset is chosen, so a shared link does not quietly mean something
   different tomorrow and no assertion depends on the wall clock. A `within` condition carries a range,
   `from..to`.
-- **Match-any is evaluated outside TanStack.** The per-column chain ANDs column filters and this
-  version of the table exposes no row-id hook, so in match-any mode the union is computed over the
-  source rows and the table is handed the survivors with an empty `columnFilters`, leaving the global
-  `q` filter to compose on top. The `no-records` / `no-matches` distinction therefore reads the
-  SOURCE row count, not what the table was handed.
+- **Match-any, condition groups and repeated columns are evaluated outside TanStack.** The table ANDs
+  its column filters, has no notion of a group, and records one verdict per column id on each row, so
+  of two filters on one column only the last would count. `needsManualEvaluation` names these cases:
+  the tree is evaluated over the source rows and the table is handed the survivors with an empty
+  `columnFilters`, leaving the global `q` filter to compose on top. The `no-records` / `no-matches`
+  distinction therefore reads the SOURCE row count, not what the table was handed.
 - The `actions` column is gone. Delete lives in the row **context menu** and acts on the resolved
   selection; the favourite star is the only per-row control left, and a row-action *column* is not
   the shape to add next.
