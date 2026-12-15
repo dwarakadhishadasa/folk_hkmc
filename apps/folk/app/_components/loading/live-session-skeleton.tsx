@@ -6,9 +6,10 @@ const CARD_CLASS = "relative overflow-hidden rounded-lg border border-border bg-
 
 function PanelHeaderSkeleton() {
   return (
-    <div className="space-y-2.5 bg-panel-header px-6 py-5">
+    <div className="relative z-10 space-y-2.5 overflow-hidden bg-panel-header px-6 py-5">
       <Skeleton className="h-4 w-44 rounded-full bg-white/25" />
       <Skeleton className="h-3 w-60 max-w-full rounded-full bg-white/15" />
+      <ShimmerEffect className="via-white/20" />
     </div>
   )
 }

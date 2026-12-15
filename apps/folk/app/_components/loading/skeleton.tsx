@@ -9,7 +9,7 @@ export function Skeleton({ className, ...props }: SkeletonProps) {
     <div
       aria-hidden="true"
       data-skeleton=""
-      className={cn("relative overflow-hidden rounded-md bg-muted", className)}
+      className={cn("relative overflow-hidden rounded-md bg-foreground/12", className)}
       {...props}
     />
   )

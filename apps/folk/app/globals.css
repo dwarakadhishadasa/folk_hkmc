@@ -536,6 +536,20 @@
   animation: floatUp 7s ease-in infinite;
 }
 
+/* The pass of light over a loading skeleton. The band is half its surface wide. */
+@keyframes shimmerSweep {
+  from {
+    transform: translateX(-110%) skewX(-14deg);
+  }
+  to {
+    transform: translateX(210%) skewX(-14deg);
+  }
+}
+
+.animate-shimmer-sweep {
+  animation: shimmerSweep 1.6s ease-in-out infinite;
+}
+
 /*
  * Desktop grid chrome, matched to Airtable's light/dark grid.
  *
