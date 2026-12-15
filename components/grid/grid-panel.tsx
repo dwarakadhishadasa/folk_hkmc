@@ -12,9 +12,8 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty"
-import { Skeleton } from "@/components/ui/skeleton"
-import type { GridDensity, GridPanelState } from "@/components/grid/grid-types"
-import { GRID_ROW_HEIGHT, GRID_SKELETON_ROWS } from "@/components/grid/grid-row"
+import { LoaderCard } from "@/components/loading-veil"
+import type { GridPanelState } from "@/components/grid/grid-types"
 
 const PANEL_MIN_HEIGHT = 232
 
@@ -31,7 +30,6 @@ export function gridPanelKey(state: GridPanelState): string {
 
 export interface GridPanelProps {
   state: GridPanelState
-  density: GridDensity
   /** Visible leaf column count, used as the panel cells' colspan. */
   columnCount: number
   /** Clears `q`, `f.*` and `sort` from the URL. */
@@ -52,12 +50,10 @@ export interface GridPanelProps {
  */
 export function GridPanel({
   state,
-  density,
   columnCount,
   onClearFilters,
   emptyContent,
 }: GridPanelProps) {
-  const rowHeight = GRID_ROW_HEIGHT[density]
   const colspan = Math.max(columnCount, 1)
 
   switch (state.kind) {
@@ -66,15 +62,13 @@ export function GridPanel({
 
     case "loading":
       return (
-        <>
-          {Array.from({ length: GRID_SKELETON_ROWS }, (_, index) => (
-            <tr key={`grid-skeleton-${index}`} style={{ height: rowHeight }} aria-hidden="true">
-              <td className={PANEL_CELL_CLASS} colSpan={colspan}>
-                <Skeleton className="h-3 w-full max-w-[70%] rounded-[3px]" />
-              </td>
-            </tr>
-          ))}
-        </>
+        <tr style={{ height: PANEL_MIN_HEIGHT }}>
+          <td className={PANEL_CELL_CLASS} colSpan={colspan}>
+            <div className="flex items-center justify-center" style={{ height: PANEL_MIN_HEIGHT }}>
+              <LoaderCard label="Loading records" />
+            </div>
+          </td>
+        </tr>
       )
 
     case "error":

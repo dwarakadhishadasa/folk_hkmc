@@ -58,7 +58,6 @@ export {
   GRID_DEFAULT_DENSITY,
   GRID_DENSITY_OPTIONS,
   GRID_ROW_HEIGHT,
-  GRID_SKELETON_ROWS,
   type GridDensityOption,
   type GridRowProps,
 } from "@/components/grid/grid-row"

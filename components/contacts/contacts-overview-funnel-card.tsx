@@ -1,7 +1,6 @@
 "use client"
 
 import { useMemo } from "react"
-import Link from "next/link"
 
 import {
   ContactsCardEmpty,
@@ -11,6 +10,7 @@ import {
   ContactsMonthYearFilter,
   useMonthYearFilter,
 } from "@/components/contacts/contacts-month-year-filter"
+import { MetricLink } from "@/components/contacts/metric-link"
 import type { ManageLocation } from "@/components/manage/manage-types"
 import {
   buildReportsMetrics,
@@ -129,15 +129,14 @@ export function ContactsOverviewFunnelCard({
               "group -mx-2 flex flex-col gap-2 rounded-lg px-2 py-2.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--program-accent)]"
 
             return stage.href ? (
-              <Link
+              <MetricLink
                 key={stage.key}
                 href={stage.href}
-                data-metric-link=""
-                data-metric-count={stage.count}
+                count={stage.count}
                 className={cn(className, "hover:bg-[var(--grid-row-hover)]")}
               >
                 {row}
-              </Link>
+              </MetricLink>
             ) : (
               <div
                 key={stage.key}

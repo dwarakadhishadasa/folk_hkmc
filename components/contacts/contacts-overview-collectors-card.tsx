@@ -1,7 +1,6 @@
 "use client"
 
 import { useMemo } from "react"
-import Link from "next/link"
 
 import {
   ContactsCardEmpty,
@@ -11,6 +10,7 @@ import {
   ContactsMonthYearFilter,
   useMonthYearFilter,
 } from "@/components/contacts/contacts-month-year-filter"
+import { MetricLink } from "@/components/contacts/metric-link"
 import type { ManageLocation } from "@/components/manage/manage-types"
 import {
   buildReportsMetrics,
@@ -89,11 +89,10 @@ export function ContactsOverviewCollectorsCard({
             const colour = COLLECTOR_COLOURS[index % COLLECTOR_COLOURS.length]
 
             return (
-              <Link
+              <MetricLink
                 key={row.id}
                 href={row.href}
-                data-metric-link=""
-                data-metric-count={row.count}
+                count={row.count}
                 className="group -mx-2 flex items-center gap-3 rounded-lg px-2 py-2 transition-colors hover:bg-[var(--grid-row-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--program-accent)]"
               >
                 <span
@@ -132,7 +131,7 @@ export function ContactsOverviewCollectorsCard({
                     />
                   </span>
                 </span>
-              </Link>
+              </MetricLink>
             )
           })}
 

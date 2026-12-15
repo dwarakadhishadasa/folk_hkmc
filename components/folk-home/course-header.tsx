@@ -4,7 +4,6 @@ import type { CSSProperties, MouseEvent } from "react"
 import Image from "next/image"
 import Link from "next/link"
 import { LogIn, LogOut } from "lucide-react"
-import { ShimmerEffect } from "@/apps/folk/app/_components/loading/shimmer-effect"
 import { RouteProgressBar } from "@/components/route-progress-bar"
 import { ThemeToggle } from "@/components/theme-toggle"
 import { useNavigationFeedback } from "@/components/navigation-feedback-provider"
@@ -36,18 +35,17 @@ function isOrdinaryNavigationClick(event: MouseEvent<HTMLAnchorElement>) {
   )
 }
 
-function AccountControlsSkeleton() {
+function AccountControlsPlaceholder() {
   return (
     <div className="flex items-center" role="status" aria-live="polite">
       <span className="sr-only">Loading account controls</span>
       <span
         aria-hidden="true"
-        className="relative flex items-center gap-2 overflow-hidden rounded-full sm:gap-3"
+        className="flex items-center gap-2 sm:gap-3"
       >
         <span className="hidden h-3 w-24 rounded-full bg-neutral-200 lg:block" />
         <span className="h-10 w-[4.75rem] rounded-full bg-neutral-200 sm:w-[5.25rem]" />
         <span className="h-10 w-10 rounded-full bg-neutral-200 sm:w-[5.25rem]" />
-        <ShimmerEffect className="via-white/80" />
       </span>
     </div>
   )
@@ -132,7 +130,7 @@ export function CourseHeader({ initialStaff = null }: { initialStaff?: ClientSta
               <span className="hidden min-[360px]:inline">Staff Login</span>
             </Link>
           ) : (
-            <AccountControlsSkeleton />
+            <AccountControlsPlaceholder />
           )}
         </div>
       </div>

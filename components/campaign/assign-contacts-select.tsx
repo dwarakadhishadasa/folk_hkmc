@@ -761,6 +761,8 @@ export function AssignContactsSelect({
 
       setViews((current) => [...current, created])
       activateView(created)
+
+      return created.id
     },
     [activateView, currentConfig],
   )
@@ -777,7 +779,7 @@ export function AssignContactsSelect({
       const source = views.find((view) => view.id === viewId)
 
       if (!source) {
-        return
+        return null
       }
 
       const created = await createSavedViewRequest(CAMPAIGNS_VIEWS_ENDPOINT, {
@@ -789,6 +791,8 @@ export function AssignContactsSelect({
 
       setViews((current) => [...current, created])
       activateView(created)
+
+      return created.id
     },
     [activateView, currentConfig, views],
   )
@@ -1494,7 +1498,7 @@ export function AssignContactsSelect({
   return (
     <div
       ref={surfaceRef}
-      className="flex min-h-0 items-stretch"
+      className="relative flex min-h-0 items-stretch"
       style={{ height: surfaceHeight ?? undefined }}
     >
       {/*

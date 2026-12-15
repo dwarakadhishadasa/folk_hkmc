@@ -899,7 +899,6 @@ function GridVirtualRows<TData extends RowData>({
       >
       <GridPanel
         state={panelState}
-        density={density}
         columnCount={columnCount}
         onClearFilters={onClearFilters}
         emptyContent={emptyContent}

@@ -2084,6 +2084,8 @@ const columns = useMemo<GridColumnDef<ManageContact>[]>(() => {
 
       setViews((current) => [...current, created])
       activateView(created)
+
+      return created.id
     },
     [activateView, currentConfig],
   )
@@ -2103,7 +2105,7 @@ const columns = useMemo<GridColumnDef<ManageContact>[]>(() => {
       const source = views.find((view) => view.id === viewId)
 
       if (!source) {
-        return
+        return null
       }
 
       const created = await createSavedViewRequest(CONTACTS_VIEWS_ENDPOINT, {
@@ -2115,6 +2117,8 @@ const columns = useMemo<GridColumnDef<ManageContact>[]>(() => {
 
       setViews((current) => [...current, created])
       activateView(created)
+
+      return created.id
     },
     [activateView, currentConfig, views],
   )

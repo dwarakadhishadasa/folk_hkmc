@@ -91,8 +91,6 @@ type _EveryDensityHasAnOption = Assert<
   Exclude<GridDensity, (typeof GRID_DENSITY_OPTIONS)[number]["density"]> extends never ? true : false
 >
 
-export const GRID_SKELETON_ROWS = 8
-
 const ALIGN_CLASS: Record<GridCellView["align"], string> = {
   left: "text-left",
   right: "text-right",

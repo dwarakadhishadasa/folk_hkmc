@@ -1,4 +1,3 @@
-import Link from "next/link"
 import { Activity, UserPlus, Users, UserX, type LucideIcon } from "lucide-react"
 
 import {
@@ -9,12 +8,14 @@ import { ContactsMonthChart } from "@/components/contacts/contacts-month-chart"
 import { ContactsOverviewCollectorsCard } from "@/components/contacts/contacts-overview-collectors-card"
 import { ContactsOverviewFunnelCard } from "@/components/contacts/contacts-overview-funnel-card"
 import { ContactsOverviewLocationsCard } from "@/components/contacts/contacts-overview-locations-card"
+import { MetricLink } from "@/components/contacts/metric-link"
 import type { ManageLocation } from "@/components/manage/manage-types"
 import {
   StatTileIcon,
   STAT_TILE_CAPTION_CLASS,
   STAT_TILE_CLASS,
   STAT_TILE_LABEL_CLASS,
+  STAT_TILE_SURFACE_CLASS,
   STAT_TILE_VALUE_CLASS,
 } from "@/components/stat-tile"
 import type { MetricContact, OverviewMetrics } from "@/lib/contacts/metrics"
@@ -140,16 +141,16 @@ export function ContactsOverview({
           )
 
           return tile.href ? (
-            <Link
+            <MetricLink
               key={tile.key}
               href={tile.href}
-              data-metric-link=""
-              data-metric-count={tile.value}
+              count={tile.value}
               aria-label={`${tile.label}: ${tile.value.toLocaleString("en-IN")}. ${tile.caption} — open the matching rows`}
+              plateClassName={STAT_TILE_SURFACE_CLASS}
               className={className}
             >
               {body}
-            </Link>
+            </MetricLink>
           ) : (
             <div key={tile.key} className={className}>
               {body}
@@ -176,11 +177,10 @@ export function ContactsOverview({
 
               <div className="grid grid-cols-3 gap-1.5 @[420px]:grid-cols-6">
                 {metrics.months.rows.map((row) => (
-                  <Link
+                  <MetricLink
                     key={row.key}
                     href={row.href}
-                    data-metric-link=""
-                    data-metric-count={row.count}
+                    count={row.count}
                     className={cn(
                       "group flex flex-col gap-1 rounded-lg border px-2.5 py-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--program-accent)]",
                       row.current
@@ -212,7 +212,7 @@ export function ContactsOverview({
                     >
                       {row.count.toLocaleString("en-IN")}
                     </span>
-                  </Link>
+                  </MetricLink>
                 ))}
               </div>
 
@@ -255,11 +255,10 @@ export function ContactsOverview({
               const colour = ENGAGEMENT_PALETTE[row.key] ?? "var(--chart-1)"
 
               return (
-                <Link
+                <MetricLink
                   key={row.key}
                   href={row.href}
-                  data-metric-link=""
-                  data-metric-count={row.count}
+                  count={row.count}
                   className="group -mx-2 flex flex-col gap-2 rounded-lg px-2 py-2.5 transition-colors hover:bg-[var(--grid-row-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--program-accent)]"
                 >
                   <span className="flex items-baseline justify-between gap-3">
@@ -287,7 +286,7 @@ export function ContactsOverview({
                       }}
                     />
                   </span>
-                </Link>
+                </MetricLink>
               )
             })}
           </div>

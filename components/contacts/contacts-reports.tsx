@@ -1,5 +1,4 @@
 import type { ReactNode } from "react"
-import Link from "next/link"
 import { AlertTriangle, Info } from "lucide-react"
 
 import {
@@ -7,6 +6,7 @@ import {
   ContactsMetricCard,
 } from "@/components/contacts/contacts-metric-card"
 import type { ReportsMetrics } from "@/lib/contacts/metrics"
+import { MetricLink } from "@/components/contacts/metric-link"
 import { cn } from "@/lib/utils"
 
 /**
@@ -80,16 +80,15 @@ export function ContactsReports({
                       "grid grid-cols-[112px_minmax(0,1fr)_44px] items-center gap-3 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--program-accent)] md:grid-cols-[160px_minmax(0,1fr)_56px]"
 
                     return stage.href ? (
-                      <Link
+                      <MetricLink
                         key={stage.key}
                         href={stage.href}
-                        data-metric-link=""
-                        data-metric-count={stage.count}
+                        count={stage.count}
                         data-report-stage={stage.key}
                         className={className}
                       >
                         {row}
-                      </Link>
+                      </MetricLink>
                     ) : (
                       <div
                         key={stage.key}
@@ -128,11 +127,10 @@ export function ContactsReports({
             ) : (
               <div className="grid grid-cols-12 items-end gap-2">
                 {metrics.months.rows.map((row) => (
-                  <Link
+                  <MetricLink
                     key={row.key}
                     href={row.href}
-                    data-metric-link=""
-                    data-metric-count={row.count}
+                    count={row.count}
                     className="flex flex-col items-center gap-2 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--program-accent)]"
                   >
                     <span className="text-[11px] tabular-nums text-[var(--muted-foreground)]">
@@ -152,7 +150,7 @@ export function ContactsReports({
                     <span className="text-[11px] text-[var(--muted-foreground)]">
                       {row.label}
                     </span>
-                  </Link>
+                  </MetricLink>
                 ))}
               </div>
             )}
@@ -172,11 +170,10 @@ export function ContactsReports({
             ) : (
               <div className="flex flex-col gap-3">
                 {metrics.collectors.rows.map((row) => (
-                  <Link
+                  <MetricLink
                     key={row.id}
                     href={row.href}
-                    data-metric-link=""
-                    data-metric-count={row.count}
+                    count={row.count}
                     className="grid grid-cols-[32px_minmax(0,1fr)_auto_auto] items-center gap-3 rounded-sm text-[13px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--program-accent)]"
                   >
                     <span className="flex size-8 items-center justify-center rounded-full bg-[var(--muted)] text-[10px] font-semibold text-[var(--program-text)]">
@@ -189,7 +186,7 @@ export function ContactsReports({
                     <span className="text-right font-semibold tabular-nums text-[var(--program-text)]">
                       {row.count.toLocaleString("en-IN")}
                     </span>
-                  </Link>
+                  </MetricLink>
                 ))}
 
                 <p className="flex items-start gap-2 border-t border-[var(--border)] pt-3 text-[11px] leading-4 text-[var(--muted-foreground)]">
@@ -224,20 +221,19 @@ export function ContactsReports({
                     className="size-3.5 text-[var(--grid-warning-ink)]"
                   />
                   <span className="truncate text-[var(--program-text)]">{row.label}</span>
-                  <Link
+                  <MetricLink
                     href={row.href}
-                    data-metric-link=""
-                    data-metric-count={row.count}
+                    count={row.count}
                     className="text-right font-semibold tabular-nums text-[var(--grid-warning-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--program-accent)]"
                   >
                     {row.count.toLocaleString("en-IN")}
-                  </Link>
-                  <Link
+                  </MetricLink>
+                  <MetricLink
                     href={row.href}
                     className="hidden text-right text-[12px] text-[var(--muted-foreground)] underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--program-accent)] md:inline"
                   >
                     {row.action}
-                  </Link>
+                  </MetricLink>
                 </div>
               ))}
             </div>
