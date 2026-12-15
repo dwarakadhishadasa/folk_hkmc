@@ -1,6 +1,7 @@
 import type { ReactNode } from "react"
 import Link from "next/link"
 
+import { DestinationLink } from "@/components/destination-link"
 import { SectionCard } from "@/components/section-card"
 import { cn } from "@/lib/utils"
 
@@ -65,12 +66,12 @@ export function DashboardInlineEmpty({
     <div className="px-2 py-10 text-center">
       <p className="text-sm text-[var(--muted-foreground)]">{children}</p>
       {href && action ? (
-        <Link
+        <DestinationLink
           href={href}
           className="mt-3 inline-flex text-sm font-semibold text-[var(--program-primary)] underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
         >
           {action}
-        </Link>
+        </DestinationLink>
       ) : null}
     </div>
   )

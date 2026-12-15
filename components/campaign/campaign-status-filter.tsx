@@ -1,7 +1,9 @@
 "use client"
 
-import { usePathname, useRouter, useSearchParams } from "next/navigation"
+import { usePathname, useSearchParams } from "next/navigation"
 import { ChevronDown, Filter } from "lucide-react"
+
+import { useDestination } from "@/components/destination-link"
 
 const STATUS_OPTIONS = [
   { value: "all", label: "All campaigns" },
@@ -18,7 +20,7 @@ const STATUS_OPTIONS = [
  * default reads as.
  */
 export function CampaignStatusFilter({ value }: { value: string }) {
-  const router = useRouter()
+  const { openDestination, openingDestination } = useDestination()
   const pathname = usePathname()
   const searchParams = useSearchParams()
 
@@ -37,7 +39,7 @@ export function CampaignStatusFilter({ value }: { value: string }) {
           }
 
           const query = next.toString()
-          router.push(query ? `${pathname}?${query}` : pathname)
+          openDestination(query ? `${pathname}?${query}` : pathname)
         }}
         className="appearance-none bg-transparent pr-5 text-[13px] font-medium text-[var(--program-text)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--program-accent)]"
       >
@@ -51,6 +53,7 @@ export function CampaignStatusFilter({ value }: { value: string }) {
         className="pointer-events-none absolute right-2 size-[15px] text-[var(--muted-foreground)]"
         aria-hidden="true"
       />
+      {openingDestination}
     </label>
   )
 }

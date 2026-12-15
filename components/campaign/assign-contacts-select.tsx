@@ -19,6 +19,7 @@ import {
   type AssignmentSplitEntryView,
   type LocationOption,
 } from "@/components/campaign/assign-contacts-types"
+import { useDestination } from "@/components/destination-link"
 import {
   Grid,
   GridRowExpandControl,
@@ -375,6 +376,7 @@ export function AssignContactsSelect({
   currentUserId: string
 }) {
   const router = useRouter()
+  const { openDestination, openingDestination } = useDestination()
   const pathname = usePathname()
   const searchParams = useSearchParams()
   const [density, setDensity] = useState<GridDensity>(GRID_DEFAULT_DENSITY)
@@ -1408,7 +1410,7 @@ export function AssignContactsSelect({
       }
 
       setIsWriting(false)
-      router.push("/campaigns")
+      openDestination("/campaigns")
     } catch {
       setWriteError("Unable to reach the server. Nothing was assigned; your selection and callers are unchanged.")
       setIsWriting(false)
@@ -1510,6 +1512,7 @@ export function AssignContactsSelect({
       className="flex min-h-0 items-stretch"
       style={{ height: surfaceHeight ?? undefined }}
     >
+      {openingDestination}
       {/*
         The saved-views sidebar, flush against the grid the way `/contacts`
         mounts it: the bar's 48px header lines up with the grid's toolbar, and

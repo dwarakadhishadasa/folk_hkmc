@@ -1,6 +1,5 @@
-import Link from "next/link"
-
 import { DashboardCard, DashboardInlineEmpty } from "@/components/dashboard/dashboard-card"
+import { DestinationLink } from "@/components/destination-link"
 import { dateParts, formatCount } from "@/lib/dashboard/format"
 import type { RecentSession } from "@/lib/dashboard/types"
 
@@ -59,12 +58,13 @@ export function DashboardRecentSessionsCard({
 
               <div className="min-w-0 flex-1">
                 {linkable ? (
-                  <Link
+                  <DestinationLink
                     href={`/sessions/${session.id}`}
+                    recordName={session.name}
                     className="block truncate text-sm font-semibold text-[var(--program-text)] underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
                   >
                     {session.name}
-                  </Link>
+                  </DestinationLink>
                 ) : (
                   <span className="block truncate text-sm font-semibold text-[var(--program-text)]">
                     {session.name}

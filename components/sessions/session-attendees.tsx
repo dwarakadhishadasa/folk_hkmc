@@ -27,9 +27,11 @@ interface ContactPayload {
  */
 export function SessionAttendees({
   sessionId,
+  sessionName,
   attendees,
 }: {
   sessionId: string
+  sessionName: string
   attendees: SessionAttendee[]
 }) {
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -65,7 +67,7 @@ export function SessionAttendees({
         <h2 className="text-[11px] font-semibold tracking-[0.04em] text-[var(--muted-foreground)] uppercase">
           Attendees · {attendees.length}
         </h2>
-        <SessionAttendeeSort />
+        <SessionAttendeeSort sessionName={sessionName} />
       </div>
 
       <SessionAttendeeTable attendees={attendees} onSelect={handleSelect} />

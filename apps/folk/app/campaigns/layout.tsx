@@ -17,10 +17,11 @@ export const dynamic = "force-dynamic"
  * of the page underneath, and a page that rendered its own tabs could render
  * the wrong set.
  *
- * An unresolved staff context is **not** refused here. The page owns the
- * refusal, because only the page knows which boundary it applies and which
- * page the reader asked for; refusing in the layout would send every refusal
- * to the section root.
+ * An unresolved staff context is **not** refused here. The route owns the
+ * refusal, because only the route knows which boundary it applies and which
+ * page the reader asked for; refusing here would send every refusal to the
+ * section root. A route with a loading frame refuses in its own layout, above
+ * the frame.
  */
 export default async function CampaignsLayout({ children }: { children: ReactNode }) {
   let staff: StaffContext | null = null

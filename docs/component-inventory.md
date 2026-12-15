@@ -69,7 +69,7 @@ Not all primitives are used by active product flows, but they are available and 
 | Public attendance | `apps/*/app/attend/page.tsx`, `AttendanceForm` |
 | Staff login | `apps/*/app/login/login-page-client.tsx`, `AuthHashCallback`, `AuthProvider` |
 | Staff contact creation | `apps/*/app/contact/page.tsx`, `StaffAuthShell`, `ContactForm` |
-| Session creation | `apps/*/app/sessions/page.tsx`, `SessionsManager` |
+| Session creation | `apps/folk/app/sessions/(overview)/page.tsx`, `apps/gita-life/app/sessions/page.tsx`, `SessionsManager` |
 | Live attendance | `LiveAttendanceDashboard` |
 | Staff invite | `InviteUserForm` |
 | PWA/offline | `ServiceWorkerRegister`, `OfflineIndicator`, `PWAInstallPrompt` |

@@ -1,7 +1,7 @@
-import Link from "next/link"
 import { ArrowLeft } from "lucide-react"
 import { notFound, redirect } from "next/navigation"
 
+import { DestinationLink } from "@/components/destination-link"
 import { LiveAttendanceDashboard } from "@/components/live-attendance-dashboard"
 import { LiveSessionRedirect } from "@/components/sessions/live-session-redirect"
 import { AuthzError, requireRole } from "@/lib/authz"
@@ -62,13 +62,13 @@ export default async function SessionLivePage({
 
     return (
       <>
-        <Link
+        <DestinationLink
           href="/sessions"
           className="inline-flex w-fit items-center gap-1.5 text-[13px] font-medium text-[var(--muted-foreground)] transition-colors hover:text-[var(--program-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--program-accent)]"
         >
           <ArrowLeft className="size-3.5" aria-hidden="true" />
           All sessions
-        </Link>
+        </DestinationLink>
 
         <LiveSessionRedirect sessionId={session.id} closesAt={session.closesAt} />
         <LiveAttendanceDashboard

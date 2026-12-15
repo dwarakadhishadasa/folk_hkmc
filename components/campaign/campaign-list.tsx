@@ -1,8 +1,7 @@
-import Link from "next/link"
-
 import { CampaignListActions } from "@/components/campaign/campaign-list-actions"
 import { CampaignStatusPill } from "@/components/campaign/campaign-status-pill"
 import { formatCampaignDate, formatCampaignTimestamp } from "@/components/campaign/campaign-format"
+import { DestinationLink } from "@/components/destination-link"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import type { CampaignOverviewEntry } from "@/lib/dialer/progress"
 
@@ -40,12 +39,14 @@ export function CampaignList({ entries }: { entries: CampaignOverviewEntry[] }) 
           {entries.map(({ campaign, summary }) => (
             <TableRow key={campaign.id} className="h-12 border-b border-[var(--border)]">
               <TableCell className="px-2 py-3 sm:px-4">
-                <Link
+                <DestinationLink
                   href={`/campaigns/${campaign.id}/assign-contacts`}
+                  recordName={campaign.name}
+                  completed={campaign.status === "COMPLETED"}
                   className="text-[14px] font-medium text-[var(--program-text)] underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--program-accent)]"
                 >
                   {campaign.name}
-                </Link>
+                </DestinationLink>
               </TableCell>
               <TableCell className="px-2 py-3 text-[14px] whitespace-nowrap text-[var(--muted-foreground)] sm:px-4">
                 {formatCampaignTimestamp(campaign.created_at)}
@@ -69,7 +70,11 @@ export function CampaignList({ entries }: { entries: CampaignOverviewEntry[] }) 
                 {summary.neverAttempted}
               </TableCell>
               <TableCell className="px-2 py-3 text-right sm:px-4">
-                <CampaignListActions campaignId={campaign.id} campaignName={campaign.name} />
+                <CampaignListActions
+                  campaignId={campaign.id}
+                  campaignName={campaign.name}
+                  completed={campaign.status === "COMPLETED"}
+                />
               </TableCell>
             </TableRow>
           ))}

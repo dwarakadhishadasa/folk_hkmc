@@ -14,6 +14,7 @@ import {
   UserRoundPlus,
   type LucideIcon,
 } from "lucide-react"
+import { PendingDestination } from "@/components/destination-link"
 import { PWAInstallPrompt } from "@/components/pwa-install-prompt"
 import { ThemeToggle } from "@/components/theme-toggle"
 import { RouteProgressBar } from "@/components/route-progress-bar"
@@ -113,6 +114,7 @@ function NavAnchor({
       {...commonProps}
     >
       {children}
+      <PendingDestination href={item.href} />
     </Link>
   )
 }

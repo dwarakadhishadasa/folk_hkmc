@@ -1,8 +1,8 @@
 "use client"
 
 import { useCallback, useEffect, useState } from "react"
-import Link from "next/link"
 
+import { DestinationLink } from "@/components/destination-link"
 import type { DashboardLiveSession } from "@/lib/dashboard/live"
 import { formatClosingTime, formatUpdated } from "@/lib/dashboard/format"
 
@@ -133,12 +133,12 @@ export function DashboardLiveBand({ sessions }: { sessions: DashboardLiveSession
                       checked in
                     </span>
                   </p>
-                  <Link
+                  <DestinationLink
                     href={`/sessions/${session.id}/live`}
                     className="inline-flex h-9 shrink-0 items-center rounded-md border border-[var(--border)] px-3 text-sm font-semibold text-[var(--program-text)] transition-colors hover:bg-foreground/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
                   >
                     Open Sessions
-                  </Link>
+                  </DestinationLink>
                 </div>
               </li>
             )
@@ -148,12 +148,12 @@ export function DashboardLiveBand({ sessions }: { sessions: DashboardLiveSession
 
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[var(--muted-foreground)]">
         {overflow > 0 ? (
-          <Link
+          <DestinationLink
             href="/sessions"
             className="font-semibold text-[var(--program-primary)] underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
           >
             +{overflow} more live
-          </Link>
+          </DestinationLink>
         ) : null}
         {updatedAt ? <span>Updated {formatUpdated(updatedAt)}</span> : null}
         {failed ? (

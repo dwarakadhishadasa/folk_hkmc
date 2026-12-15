@@ -1,7 +1,9 @@
 "use client"
 
-import { usePathname, useRouter, useSearchParams } from "next/navigation"
+import { usePathname, useSearchParams } from "next/navigation"
 import { ChevronDown, Filter } from "lucide-react"
+
+import { useDestination } from "@/components/destination-link"
 
 /**
  * The desktop location filter. The choice lives in the URL so the server page
@@ -16,7 +18,7 @@ export function SessionLocationFilter({
 }: {
   locations: Array<{ id: string; name: string }>
 }) {
-  const router = useRouter()
+  const { openDestination, openingDestination } = useDestination()
   const pathname = usePathname()
   const searchParams = useSearchParams()
   const value = searchParams.get("location") ?? "all"
@@ -36,7 +38,7 @@ export function SessionLocationFilter({
           }
 
           const query = next.toString()
-          router.push(query ? `${pathname}?${query}` : pathname)
+          openDestination(query ? `${pathname}?${query}` : pathname)
         }}
         className="appearance-none bg-transparent pr-5 text-[13px] font-medium text-[var(--program-text)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--program-accent)]"
       >
@@ -51,6 +53,7 @@ export function SessionLocationFilter({
         className="pointer-events-none absolute right-2 size-[15px] text-[var(--muted-foreground)]"
         aria-hidden="true"
       />
+      {openingDestination}
     </label>
   )
 }

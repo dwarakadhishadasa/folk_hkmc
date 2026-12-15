@@ -1,11 +1,11 @@
 "use client"
 
 import { useState } from "react"
-import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { ArrowLeft } from "lucide-react"
 
 import { CampaignDateField } from "@/components/campaign/campaign-date-field"
+import { DestinationLink } from "@/components/destination-link"
 
 /**
  * The assign-contacts header: the campaign's own name, editable in place, and
@@ -69,13 +69,13 @@ export function CampaignAssignHeader({
 
   return (
     <div className="flex items-start gap-4">
-      <Link
+      <DestinationLink
         href="/campaigns"
         aria-label="Back to campaigns"
         className="flex size-10 shrink-0 items-center justify-center rounded-full border border-[var(--border)] bg-card text-[var(--program-text)] transition-colors hover:bg-[var(--muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--program-accent)]"
       >
         <ArrowLeft className="size-[18px]" aria-hidden="true" />
-      </Link>
+      </DestinationLink>
 
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <div className="flex h-10 items-center gap-3">

@@ -1,17 +1,29 @@
 import { LoaderCard } from "@/components/loading-veil"
+import { SECTION_TITLE_CLASS } from "@/components/section-page-header"
+import { cn } from "@/lib/utils"
 
 import { ShimmerEffect } from "./shimmer-effect"
 import { Skeleton, SkeletonText } from "./skeleton"
 
-export function AssignHeaderSkeleton({ name }: { name: string }) {
+export function AssignHeaderSkeleton({
+  name,
+  hasEndDate = true,
+}: {
+  name?: string
+  hasEndDate?: boolean
+}) {
   return (
     <div className="flex items-start gap-4">
       <Skeleton className="size-10 shrink-0 rounded-full" />
       <div className="flex h-10 min-w-0 flex-1 items-center gap-3">
-        <p className="min-w-0 flex-1 truncate font-[family-name:var(--font-poppins)] text-[22px] font-semibold leading-tight tracking-tight text-[var(--program-text)]">
-          {name}
-        </p>
-        <Skeleton className="h-9 w-36 shrink-0 rounded-lg" />
+        {name ? (
+          <p className={cn(SECTION_TITLE_CLASS, "min-w-0 flex-1 truncate")}>{name}</p>
+        ) : (
+          <div className="flex-1">
+            <Skeleton className="h-6 w-56 max-w-full" />
+          </div>
+        )}
+        {hasEndDate ? <Skeleton className="h-9 w-36 shrink-0 rounded-lg" /> : null}
       </div>
     </div>
   )

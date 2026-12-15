@@ -5,6 +5,7 @@ import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { ChevronDown, ChevronRight, X } from "lucide-react"
 
+import { useDestination } from "@/components/destination-link"
 import {
   Dialog,
   DialogClose,
@@ -39,6 +40,7 @@ export function CampaignMenu({ subtitle }: { subtitle: string }) {
   const isMobile = useIsMobile()
   const { staff } = useAuth()
   const pathname = usePathname()
+  const { openDestination, openingDestination } = useDestination()
   const [open, setOpen] = useState(false)
   const [pendingCount, setPendingCount] = useState(0)
   const [refreshKey, setRefreshKey] = useState(0)
@@ -91,6 +93,7 @@ export function CampaignMenu({ subtitle }: { subtitle: string }) {
         }
       }}
     >
+      {openingDestination}
       <DialogTrigger asChild>
         <button
           type="button"
@@ -136,6 +139,11 @@ export function CampaignMenu({ subtitle }: { subtitle: string }) {
               <Link
                 key={item.href}
                 href={item.href}
+                onNavigate={(event) => {
+                  event.preventDefault()
+                  setOpen(false)
+                  openDestination(item.href)
+                }}
                 aria-current={isActive ? "page" : undefined}
                 className="flex h-14 items-center"
               >

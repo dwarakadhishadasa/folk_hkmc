@@ -1,9 +1,9 @@
 "use client"
 
 import { useState } from "react"
-import { useRouter } from "next/navigation"
 import { BarChart3, ChevronDown, Download } from "lucide-react"
 
+import { useDestination } from "@/components/destination-link"
 import { Button } from "@/components/ui/button"
 import { reportFileName } from "@/lib/dialer/reports"
 import { cn } from "@/lib/utils"
@@ -29,7 +29,7 @@ export function ReportCampaignPicker({
   campaigns: ReportCampaignOption[]
   selectedId: string
 }) {
-  const router = useRouter()
+  const { openDestination, openingDestination } = useDestination()
 
   return (
     <label className="relative flex h-10 max-w-full items-center gap-2 rounded-lg border border-[var(--border)] bg-card pl-3 pr-2 text-[13px]">
@@ -38,7 +38,7 @@ export function ReportCampaignPicker({
         aria-label="Campaign"
         value={selectedId}
         onChange={(event) => {
-          router.push(`/campaigns/reports?campaign=${encodeURIComponent(event.target.value)}`)
+          openDestination(`/campaigns/reports?campaign=${encodeURIComponent(event.target.value)}`)
         }}
         className="max-w-[11rem] appearance-none truncate bg-transparent pr-5 text-[13px] font-medium text-[var(--program-text)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--program-accent)] sm:max-w-[16rem]"
       >
@@ -52,6 +52,7 @@ export function ReportCampaignPicker({
         className="pointer-events-none absolute right-2 size-[15px] text-[var(--muted-foreground)]"
         aria-hidden="true"
       />
+      {openingDestination}
     </label>
   )
 }

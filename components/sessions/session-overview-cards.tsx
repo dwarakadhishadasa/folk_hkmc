@@ -1,6 +1,6 @@
-import Link from "next/link"
 import { ChevronRight } from "lucide-react"
 
+import { DestinationLink } from "@/components/destination-link"
 import { SessionStatusPill } from "@/components/sessions/session-status-pill"
 import { formatSessionDate } from "@/lib/sessions/format"
 import type { SessionOverviewRow } from "@/lib/sessions/data"
@@ -23,8 +23,9 @@ export function SessionOverviewCards({ rows }: { rows: SessionOverviewRow[] }) {
       <ul className="flex flex-col gap-2">
         {rows.map((row) => (
           <li key={row.id}>
-            <Link
+            <DestinationLink
               href={sessionHref(row)}
+              recordName={row.name}
               data-session-card={row.name}
               data-session-status={row.status}
               className="block rounded-xl border border-[var(--border)] bg-card px-4 py-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--program-accent)]"
@@ -44,7 +45,7 @@ export function SessionOverviewCards({ rows }: { rows: SessionOverviewRow[] }) {
                 </span>
                 <SessionStatusPill status={row.status} />
               </span>
-            </Link>
+            </DestinationLink>
           </li>
         ))}
       </ul>

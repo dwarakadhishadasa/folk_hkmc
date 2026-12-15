@@ -1,7 +1,6 @@
-import Link from "next/link"
-
 import { CampaignStatusPill } from "@/components/campaign/campaign-status-pill"
 import { formatCampaignDate } from "@/components/campaign/campaign-format"
+import { DestinationLink } from "@/components/destination-link"
 import type { CampaignOverviewEntry } from "@/lib/dialer/progress"
 
 /**
@@ -41,12 +40,14 @@ export function CampaignOverviewCards({ entries }: { entries: CampaignOverviewEn
                 className="border-b border-[var(--border)] px-4 py-3 last:border-b-0"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <Link
+                  <DestinationLink
                     href={`/campaigns/${campaign.id}/assign-contacts`}
+                    recordName={campaign.name}
+                    completed={campaign.status === "COMPLETED"}
                     className="text-[13px] font-medium text-[var(--program-text)] underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--program-accent)]"
                   >
                     {campaign.name}
-                  </Link>
+                  </DestinationLink>
                   <CampaignStatusPill status={campaign.status} />
                 </div>
                 <p className="mt-1 text-[11px] text-[var(--muted-foreground)]">
@@ -76,12 +77,13 @@ function CampaignCard({ entry }: { entry: CampaignOverviewEntry }) {
     <article className="rounded-xl border border-[var(--border)] bg-card px-4 py-3">
       <div className="flex items-start justify-between gap-2">
         <h3 className="text-[13px] font-medium text-[var(--program-text)]">
-          <Link
+          <DestinationLink
             href={`/campaigns/${campaign.id}/assign-contacts`}
+            recordName={campaign.name}
             className="underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--program-accent)]"
           >
             {campaign.name}
-          </Link>
+          </DestinationLink>
         </h3>
         <CampaignStatusPill status={campaign.status} />
       </div>

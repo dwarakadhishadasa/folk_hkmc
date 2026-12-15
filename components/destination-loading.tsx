@@ -10,6 +10,9 @@ import { createPortal } from "react-dom"
  * frame, at the same offset the shell gives its `<main>`, so the real page
  * replaces it in place. Mount it only in response to an interaction: it reads
  * `document`.
+ *
+ * The frame's own links stay out of reach: following one would retire the link
+ * that is holding the frame up, and leave the page behind it uncovered.
  */
 export function DestinationLoading({ children }: { children: ReactNode }) {
   const [top, setTop] = useState(0)
@@ -28,8 +31,10 @@ export function DestinationLoading({ children }: { children: ReactNode }) {
   return createPortal(
     <div
       data-destination-loading=""
-      className="fixed inset-x-0 bottom-0 z-40 flex flex-col gap-5 overflow-hidden bg-background p-6"
+      className="fixed inset-x-0 bottom-0 z-40 flex flex-col gap-5 overflow-hidden bg-background p-6 [&_a]:pointer-events-none"
       style={{ top }}
+      // React events cross a portal, so a click here would reach the link that opened it.
+      onClick={(event) => event.stopPropagation()}
     >
       {children}
     </div>,

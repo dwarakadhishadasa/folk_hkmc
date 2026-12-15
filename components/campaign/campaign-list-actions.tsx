@@ -3,6 +3,7 @@
 import Link from "next/link"
 import { MoreHorizontal, Pencil, TrendingUp } from "lucide-react"
 
+import { useDestination } from "@/components/destination-link"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -23,12 +24,19 @@ import {
 export function CampaignListActions({
   campaignId,
   campaignName,
+  completed,
 }: {
   campaignId: string
   campaignName: string
+  completed: boolean
 }) {
+  const { openDestination, openingDestination } = useDestination({ recordName: campaignName, completed })
+  const assignHref = `/campaigns/${campaignId}/assign-contacts`
+  const progressHref = `/campaigns/reports?campaign=${campaignId}`
+
   return (
     <DropdownMenu>
+      {openingDestination}
       <DropdownMenuTrigger asChild>
         <Button
           type="button"
@@ -43,13 +51,25 @@ export function CampaignListActions({
 
       <DropdownMenuContent align="end" className="w-44">
         <DropdownMenuItem asChild className="gap-2 text-[13px]">
-          <Link href={`/campaigns/${campaignId}/assign-contacts`}>
+          <Link
+            href={assignHref}
+            onNavigate={(event) => {
+              event.preventDefault()
+              openDestination(assignHref)
+            }}
+          >
             <Pencil className="size-3.5" aria-hidden="true" />
             Edit
           </Link>
         </DropdownMenuItem>
         <DropdownMenuItem asChild className="gap-2 text-[13px]">
-          <Link href={`/campaigns/reports?campaign=${campaignId}`}>
+          <Link
+            href={progressHref}
+            onNavigate={(event) => {
+              event.preventDefault()
+              openDestination(progressHref)
+            }}
+          >
             <TrendingUp className="size-3.5" aria-hidden="true" />
             View progress
           </Link>

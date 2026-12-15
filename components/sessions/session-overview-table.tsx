@@ -1,5 +1,4 @@
-import Link from "next/link"
-
+import { DestinationLink } from "@/components/destination-link"
 import { SessionStatusPill } from "@/components/sessions/session-status-pill"
 import { formatSessionDate } from "@/lib/sessions/format"
 import { sessionHref } from "@/lib/sessions/links"
@@ -41,12 +40,13 @@ export function SessionOverviewTable({ rows }: { rows: SessionOverviewRow[] }) {
               className="h-12 border-b border-[var(--border)]"
             >
               <TableCell className="px-4 py-3">
-                <Link
+                <DestinationLink
                   href={sessionHref(row)}
+                  recordName={row.name}
                   className="text-[14px] font-medium text-[var(--program-text)] underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--program-accent)]"
                 >
                   {row.name}
-                </Link>
+                </DestinationLink>
               </TableCell>
               <TableCell className="px-4 py-3 text-[14px] whitespace-nowrap text-[var(--muted-foreground)]">
                 {formatSessionDate(row.sessionDate)}
@@ -64,13 +64,14 @@ export function SessionOverviewTable({ rows }: { rows: SessionOverviewRow[] }) {
                 <SessionStatusPill status={row.status} />
               </TableCell>
               <TableCell className="px-4 py-3 text-right">
-                <Link
+                <DestinationLink
                   href={sessionHref(row)}
+                  recordName={row.name}
                   aria-label={`Open ${row.name}`}
                   className="inline-flex items-center gap-1 text-[13px] font-medium text-[var(--muted-foreground)] transition-colors hover:text-[var(--program-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--program-accent)]"
                 >
                   Open <span aria-hidden="true">›</span>
-                </Link>
+                </DestinationLink>
               </TableCell>
             </TableRow>
           ))}

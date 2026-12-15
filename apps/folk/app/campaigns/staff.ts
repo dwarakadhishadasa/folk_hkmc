@@ -1,6 +1,7 @@
 import { cache } from "react"
 
 import { getStaffContext } from "@/lib/authz"
+import { requireDialerCaller } from "@/lib/dialer/scope"
 
 /**
  * The staff context for the campaign shell, resolved once per request.
@@ -16,3 +17,6 @@ import { getStaffContext } from "@/lib/authz"
  * the page the reader actually asked for rather than the section root.
  */
 export const getCampaignStaff = cache(() => getStaffContext())
+
+/** The caller boundary, read once for the Assignments layout and its page. */
+export const getCampaignCaller = cache(async () => requireDialerCaller(await getCampaignStaff()))

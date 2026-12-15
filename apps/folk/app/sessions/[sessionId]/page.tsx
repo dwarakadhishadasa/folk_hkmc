@@ -1,7 +1,7 @@
-import Link from "next/link"
 import { ArrowLeft } from "lucide-react"
 import { notFound, redirect } from "next/navigation"
 
+import { DestinationLink } from "@/components/destination-link"
 import { SessionAttendees } from "@/components/sessions/session-attendees"
 import { SessionDetailStats } from "@/components/sessions/session-detail-stats"
 import { SessionStatusPill } from "@/components/sessions/session-status-pill"
@@ -59,12 +59,12 @@ export default async function SessionDetailPage({
     const sortByName = (Array.isArray(query.sort) ? query.sort[0] : query.sort) === "name"
 
     const record = await findSessionById(session.id)
-    let linkedCampaign: { id: string; name: string } | null = null
+    let linkedCampaign: { id: string; name: string; status: string } | null = null
 
     if (record?.campaignId) {
       try {
         const campaign = await getCampaign(staff, record.campaignId)
-        linkedCampaign = { id: campaign.id, name: campaign.name }
+        linkedCampaign = { id: campaign.id, name: campaign.name, status: campaign.status }
       } catch (error) {
         // A campaign outside this reader's campaign scope, or one that has
         // since disappeared, reads as "no link" here; the session itself is
@@ -101,14 +101,14 @@ export default async function SessionDetailPage({
     return (
       <>
         <div className="flex flex-col gap-3">
-          <Link
+          <DestinationLink
             href="/sessions"
             className="inline-flex w-fit items-center gap-1.5 text-[13px] font-medium text-[var(--muted-foreground)] transition-colors hover:text-[var(--program-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--program-accent)]"
           >
             <ArrowLeft className="size-3.5" aria-hidden="true" />
             <span className="hidden md:inline">All sessions</span>
             <span className="md:hidden">Sessions</span>
-          </Link>
+          </DestinationLink>
 
           <div>
             <div className="flex flex-wrap items-center gap-2">
@@ -126,12 +126,14 @@ export default async function SessionDetailPage({
             {linkedCampaign ? (
               <p className="mt-1 text-xs text-[var(--muted-foreground)]">
                 Invited by{" "}
-                <Link
+                <DestinationLink
                   href={`/campaigns/${linkedCampaign.id}/assign-contacts`}
+                  recordName={linkedCampaign.name}
+                  completed={linkedCampaign.status === "COMPLETED"}
                   className="font-medium text-[var(--program-primary)] underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
                 >
                   {linkedCampaign.name}
-                </Link>
+                </DestinationLink>
               </p>
             ) : null}
           </div>
@@ -139,7 +141,7 @@ export default async function SessionDetailPage({
 
         <SessionDetailStats attended={attendees.length} firstTimers={firstTimers} returning={returning} />
 
-        <SessionAttendees sessionId={session.id} attendees={sorted} />
+        <SessionAttendees sessionId={session.id} sessionName={session.name} attendees={sorted} />
       </>
     )
   } catch (error) {

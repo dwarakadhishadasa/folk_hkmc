@@ -14,7 +14,7 @@ import { listCampaignsWithProgress } from "@/lib/dialer/progress"
 import { requireCampaignAdmin } from "@/lib/dialer/scope"
 import { programDay } from "@/lib/program-day"
 
-import { getCampaignStaff } from "./staff"
+import { getCampaignStaff } from "../staff"
 
 export const dynamic = "force-dynamic"
 

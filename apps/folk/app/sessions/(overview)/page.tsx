@@ -24,7 +24,7 @@ import { pluralise, reportRangeDates, reportRangeLabel } from "@/lib/sessions/fo
 import { sessionsLocations, sessionsScope } from "@/lib/sessions/scope"
 import { getServerProgramProfile } from "@hkmc/program-config/server"
 
-import { getSessionsStaff } from "./staff"
+import { getSessionsStaff } from "../staff"
 
 export const dynamic = "force-dynamic"
 

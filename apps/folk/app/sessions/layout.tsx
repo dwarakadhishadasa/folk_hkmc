@@ -11,8 +11,9 @@ export const dynamic = "force-dynamic"
 
 /**
  * The Sessions shell. The header belongs here rather than in each page, and the
- * page owns the role refusal: only the page knows which route the reader asked
- * for, so redirecting from the layout would always name the section root.
+ * route owns the role refusal: only the route knows which page the reader asked
+ * for, so redirecting from here would always name the section root. A route with
+ * a loading frame refuses in its own layout, above the frame.
  */
 export default async function SessionsLayout({ children }: { children: ReactNode }) {
   let staff: StaffContext | null = null

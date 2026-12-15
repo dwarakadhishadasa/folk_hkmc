@@ -1,8 +1,8 @@
 "use client"
 
 import type { ReactNode } from "react"
-import Link from "next/link"
 
+import { DestinationLink } from "@/components/destination-link"
 import { Button } from "@/components/ui/button"
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty"
 
@@ -42,7 +42,7 @@ export function CampaignEmptyState({
       ) : actionHref && actionLabel ? (
         <EmptyContent>
           <Button asChild>
-            <Link href={actionHref}>{actionLabel}</Link>
+            <DestinationLink href={actionHref}>{actionLabel}</DestinationLink>
           </Button>
         </EmptyContent>
       ) : null}

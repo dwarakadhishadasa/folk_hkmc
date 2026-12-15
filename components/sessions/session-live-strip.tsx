@@ -1,6 +1,6 @@
-import Link from "next/link"
 import { ArrowUpRight } from "lucide-react"
 
+import { DestinationLink } from "@/components/destination-link"
 import type { SessionOverviewRow } from "@/lib/sessions/data"
 import { formatSessionDayMonth, formatSessionTime, pluralise } from "@/lib/sessions/format"
 
@@ -36,7 +36,7 @@ export function SessionLiveStrip({ rows }: { rows: SessionOverviewRow[] }) {
 
       <div className="flex flex-col gap-3 md:flex-row md:overflow-x-auto md:pb-1">
         {live.map((row) => (
-          <Link
+          <DestinationLink
             key={row.id}
             href={`/sessions/${row.id}/live`}
             data-session-live={row.name}
@@ -70,7 +70,7 @@ export function SessionLiveStrip({ rows }: { rows: SessionOverviewRow[] }) {
                 <ArrowUpRight className="size-3.5" aria-hidden="true" />
               </span>
             </span>
-          </Link>
+          </DestinationLink>
         ))}
       </div>
 
