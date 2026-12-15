@@ -1,6 +1,6 @@
 import { ContactsEmptyState } from "@/components/contacts/contacts-empty-state"
 import { ContactsOverview } from "@/components/contacts/contacts-overview"
-import { ContactsSectionFrame } from "@/components/contacts/contacts-section-frame"
+import { ContactsSection } from "@/components/contacts/contacts-section-frame"
 import { sectionRedirectPath } from "@/components/contacts/contacts-types"
 import { buildOverviewMetrics } from "@/lib/contacts/metrics"
 import { loadContactsSectionPage } from "@/lib/contacts/section-server"
@@ -14,7 +14,7 @@ interface ContactsOverviewPageProps {
 
 export default async function ContactsOverviewPage({ searchParams }: ContactsOverviewPageProps) {
   const params = await searchParams
-  const { staff, payload } = await loadContactsSectionPage({
+  const { payload } = await loadContactsSectionPage({
     redirectTo: sectionRedirectPath("/contacts", params),
   })
 
@@ -27,7 +27,7 @@ export default async function ContactsOverviewPage({ searchParams }: ContactsOve
   })
 
   return (
-    <ContactsSectionFrame staff={staff} title="Overview" payload={payload}>
+    <ContactsSection title="Overview" payload={payload}>
       {payload.contacts.length === 0 ? (
         <div className="min-h-0 flex-1 overflow-y-auto pb-4">
           <ContactsEmptyState unassigned={payload.scope.patchOwnerId === null} />
@@ -41,6 +41,6 @@ export default async function ContactsOverviewPage({ searchParams }: ContactsOve
           today={today}
         />
       )}
-    </ContactsSectionFrame>
+    </ContactsSection>
   )
 }

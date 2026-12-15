@@ -217,7 +217,7 @@ control.
 | Source | Spec | Tests |
 |---|---|---|
 | `lib/contacts/metrics.ts`, `lib/program-day.ts` | `lib/contacts/metrics.test.ts`, `lib/contacts/program-day.test.ts` (unit) | 23 |
-| `apps/*/app/contacts/page.tsx`, `components/contacts/contacts-overview.tsx`, `contacts-metric-card.tsx` | `e2e/specs/contact-overview.spec.ts` | 3 |
+| `apps/folk/app/contacts/(overview)/page.tsx`, `apps/gita-life/app/contacts/page.tsx`, `components/contacts/contacts-overview.tsx`, `contacts-metric-card.tsx` | `e2e/specs/contact-overview.spec.ts` | 3 |
 | `apps/*/app/contacts/reports/page.tsx`, `components/contacts/contacts-reports.tsx`, `contacts-period-select.tsx` | `e2e/specs/contact-reports.spec.ts` | 4 |
 | `apps/*/app/contacts/grid/page.tsx`, `components/contacts/contacts-grid-surface.tsx`, `apps/*/app/manage/page.tsx` | `e2e/specs/contact-grid.spec.ts` | 3 |
 

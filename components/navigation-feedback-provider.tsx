@@ -6,13 +6,19 @@ import { usePathname } from "next/navigation"
 interface NavigationFeedbackContextValue {
   isNavigating: boolean
   pendingPath: string | null
+  /** The page whose loading frame is on screen. The header already counts it as open. */
+  openingPath: string | null
   startNavigation: (href: string, force?: boolean) => void
+  /** Called by a loading frame while it is on screen; returns its own undo. */
+  showOpening: (path: string) => () => void
 }
 
 const NavigationFeedbackContext = createContext<NavigationFeedbackContextValue>({
   isNavigating: false,
   pendingPath: null,
+  openingPath: null,
   startNavigation: () => {},
+  showOpening: () => () => {},
 })
 
 function getLocalPathname(href: string): string | null {
@@ -44,6 +50,7 @@ function isSamePathOrChild(pathname: string, targetPath: string): boolean {
 export function NavigationFeedbackProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname()
   const [pendingPath, setPendingPath] = useState<string | null>(null)
+  const [openingPath, setOpeningPath] = useState<string | null>(null)
 
   const startNavigation = useCallback(
     (href: string, force = false) => {
@@ -61,6 +68,14 @@ export function NavigationFeedbackProvider({ children }: { children: ReactNode }
     },
     [pathname],
   )
+
+  const showOpening = useCallback((path: string) => {
+    setOpeningPath(path)
+    // The frame is the feedback from here on; the header's spinner would be a second one.
+    setPendingPath(null)
+
+    return () => setOpeningPath((current) => (current === path ? null : current))
+  }, [])
 
   useEffect(() => {
     if (pendingPath && isSamePathOrChild(pathname, pendingPath)) {
@@ -82,9 +97,11 @@ export function NavigationFeedbackProvider({ children }: { children: ReactNode }
     () => ({
       isNavigating: Boolean(pendingPath),
       pendingPath,
+      openingPath,
       startNavigation,
+      showOpening,
     }),
-    [pendingPath, startNavigation],
+    [openingPath, pendingPath, showOpening, startNavigation],
   )
 
   return <NavigationFeedbackContext.Provider value={value}>{children}</NavigationFeedbackContext.Provider>

@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useRef, useState, type ReactNode } from "react"
+import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { ChevronDown, ChevronRight, X } from "lucide-react"
@@ -12,9 +12,18 @@ import {
 import {
   ContactsCountProvider,
 } from "@/components/contacts/contacts-count-context"
+import { ContactsTabStrip } from "@/components/contacts/contacts-tab-strip"
+import { DestinationLink, useDestination } from "@/components/destination-link"
 import { useNavigationFeedback } from "@/components/navigation-feedback-provider"
 import { SECTION_SUBTITLE_CLASS, SECTION_TITLE_CLASS } from "@/components/section-page-header"
 import { cn } from "@/lib/utils"
+
+/** The frame covers the wait in FOLK; Gita Life has none, so its header still shows one. */
+function ContactsTabLink({ href, ...props }: ComponentProps<typeof DestinationLink>) {
+  const { startNavigation } = useNavigationFeedback()
+
+  return <DestinationLink {...props} href={href} onNavigate={() => startNavigation(href, true)} />
+}
 
 /**
  * The section's chrome: title, scope line, and the two navigation shapes.
@@ -47,6 +56,7 @@ export function ContactsSectionShell({
 }) {
   const pathname = usePathname()
   const { startNavigation } = useNavigationFeedback()
+  const { openDestination, openingDestination } = useDestination()
   const [count, setCount] = useState(contactCount)
   const [menuOpen, setMenuOpen] = useState(false)
 
@@ -112,34 +122,15 @@ export function ContactsSectionShell({
             ) : null}
           </div>
 
-          <nav
-            aria-label="Contacts sections"
-            className="hidden w-full max-w-full shrink-0 flex-wrap items-center justify-start gap-x-8 gap-y-2 border-b border-[var(--tab-border)] md:flex"
-          >
-            {CONTACTS_SECTION_TABS.map((tab) => {
-              const active = isContactsTabActive(pathname, tab.href)
-
-              return (
-                <Link
-                  key={tab.href}
-                  href={tab.href}
-                  aria-current={active ? "page" : undefined}
-                  onClick={() => startNavigation(tab.href, true)}
-                  className={
-                    active
-                      ? "border-b-2 border-[var(--tab-active-underline)] pb-2.5 text-[13px] font-semibold whitespace-nowrap text-[var(--tab-active-text)]"
-                      : "border-b-2 border-transparent pb-2.5 text-[13px] font-medium whitespace-nowrap text-[var(--tab-inactive-text)] transition-colors hover:text-[var(--tab-active-text)]"
-                  }
-                >
-                  {tab.label}
-                </Link>
-              )
-            })}
+          <nav aria-label="Contacts sections" className="hidden w-full max-w-full shrink-0 md:block">
+            <ContactsTabStrip pathname={pathname} tabLink={ContactsTabLink} />
           </nav>
         </div>
 
         <div className="flex min-h-0 flex-1 flex-col">{children}</div>
       </div>
+
+      {openingDestination}
 
       {menuOpen ? (
         <div
@@ -176,9 +167,12 @@ export function ContactsSectionShell({
                   key={tab.href}
                   href={tab.href}
                   aria-current={active ? "page" : undefined}
-                  onClick={() => {
+                  onNavigate={(event) => {
+                    // The menu unmounts with the click, so its link cannot hold the feedback.
+                    event.preventDefault()
                     startNavigation(tab.href, true)
                     setMenuOpen(false)
+                    openDestination(tab.href)
                   }}
                   className="flex h-14 items-center justify-between px-5 text-[15px] font-semibold text-[var(--program-text)] focus-visible:bg-foreground/5 focus-visible:outline-none"
                 >

@@ -1,5 +1,3 @@
-import Link from "next/link"
-
 import { DashboardAttendanceCard } from "@/components/dashboard/attendance-card"
 import { DashboardBirthdaysCard } from "@/components/dashboard/birthdays-card"
 import { DashboardFocusSection } from "@/components/dashboard/focus-section"
@@ -10,6 +8,7 @@ import { DashboardPreacherAttendeeLines } from "@/components/dashboard/preacher-
 import { DashboardPreachingEfforts } from "@/components/dashboard/preaching-efforts"
 import { DashboardRecentSessionsCard } from "@/components/dashboard/recent-sessions-card"
 import { DashboardTeamTable } from "@/components/dashboard/team-table"
+import { DestinationLink } from "@/components/destination-link"
 import { SessionsAutoRefresh } from "@/components/sessions/session-auto-refresh"
 import type { UpcomingBirthday } from "@/lib/dashboard/birthdays"
 import type { DashboardLiveSession } from "@/lib/dashboard/live"
@@ -70,12 +69,12 @@ export function DashboardPage({
               ? "Ask an Admin to assign you to a preacher, then reload this page."
               : "There is no dashboard data to show yet."}
           </p>
-          <Link
+          <DestinationLink
             href="/contact"
             className="mt-3 inline-flex text-sm font-semibold text-[var(--program-primary)] underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
           >
             Go to Contact Form
-          </Link>
+          </DestinationLink>
         </div>
       ) : (
         <>

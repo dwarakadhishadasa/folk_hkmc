@@ -2,6 +2,7 @@ import Link from "next/link"
 import { notFound, redirect } from "next/navigation"
 
 import { ContactRecordTrigger } from "@/components/contacts/contact-record-trigger"
+import { DestinationLink } from "@/components/destination-link"
 import { Header } from "@/components/header"
 import { StaffAuthShell } from "@/components/staff-auth-shell"
 import { AuthzError, getStaffContext } from "@/lib/authz"
@@ -90,12 +91,12 @@ export async function DashboardCandidatesRoute({
           <Header />
           <main className="flex w-full flex-1 flex-col gap-5 px-4 py-6 sm:px-6">
             <div className="flex flex-col gap-2">
-              <Link
+              <DestinationLink
                 href={scope.mode === "preacher" ? "/dashboard?mode=preacher" : "/dashboard"}
                 className="w-fit text-[13px] font-medium text-[var(--muted-foreground)] underline-offset-2 transition-colors hover:text-[var(--program-text)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
               >
                 ← Back to dashboard
-              </Link>
+              </DestinationLink>
               <div>
                 <h1 className="font-[family-name:var(--font-poppins)] text-[22px] leading-tight font-semibold tracking-tight text-[var(--program-text)]">
                   {definition.label}

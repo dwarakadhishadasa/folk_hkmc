@@ -6,6 +6,7 @@ export {
   CampaignReportsSkeleton,
   CampaignsOverviewSkeleton,
 } from "./campaign-skeletons"
+export { ContactsOverviewSkeleton } from "./contacts-skeletons"
 export { LiveSessionSkeleton } from "./live-session-skeleton"
 export { LoadingRegion } from "./loading-region"
 export { ButtonLoading, InlineLoader, LoadingSpinner, PageLoading } from "./loaders"

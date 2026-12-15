@@ -1,13 +1,11 @@
 "use client"
 
-import type { ComponentProps } from "react"
-import Link from "next/link"
-
 import { CampaignTabStrip } from "@/components/campaign/campaign-tab-strip"
 import { useAuth } from "@/lib/auth-context"
 
 import { LoadingRegion } from "./loading-region"
 import {
+  FrameTabLink,
   ListSkeleton,
   PageHeaderSkeleton,
   PanelSkeleton,
@@ -18,15 +16,7 @@ import {
 import { ShimmerEffect } from "./shimmer-effect"
 import { Skeleton } from "./skeleton"
 
-function FrameTabLink(props: ComponentProps<typeof Link>) {
-  return <Link {...props} tabIndex={-1} />
-}
-
-/**
- * The page's tabs, so another one can be chosen before this one has loaded. The
- * strip can stand in front of a page that still has its own, so only the
- * pointer reaches it.
- */
+/** The page's tabs, so another one can be chosen before this one has loaded. */
 function CampaignTabs({ activeHref }: { activeHref: string }) {
   const { role } = useAuth()
 

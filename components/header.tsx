@@ -238,7 +238,8 @@ export function Header() {
   const { isLoggedIn, logout, isAdmin, isPreacher, isVolunteer, isAssistant, username, role, isHydrated, staff } =
     useAuth()
   const pathname = usePathname()
-  const { isNavigating, pendingPath } = useNavigationFeedback()
+  const { isNavigating, openingPath, pendingPath } = useNavigationFeedback()
+  const openPath = openingPath ?? pathname
   const { branding } = currentProgramProfile
   const hasHeaderLogoOverride = Boolean(branding.headerLogoSrc)
   const headerLogoSrc = branding.headerLogoSrc ?? branding.logoSrc
@@ -384,7 +385,7 @@ export function Header() {
                     <DesktopNavItem
                       key={item.href}
                       item={item}
-                      active={isActivePath(pathname, item.href)}
+                      active={isActivePath(openPath, item.href)}
                       navigationPending={isNavigating}
                       pending={pending}
                     />
@@ -433,7 +434,7 @@ export function Header() {
                   <MobileNavItem
                     key={item.href}
                     item={item}
-                    active={isActivePath(pathname, item.href)}
+                    active={isActivePath(openPath, item.href)}
                     navigationPending={isNavigating}
                     pending={pending}
                   />

@@ -1,5 +1,4 @@
-import Link from "next/link"
-
+import { DestinationLink } from "@/components/destination-link"
 import { Button } from "@/components/ui/button"
 import {
   Empty,
@@ -43,7 +42,7 @@ export function ContactsEmptyState({ unassigned = false }: { unassigned?: boolea
       </EmptyHeader>
       <EmptyContent>
         <Button asChild>
-          <Link href="/contact">Add contact</Link>
+          <DestinationLink href="/contact">Add contact</DestinationLink>
         </Button>
       </EmptyContent>
     </Empty>

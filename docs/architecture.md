@@ -22,7 +22,7 @@ The repository does not have a separate backend service. Server-only modules in 
 | --- | --- | --- |
 | App shell | `apps/*/app/layout.tsx`, `components/providers.tsx` | Program metadata, fonts, global providers, Speed Insights, service worker registration |
 | Public pages | `apps/*/app/page.tsx`, `apps/*/app/register/page.tsx`, `apps/*/app/attend/page.tsx` | Program landing, registration, attendance |
-| Staff pages | `apps/*/app/contact/page.tsx`, `apps/folk/app/sessions/(overview)/page.tsx`, `apps/gita-life/app/sessions/page.tsx`, `apps/*/app/dashboard/page.tsx`, `apps/*/app/volunteers/page.tsx`, `apps/*/app/admin/invite/page.tsx`, `apps/*/app/manage/page.tsx` | Server-side staff context checks and staff workflows |
+| Staff pages | `apps/*/app/contact/page.tsx`, `apps/folk/app/sessions/(overview)/page.tsx`, `apps/gita-life/app/sessions/page.tsx`, `apps/folk/app/dashboard/(overview)/page.tsx`, `apps/gita-life/app/dashboard/page.tsx`, `apps/*/app/volunteers/page.tsx`, `apps/*/app/admin/invite/page.tsx`, `apps/*/app/manage/page.tsx` | Server-side staff context checks and staff workflows |
 | Client state | `lib/auth-context.tsx`, `components/navigation-feedback-provider.tsx` | Auth hydration, OTP flow, navigation feedback |
 | Route handlers | `apps/*/app/api/**/route.ts`, `apps/*/app/attendance/route.ts`, `apps/*/app/auth/**/route.ts` | Program-local API contracts, auth callbacks, staff mutations, attendance |
 | Authorization | `lib/authz.ts`, root `proxy.ts`, `apps/*/proxy.ts`, `lib/supabase/*` | Supabase cookies, `public.users` staff-context reads, role checks, audit events |

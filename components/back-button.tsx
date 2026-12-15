@@ -1,5 +1,6 @@
-import Link from "next/link"
 import { ArrowLeft } from "lucide-react"
+
+import { DestinationLink } from "@/components/destination-link"
 
 /**
  * The form's way out.
@@ -11,12 +12,12 @@ import { ArrowLeft } from "lucide-react"
  */
 export function BackButton({ href = "/" }: { href?: string }) {
   return (
-    <Link
+    <DestinationLink
       href={href}
       className="inline-flex items-center gap-2 rounded-lg px-2 py-1 text-[13px] font-medium text-[var(--muted-foreground)] transition-colors hover:bg-[var(--muted)] hover:text-[var(--program-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--program-accent)]"
     >
       <ArrowLeft aria-hidden="true" className="size-4" />
       Back
-    </Link>
+    </DestinationLink>
   )
 }

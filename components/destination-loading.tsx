@@ -3,6 +3,8 @@
 import { useLayoutEffect, useState, type ReactNode } from "react"
 import { createPortal } from "react-dom"
 
+import { cn } from "@/lib/utils"
+
 /**
  * Stands in for the page being opened, from the click until its route commits.
  *
@@ -14,7 +16,14 @@ import { createPortal } from "react-dom"
  * The frame's own links stay out of reach: following one would retire the link
  * that is holding the frame up, and leave the page behind it uncovered.
  */
-export function DestinationLoading({ children }: { children: ReactNode }) {
+export function DestinationLoading({
+  className,
+  children,
+}: {
+  /** The page's own gutters, where its `<main>` does not use `p-6`. */
+  className?: string
+  children: ReactNode
+}) {
   const [top, setTop] = useState(0)
 
   useLayoutEffect(() => {
@@ -31,7 +40,10 @@ export function DestinationLoading({ children }: { children: ReactNode }) {
   return createPortal(
     <div
       data-destination-loading=""
-      className="fixed inset-x-0 bottom-0 z-40 flex flex-col gap-5 overflow-hidden bg-background p-6 [&_a]:pointer-events-none"
+      className={cn(
+        "fixed inset-x-0 bottom-0 z-40 flex flex-col gap-5 overflow-hidden bg-background p-6 [&_a]:pointer-events-none",
+        className,
+      )}
       style={{ top }}
       // React events cross a portal, so a click here would reach the link that opened it.
       onClick={(event) => event.stopPropagation()}

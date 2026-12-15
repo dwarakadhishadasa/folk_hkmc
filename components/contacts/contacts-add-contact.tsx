@@ -1,8 +1,8 @@
 "use client"
 
-import Link from "next/link"
 import { Plus } from "lucide-react"
 
+import { DestinationLink } from "@/components/destination-link"
 import { useNavigationFeedback } from "@/components/navigation-feedback-provider"
 
 /**
@@ -19,13 +19,13 @@ export function ContactsAddContact() {
   const { startNavigation } = useNavigationFeedback()
 
   return (
-    <Link
+    <DestinationLink
       href="/contact"
-      onClick={() => startNavigation("/contact")}
+      onNavigate={() => startNavigation("/contact")}
       className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-[var(--primary)] px-3 text-[12px] font-semibold text-white transition-opacity hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--program-accent)] focus-visible:ring-offset-2 md:h-10 md:rounded-lg md:px-4 md:text-[13px]"
     >
       <Plus aria-hidden="true" className="size-4" />
       Add contact
-    </Link>
+    </DestinationLink>
   )
 }

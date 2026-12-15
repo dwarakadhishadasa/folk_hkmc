@@ -1,6 +1,5 @@
-import Link from "next/link"
-
 import { DashboardCard } from "@/components/dashboard/dashboard-card"
+import { DestinationLink } from "@/components/destination-link"
 import { formatCount, formatDay } from "@/lib/dashboard/format"
 import type { DashboardRole, DashboardTeam } from "@/lib/dashboard/types"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
@@ -89,12 +88,12 @@ export function DashboardTeamTable({
               : "No locations in this scope yet."}
           </p>
           {team.groupBy === "preacher" && !hasPreachersWithoutSessions && role !== "Assistant" ? (
-            <Link
+            <DestinationLink
               href={role === "Admin" ? "/admin/invite" : "/volunteers"}
               className="mt-3 inline-flex text-sm font-semibold text-[var(--program-primary)] underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
             >
               {role === "Admin" ? "Invite a preacher" : "Manage volunteers"}
-            </Link>
+            </DestinationLink>
           ) : null}
         </div>
       ) : (

@@ -1,4 +1,5 @@
-import type { ReactNode } from "react"
+import type { ComponentProps, ReactNode } from "react"
+import Link from "next/link"
 
 import { SECTION_TITLE_CLASS } from "@/components/section-page-header"
 import { STAT_TILE_CLASS } from "@/components/stat-tile"
@@ -7,8 +8,8 @@ import { cn } from "@/lib/utils"
 import { ShimmerEffect } from "./shimmer-effect"
 import { Skeleton } from "./skeleton"
 
-const NAME_WIDTHS = ["w-40", "w-52", "w-36", "w-48", "w-44"]
-const BAR_WIDTHS = ["w-full", "w-11/12", "w-4/5", "w-3/4", "w-3/5"]
+export const NAME_WIDTHS = ["w-40", "w-52", "w-36", "w-48", "w-44"]
+export const BAR_WIDTHS = ["w-full", "w-11/12", "w-4/5", "w-3/4", "w-3/5"]
 
 /**
  * One line of text to come. `line` is the height of the real text's line box,
@@ -22,16 +23,36 @@ export function TextSkeleton({ line, className }: { line: string; className?: st
   )
 }
 
+/**
+ * A frame's own tab. The strip can stand in front of a page that still has its
+ * own, so only the pointer reaches it.
+ */
+export function FrameTabLink(props: ComponentProps<typeof Link>) {
+  return <Link {...props} tabIndex={-1} />
+}
+
 /** The page's real title; its scope line and controls are still being read. */
-export function PageHeaderSkeleton({ title, controls = [] }: { title: string; controls?: string[] }) {
+export function PageHeaderSkeleton({
+  title,
+  titleClassName,
+  meta = false,
+  controls = [],
+}: {
+  title: string
+  titleClassName?: string
+  /** A third, smaller line under the scope line. */
+  meta?: boolean
+  controls?: string[]
+}) {
   return (
     <div className="flex shrink-0 flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
       <div className="min-w-0">
-        <p className={cn(SECTION_TITLE_CLASS, "truncate")}>{title}</p>
+        <p className={cn(SECTION_TITLE_CLASS, "truncate", titleClassName)}>{title}</p>
         <TextSkeleton line="mt-0.5 h-4" className="w-44" />
+        {meta ? <TextSkeleton line="mt-1 h-[16.5px]" className="h-2 w-24" /> : null}
       </div>
       {controls.length > 0 ? (
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
           {controls.map((className) => (
             <Skeleton key={className} className={cn("h-10 rounded-lg", className)}>
               <ShimmerEffect />
@@ -67,8 +88,40 @@ export function StatTilesSkeleton({
   )
 }
 
+/**
+ * A `SectionCard` title row drawn at the real text's widths, so a control wraps
+ * beneath the title at the same card widths as the real one.
+ */
+export function PanelHeadSkeleton({
+  title,
+  subtitle,
+  control,
+}: {
+  title: string
+  subtitle?: ReactNode
+  control?: ReactNode
+}) {
+  return (
+    <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
+      <div className="min-w-0">
+        <TextSkeleton line="h-[22.5px]" className={cn("h-3.5", title)} />
+        {subtitle}
+      </div>
+      {control}
+    </div>
+  )
+}
+
 /** The `SectionCard` shell, with its title row still to come. */
-export function PanelSkeleton({ className, children }: { className?: string; children: ReactNode }) {
+export function PanelSkeleton({
+  className,
+  head,
+  children,
+}: {
+  className?: string
+  head?: ReactNode
+  children: ReactNode
+}) {
   return (
     <div
       className={cn(
@@ -76,13 +129,15 @@ export function PanelSkeleton({ className, children }: { className?: string; chi
         className,
       )}
     >
-      <div className="mb-3 flex items-start justify-between gap-3">
-        <div className="min-w-0 flex-1">
-          <TextSkeleton line="h-[22px]" className="h-3.5 w-36" />
-          <TextSkeleton line="mt-0.5 h-[18px]" className="w-60" />
+      {head ?? (
+        <div className="mb-3 flex items-start justify-between gap-3">
+          <div className="min-w-0 flex-1">
+            <TextSkeleton line="h-[22px]" className="h-3.5 w-36" />
+            <TextSkeleton line="mt-0.5 h-[18px]" className="w-60" />
+          </div>
+          <Skeleton className="h-5 w-14 shrink-0 rounded-full" />
         </div>
-        <Skeleton className="h-5 w-14 shrink-0 rounded-full" />
-      </div>
+      )}
       {children}
       <ShimmerEffect />
     </div>

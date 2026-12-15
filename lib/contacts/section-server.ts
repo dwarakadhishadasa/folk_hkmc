@@ -1,5 +1,6 @@
 import "server-only"
 
+import { cache } from "react"
 import { redirect } from "next/navigation"
 
 import type { ContactsSectionPayload } from "@/components/contacts/contacts-types"
@@ -7,8 +8,11 @@ import { AuthzError, getStaffContext, isRoleAllowed, type StaffContext } from "@
 import { OPERATIONAL_ROLES } from "@/lib/staff-roles"
 import { loadContactsSectionData } from "@/lib/supabase/manage"
 
+/** The staff context, read once for a layout and the page beneath it. */
+const getSectionStaff = cache(() => getStaffContext())
+
 /**
- * The read every `/contacts*` page performs before it renders.
+ * The staff member a `/contacts*` page opens for, or a redirect.
  *
  * The role refusal is a redirect to the form rather than the generic auth
  * error: a `Volunteer` keeps the form-only path, and landing them on an error
@@ -21,14 +25,14 @@ import { loadContactsSectionData } from "@/lib/supabase/manage"
  * `try` that could swallow it. A redirect logged as a data-load failure reads
  * like an outage in the logs.
  */
-export async function loadContactsSectionPage(params: {
+export async function requireContactsSectionStaff(params: {
   /** The path, including its query string, to return to after sign-in. */
   redirectTo: string
-}): Promise<{ staff: StaffContext; payload: ContactsSectionPayload }> {
+}): Promise<StaffContext> {
   let staff: StaffContext
 
   try {
-    staff = await getStaffContext()
+    staff = await getSectionStaff()
   } catch (error) {
     if (error instanceof AuthzError && error.status === 401) {
       redirect(`/login?redirect=${encodeURIComponent(params.redirectTo)}`)
@@ -44,6 +48,15 @@ export async function loadContactsSectionPage(params: {
   if (!isRoleAllowed(staff.role, OPERATIONAL_ROLES)) {
     redirect("/contact")
   }
+
+  return staff
+}
+
+/** The read every `/contacts*` page performs before it renders. */
+export async function loadContactsSectionPage(params: {
+  redirectTo: string
+}): Promise<{ staff: StaffContext; payload: ContactsSectionPayload }> {
+  const staff = await requireContactsSectionStaff(params)
 
   try {
     const payload = await loadContactsSectionData({ staff })
