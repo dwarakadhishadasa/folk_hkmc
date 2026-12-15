@@ -32,12 +32,18 @@ export function DashboardDateBlock({ value }: { value: string | null }) {
  * `linkable` is false on the Admin's All preachers dashboard. The detail route
  * scopes sessions to the caller's own patch, so a session owned by another
  * preacher would 404; the row still names it, it just is not a link.
+ *
+ * `liveSessionIds` sends a session whose window is open to its attendance
+ * dashboard. The detail page would redirect there, and a redirect followed
+ * inside the app leaves the screen blank until the second page has loaded.
  */
 export function DashboardRecentSessionsCard({
   sessions,
+  liveSessionIds = [],
   linkable = true,
 }: {
   sessions: RecentSession[]
+  liveSessionIds?: string[]
   linkable?: boolean
 }) {
   return (
@@ -59,7 +65,11 @@ export function DashboardRecentSessionsCard({
               <div className="min-w-0 flex-1">
                 {linkable ? (
                   <DestinationLink
-                    href={`/sessions/${session.id}`}
+                    href={
+                      liveSessionIds.includes(session.id)
+                        ? `/sessions/${session.id}/live`
+                        : `/sessions/${session.id}`
+                    }
                     recordName={session.name}
                     className="block truncate text-sm font-semibold text-[var(--program-text)] underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
                   >

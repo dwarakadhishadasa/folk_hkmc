@@ -10,6 +10,7 @@ import { DashboardPreacherAttendeeLines } from "@/components/dashboard/preacher-
 import { DashboardPreachingEfforts } from "@/components/dashboard/preaching-efforts"
 import { DashboardRecentSessionsCard } from "@/components/dashboard/recent-sessions-card"
 import { DashboardTeamTable } from "@/components/dashboard/team-table"
+import { SessionsAutoRefresh } from "@/components/sessions/session-auto-refresh"
 import type { UpcomingBirthday } from "@/lib/dashboard/birthdays"
 import type { DashboardLiveSession } from "@/lib/dashboard/live"
 import type { DashboardPeriod } from "@/lib/dashboard/period"
@@ -78,7 +79,16 @@ export function DashboardPage({
         </div>
       ) : (
         <>
-          {showLiveBand ? <DashboardLiveBand sessions={liveSessions} /> : null}
+          {showLiveBand ? (
+            <>
+              <DashboardLiveBand sessions={liveSessions} />
+              <SessionsAutoRefresh
+                boundaries={JSON.stringify(
+                  liveSessions.map(({ closesAt }) => ({ opensAt: null, closesAt })),
+                )}
+              />
+            </>
+          ) : null}
 
           <DashboardKpiBand kpis={overview.kpis} trend={overview.attendanceTrend} />
 
@@ -118,7 +128,10 @@ export function DashboardPage({
               <DashboardFocusSection segments={overview.focus} mode={scope.mode} />
 
               <div className="grid items-stretch gap-5 lg:grid-cols-2">
-                <DashboardRecentSessionsCard sessions={overview.recentSessions} />
+                <DashboardRecentSessionsCard
+                  sessions={overview.recentSessions}
+                  liveSessionIds={liveSessions.map((session) => session.id)}
+                />
                 <DashboardBirthdaysCard birthdays={birthdays} />
               </div>
             </>
