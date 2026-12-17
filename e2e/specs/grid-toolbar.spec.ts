@@ -501,7 +501,7 @@ test.describe("story 7 — the contacts toolbar", () => {
     await expect(page.locator('tbody[data-grid-panel="ready"]')).toBeAttached()
   })
 
-  test("band order — search, Filter, Sort, Hide fields, density, record creation, count", async ({ page }) => {
+  test("band order — Filter, Sort, Hide fields, density, record creation, Find in view, count", async ({ page }) => {
     await openContactsGrid(page)
 
     const order = await page.locator("[data-grid-toolbar]").evaluate((band) => {
@@ -510,9 +510,12 @@ test.describe("story 7 — the contacts toolbar", () => {
           (element.getAttribute("aria-label") ?? element.textContent ?? "").trim(),
         )
 
+      const controls = named("button, [role='combobox'], input")
+
       return {
-        controls: named("button, [role='combobox'], input"),
-        searchFirst: band.querySelector("input[type='search']") !== null,
+        controls,
+        hasInlineSearchField: band.querySelector("input[type='search']") !== null,
+        findLast: controls.at(-1) === "Find in view",
         countLast: Array.from(band.children).at(-1)?.textContent?.trim() ?? "",
       }
     })
@@ -522,9 +525,14 @@ test.describe("story 7 — the contacts toolbar", () => {
     // and the reference composition draws one — so its absence is the claim, not
     // an omission.
     expect(order.controls.join(" "), "no view label or view dropdown may appear anywhere in the band").not.toMatch(
-      /all contacts|view/i,
+      /all contacts/i,
     )
-    expect(order.searchFirst, "search is first").toBe(true)
+    expect(
+      order.controls.filter((text) => /view/i.test(text)),
+      "the only view-named control is Find in view",
+    ).toEqual(["Find in view"])
+    expect(order.hasInlineSearchField, "the inline search field is replaced by the Find in view glyph").toBe(false)
+    expect(order.findLast, "Find in view is the trailing control").toBe(true)
     expect(order.countLast, "the count is last and still reads `N of M in scope`").toMatch(
       /^[\d,]+ of [\d,]+ in scope$/,
     )
@@ -540,17 +548,17 @@ test.describe("story 7 — the contacts toolbar", () => {
     // cover the other side of the same contract: un-hiding every field returns the
     // label to "Hide fields".
     const labelled = order.controls.filter((text) =>
-      /^(Search every column|Filter conditions.*|Sort|Hide fields|\d+ hidden fields?|Row density|Add record)$/.test(
+      /^(Filter conditions.*|Sort|Hide fields|\d+ hidden fields?|Row density|Add record|Find in view)$/.test(
         text,
       ),
     )
     expect(labelled).toEqual([
-      "Search every column",
       "Filter conditions",
       "Sort",
       "5 hidden fields",
       "Row density",
       "Add record",
+      "Find in view",
     ])
 
     // Exactly one of each. `Columns` and `Hide fields` shipping together is the

@@ -43,6 +43,7 @@ import { Plus, X } from "lucide-react"
 import { Calendar } from "@/components/ui/calendar"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { GridHighlightedText } from "@/components/grid/grid-find-highlight"
 import type {
   GridEditorContext,
   GridEditorDefinition,
@@ -364,7 +365,7 @@ function Pill({
         data-grid-editor="pill"
         className="border-border text-muted-foreground inline-flex h-[22px] max-w-full items-center truncate rounded-full border border-dashed px-2.5 text-[13px]"
       >
-        {children}
+        {typeof children === "string" ? <GridHighlightedText text={children} /> : children}
       </span>
     )
   }
@@ -391,7 +392,7 @@ function Pill({
       className="inline-flex h-[22px] max-w-full items-center truncate rounded-full px-2.5 text-[13px]"
       style={style}
     >
-      {children}
+      {typeof children === "string" ? <GridHighlightedText text={children} /> : children}
     </span>
   )
 }
@@ -678,9 +679,18 @@ const currencyEditor: GridEditorDefinition<unknown> = {
 
     return (
       <span data-grid-editor="currency" className="tabular-nums block truncate text-right">
-        {formatCurrency(minorUnits, ctx.options)}
+        <GridHighlightedText text={formatCurrency(minorUnits, ctx.options)} />
       </span>
     )
+  },
+  displayText: (text, options) => {
+    const minorUnits = Number(text)
+
+    if (!Number.isFinite(minorUnits)) {
+      return text
+    }
+
+    return formatCurrency(minorUnits, options)
   },
   renderEditor: (ctx) => (
     <InlineField
@@ -728,6 +738,7 @@ const checkboxEditor: GridEditorDefinition<unknown> = {
   // optimistic toggle has to be on screen before the write resolves.
   renderDisplay: (ctx) => <CheckboxControl ctx={ctx} />,
   renderEditor: (ctx) => <CheckboxControl ctx={ctx} />,
+  displayText: () => "",
   commitsOnInteraction: true,
   parse: (draft) => {
     const normalized = draft.trim().toLowerCase()
@@ -956,9 +967,15 @@ const dateEditor: GridEditorDefinition<unknown> = {
 
     return (
       <OpenableDisplay kind="date">
-        <span className="truncate">{format(parsed, "d MMM yyyy")}</span>
+        <span className="truncate">
+          <GridHighlightedText text={format(parsed, "d MMM yyyy")} />
+        </span>
       </OpenableDisplay>
     )
+  },
+  displayText: (text) => {
+    const parsed = parseISO(text)
+    return isValid(parsed) ? format(parsed, "d MMM yyyy") : text
   },
   renderEditor: (ctx) => <DateControl ctx={ctx} />,
   // A date cell displays `5 Mar 2026` and edits `2026-03-05`.
@@ -1072,7 +1089,7 @@ const urlEditor: GridEditorDefinition<unknown> = {
         data-grid-editor="url"
         className="hover:underline block truncate text-[13px]"
       >
-        {href}
+        <GridHighlightedText text={href} />
       </a>
     )
   },
@@ -1151,10 +1168,14 @@ const userEditor: GridEditorDefinition<unknown> = {
         >
           {initialsOf(match.name)}
         </span>
-        <span className="truncate">{match.name}</span>
+        <span className="truncate">
+          <GridHighlightedText text={match.name} />
+        </span>
       </OpenableDisplay>
     )
   },
+  displayText: (text, options) =>
+    (options.users ?? []).find((user) => user.id === text)?.name ?? text,
   renderEditor: (ctx) => <UserControl ctx={ctx} />,
   parse: (draft, ctx) => {
     const trimmed = draft.trim()
@@ -1267,6 +1288,8 @@ const linkedEditor: GridEditorDefinition<unknown> = {
       </OpenableDisplay>
     )
   },
+  displayText: (text, options) =>
+    resolveLinkedRecord(text, options.records ?? [])?.label ?? text,
   renderEditor: (ctx) => <LinkedRecordControl ctx={ctx} />,
   parse: (draft, ctx) => {
     const trimmed = draft.trim()
@@ -1304,7 +1327,9 @@ const linkedEditor: GridEditorDefinition<unknown> = {
 function LinkedRecordPill({ ctx, label }: { ctx: GridEditorContext<unknown>; label: string }) {
   return (
     <Pill tone="link">
-      <span className="min-w-0 truncate">{label}</span>
+      <span className="min-w-0 truncate">
+        <GridHighlightedText text={label} />
+      </span>
       <span
         role="presentation"
         data-grid-editor="linked-remove"

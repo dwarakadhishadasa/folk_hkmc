@@ -43,7 +43,7 @@ import {
   manageContactsUrl,
   openColumnMenu,
   openContactsGrid,
-  searchBox,
+  filterGlobally,
 } from "../fixtures/manage-grid"
 
 /**
@@ -1429,17 +1429,10 @@ test.describe("CAP-12 — the choice controls lead the URL", () => {
 
     // A state change AFTER the switch must not clobber the conditions either:
     // the table runs match-any with EMPTY `columnFilters`, and writing those
-    // back over the URL is what erased the `fa.` family next. Typing in the
-    // global search is one such write; clearing it afterwards must restore the
-    // union, not an unfiltered grid.
-    //
-    // The search takes pointer focus, which dismisses the popover, so everything
-    // from here is asserted against the URL and the row count — the popover is
-    // re-opened once at the end.
-    await searchBox(page).fill("zzz-no-such-text-zzz")
-    await expect
-      .poll(() => new URL(page.url()).searchParams.get("q"))
-      .toBe("zzz-no-such-text-zzz")
+    // back over the URL is what erased the `fa.` family next. Writing the
+    // URL-backed global filter `q` is one such state change; clearing it
+    // afterwards must restore the union, not an unfiltered grid.
+    await filterGlobally(page, "zzz-no-such-text-zzz")
     await expectVisibleCount(page, 0)
     await expect
       .poll(() => new URL(page.url()).searchParams.get("fa.source"), {
@@ -1447,8 +1440,7 @@ test.describe("CAP-12 — the choice controls lead the URL", () => {
       })
       .toBe(`is:${target.source}`)
 
-    await searchBox(page).fill("")
-    await expect.poll(() => new URL(page.url()).searchParams.get("q")).toBeNull()
+    await filterGlobally(page, "")
     await expectVisibleCount(page, rows.filter((row) => row.source === target.source).length)
 
     await page.keyboard.press("Escape")

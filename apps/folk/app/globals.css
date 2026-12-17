@@ -585,6 +585,15 @@
   --grid-chrome-bg: var(--muted);
   --grid-chrome-hover: #e5e9f0;
   --grid-star: #f5b301;
+
+  /* Find in view — the floating search bar and match highlights. */
+  --grid-find-bar-bg: #ffffff;
+  --grid-find-border: rgba(0, 0, 0, 0.1);
+  --grid-find-placeholder: #757575;
+  --grid-find-hover-bg: #e5e9f0;
+  --grid-find-found-bg: #fff3d3;
+  --grid-find-active-bg: #ffd66b;
+  --grid-find-mark-bg: #ffd66b;
 }
 
 .dark [data-grid-root],
@@ -605,4 +614,27 @@
   --grid-chrome-bg: var(--muted);
   --grid-chrome-hover: #3d4148;
   --grid-star: #ffd66b;
+
+  --grid-find-bar-bg: #1d1f25;
+  --grid-find-border: rgba(255, 255, 255, 0.1);
+  --grid-find-placeholder: #757575;
+  --grid-find-hover-bg: rgba(221, 230, 252, 0.26);
+  --grid-find-found-bg: #180d00;
+  --grid-find-active-bg: #633701;
+  --grid-find-mark-bg: #af6002;
+}
+
+[data-grid-root] [data-grid-cell][data-grid-find-match="found"] {
+  background-color: var(--grid-find-found-bg) !important;
+}
+
+[data-grid-root] [data-grid-cell][data-grid-find-match="active"] {
+  background-color: var(--grid-find-active-bg) !important;
+}
+
+[data-grid-root] mark[data-grid-find-mark] {
+  background-color: var(--grid-find-mark-bg);
+  color: inherit;
+  padding: 0;
+  border-radius: 2px;
 }

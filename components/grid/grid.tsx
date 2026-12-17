@@ -50,6 +50,13 @@ import {
   GridRowAddControl,
   GridRowLifecycleProvider,
 } from "@/components/grid/grid-row-lifecycle"
+import { GridFindBar } from "@/components/grid/grid-find-bar"
+import {
+  GridFindProvider,
+  type GridFindHighlightState,
+} from "@/components/grid/grid-find-highlight"
+import { gridFindRanges, normalizeGridFindQuery } from "@/components/grid/grid-find"
+import { resolveGridEditor } from "@/components/grid/grid-editors"
 import { GridToolbar, type GridToolbarColumn } from "@/components/grid/grid-toolbar"
 import {
   emptyCondition,
@@ -81,7 +88,7 @@ import type {
   GridTransientHandle,
 } from "@/components/grid/grid-types"
 import type { GridSortField } from "@/components/grid/grid-sort-popover"
-import { useGridKeyboard } from "@/components/grid/use-grid-keyboard"
+import { gridCellKey, useGridKeyboard } from "@/components/grid/use-grid-keyboard"
 import {
   ContextMenu,
   ContextMenuContent,
@@ -492,6 +499,91 @@ function sameOwnedState(previous: TableState, next: Partial<TableState>): boolea
   )
 }
 
+interface GridFindMatch {
+  rowId: string
+  columnId: string
+  rowIndex: number
+  start: number
+}
+
+const EMPTY_GRID_FIND_HIGHLIGHT: GridFindHighlightState = {
+  query: "",
+  matchedCellKeys: new Set<string>(),
+  activeCellKey: null,
+}
+
+/** The plain text a cell holds before an editor's display formatting. */
+function rawGridCellText(value: unknown): string {
+  if (value === null || value === undefined) {
+    return ""
+  }
+
+  if (Array.isArray(value)) {
+    return value.join(", ")
+  }
+
+  return String(value)
+}
+
+/** The text Find in view matches against — what the closed cell displays. */
+function gridFindCellText<TData extends RowData>(cell: Cell<TData, unknown>): string {
+  const meta = cell.column.columnDef.meta?.grid
+  const raw = rawGridCellText(cell.getValue())
+  const editor = resolveGridEditor(meta?.editor)
+
+  return editor?.displayText ? editor.displayText(raw, meta?.editorOptions ?? {}) : raw
+}
+
+/**
+ * Scrolls the grid just enough to reveal a matching cell.
+ *
+ * The virtualizer's `scrollToIndex` does not include the sticky header row in
+ * its scroll viewport, so its calculation can land a row one header-height
+ * short of visible. This second pass measures the real cell against the
+ * visible rectangle (below the sticky header, above the scrollport's bottom
+ * edge) and corrects both axes. The pinned leading run is added to the
+ * occluded edge horizontally.
+ */
+function revealFindCell(container: HTMLElement, cell: HTMLElement): void {
+  const containerRect = container.getBoundingClientRect()
+  const headerCell = container.querySelector<HTMLElement>("thead th")
+  const visibleTop = headerCell
+    ? Math.max(containerRect.top, headerCell.getBoundingClientRect().bottom)
+    : containerRect.top
+  const visibleBottom = containerRect.top + container.clientHeight
+
+  let cellRect = cell.getBoundingClientRect()
+
+  if (cellRect.top < visibleTop) {
+    container.scrollTop -= visibleTop - cellRect.top
+  } else if (cellRect.bottom > visibleBottom) {
+    container.scrollTop += cellRect.bottom - visibleBottom
+  }
+
+  cellRect = cell.getBoundingClientRect()
+
+  let pinned = 0
+
+  for (const header of container.querySelectorAll<HTMLElement>("thead [data-grid-frozen]")) {
+    const right = header.getBoundingClientRect().right - containerRect.left
+
+    if (right > pinned) {
+      pinned = right
+    }
+  }
+
+  const absoluteLeft = container.scrollLeft + (cellRect.left - containerRect.left)
+  const absoluteRight = absoluteLeft + cell.offsetWidth
+  const viewLeft = container.scrollLeft + pinned
+  const viewRight = container.scrollLeft + container.clientWidth
+
+  if (absoluteLeft < viewLeft) {
+    container.scrollLeft = Math.max(0, absoluteLeft - pinned)
+  } else if (absoluteRight > viewRight) {
+    container.scrollLeft = absoluteRight - container.clientWidth
+  }
+}
+
 /**
  * Reads one cell out of a raw row, the same way TanStack would.
  *
@@ -725,6 +817,12 @@ export interface GridProps<TData extends RowData> {
    * footer is withheld until the view has loaded.
    */
   viewLoading?: boolean
+  /**
+   * Identity of the view the grid is showing. Find in view is ephemeral and
+   * scoped to the view: switching views closes the bar and clears the query,
+   * matching the reference product.
+   */
+  findResetKey?: string
   className?: string
 }
 
@@ -1007,6 +1105,7 @@ export function Grid<TData extends RowData>({
   onNotice,
   panel,
   viewLoading = false,
+  findResetKey,
   className,
 }: GridProps<TData>) {
   const scrollRef = useRef<HTMLDivElement | null>(null)
@@ -1206,6 +1305,35 @@ export function Grid<TData extends RowData>({
   )
 
   const [filterOpen, setFilterOpen] = useState(false)
+  const [findOpen, setFindOpen] = useState(false)
+  const [findQuery, setFindQuery] = useState("")
+  const [findActiveIndex, setFindActiveIndex] = useState(0)
+  const findInputRef = useRef<HTMLInputElement | null>(null)
+  const findReturnFocusRef = useRef<HTMLElement | null>(null)
+
+  const resetFind = useCallback(() => {
+    setFindOpen(false)
+    setFindQuery("")
+    setFindActiveIndex(0)
+    findReturnFocusRef.current = null
+  }, [])
+
+  useEffect(() => {
+    if (viewLoading) {
+      resetFind()
+    }
+  }, [resetFind, viewLoading])
+
+  const findResetKeyRef = useRef(findResetKey)
+
+  useEffect(() => {
+    if (findResetKeyRef.current === findResetKey) {
+      return
+    }
+
+    findResetKeyRef.current = findResetKey
+    resetFind()
+  }, [findResetKey, resetFind])
 
   // A caller that predates groups supplies only `columnFilters` + a connective;
   // wrapping them in a root group here means everything downstream sees one
@@ -1600,6 +1728,61 @@ export function Grid<TData extends RowData>({
   const lastVisibleColumnId =
     headerHeaders.length > 0 ? headerHeaders[headerHeaders.length - 1].column.id : null
 
+  const findMatches = useMemo<GridFindMatch[]>(() => {
+    if (!findOpen || normalizeGridFindQuery(findQuery).length === 0) {
+      return []
+    }
+
+    const matches: GridFindMatch[] = []
+
+    rowModel.forEach((row, rowIndex) => {
+      for (const cell of row.getVisibleCells()) {
+        const columnId = cell.column.id
+        const meta = cell.column.columnDef.meta?.grid
+
+        if (meta?.selectable === true || consumerRenderers.cells.has(columnId)) {
+          continue
+        }
+
+        const text = gridFindCellText(cell)
+
+        if (text.length === 0) {
+          continue
+        }
+
+        for (const range of gridFindRanges(text, findQuery)) {
+          matches.push({ rowId: row.id, columnId, rowIndex, start: range.start })
+        }
+      }
+    })
+
+    return matches
+  }, [consumerRenderers, findOpen, findQuery, rowModel])
+
+  const findMatchCount = findMatches.length
+  const safeFindActiveIndex =
+    findMatchCount === 0 ? 0 : Math.min(Math.max(findActiveIndex, 0), findMatchCount - 1)
+  const activeFindMatch =
+    findOpen && findMatchCount > 0 ? findMatches[safeFindActiveIndex] : null
+  const activeFindCellKey = activeFindMatch
+    ? gridCellKey(activeFindMatch.rowId, activeFindMatch.columnId)
+    : null
+  const findMatchedCellKeys = useMemo(
+    () => new Set(findMatches.map((match) => gridCellKey(match.rowId, match.columnId))),
+    [findMatches],
+  )
+  const findHighlight = useMemo<GridFindHighlightState>(() => {
+    if (!findOpen || normalizeGridFindQuery(findQuery).length === 0) {
+      return EMPTY_GRID_FIND_HIGHLIGHT
+    }
+
+    return {
+      query: findQuery,
+      matchedCellKeys: findMatchedCellKeys,
+      activeCellKey: activeFindCellKey,
+    }
+  }, [activeFindCellKey, findMatchedCellKeys, findOpen, findQuery])
+
   /**
    * The set the open context menu acts on, and the row it was opened on.
    *
@@ -1732,6 +1915,217 @@ export function Grid<TData extends RowData>({
     columnLabelById: labelById,
     onNotice,
   })
+
+  const focusGridCellRef = useRef(keyboard.focusCell)
+
+  useEffect(() => {
+    focusGridCellRef.current = keyboard.focusCell
+  })
+
+  const openFind = useCallback(() => {
+    if (viewLoading) {
+      return
+    }
+
+    const active = document.activeElement
+
+    if (active instanceof HTMLElement && active !== findInputRef.current) {
+      findReturnFocusRef.current = active
+    }
+
+    setFindOpen(true)
+    setFindActiveIndex(0)
+    requestAnimationFrame(() => {
+      const input = findInputRef.current
+
+      if (input) {
+        input.focus()
+        input.select()
+      }
+    })
+  }, [viewLoading])
+
+  const closeFind = useCallback(
+    (restoreFocus: boolean) => {
+      setFindOpen(false)
+
+      if (!restoreFocus) {
+        return
+      }
+
+      if (activeFindMatch) {
+        keyboard.focusCell(activeFindMatch.rowId, activeFindMatch.columnId)
+
+        const container = scrollRef.current
+        const cell = container?.querySelector<HTMLElement>(
+          `[data-grid-cell=${JSON.stringify(
+            gridCellKey(activeFindMatch.rowId, activeFindMatch.columnId),
+          )}]`,
+        )
+
+        if (container && cell) {
+          cell.focus()
+          revealFindCell(container, cell)
+        } else {
+          container?.focus()
+        }
+        return
+      }
+
+      const target = findReturnFocusRef.current
+      findReturnFocusRef.current = null
+
+      if (target && target.isConnected) {
+        target.focus()
+      } else {
+        scrollRef.current?.focus()
+      }
+    },
+    [activeFindMatch, keyboard],
+  )
+
+  const handleFindToggle = useCallback(() => {
+    if (findOpen) {
+      setFindOpen(false)
+      return
+    }
+
+    openFind()
+  }, [findOpen, openFind])
+
+  const handleFindQueryChange = useCallback((value: string) => {
+    setFindQuery(value)
+    setFindActiveIndex(0)
+  }, [])
+
+  const showNextMatch = useCallback(() => {
+    setFindActiveIndex((current) => {
+      if (findMatchCount === 0) {
+        return 0
+      }
+
+      const clamped = Math.min(Math.max(current, 0), findMatchCount - 1)
+      return (clamped + 1) % findMatchCount
+    })
+  }, [findMatchCount])
+
+  const showPreviousMatch = useCallback(() => {
+    setFindActiveIndex((current) => {
+      if (findMatchCount === 0) {
+        return 0
+      }
+
+      const clamped = Math.min(Math.max(current, 0), findMatchCount - 1)
+      return (clamped - 1 + findMatchCount) % findMatchCount
+    })
+  }, [findMatchCount])
+
+  useEffect(() => {
+    const handleFindShortcut = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || viewLoading) {
+        return
+      }
+
+      if (!(event.ctrlKey || event.metaKey) || event.altKey) {
+        return
+      }
+
+      if (event.key.toLowerCase() !== "f") {
+        return
+      }
+
+      const target = event.target
+
+      if (target instanceof HTMLElement && target !== findInputRef.current) {
+        if (target.closest("[data-grid-editor], [data-radix-popper-content-wrapper]")) {
+          return
+        }
+      }
+
+      if (document.querySelector('[role="dialog"][data-state="open"]')) {
+        return
+      }
+
+      event.preventDefault()
+      event.stopPropagation()
+
+      if (findOpen) {
+        findInputRef.current?.focus()
+        findInputRef.current?.select()
+        return
+      }
+
+      openFind()
+    }
+
+    window.addEventListener("keydown", handleFindShortcut, true)
+
+    return () => {
+      window.removeEventListener("keydown", handleFindShortcut, true)
+    }
+  }, [findOpen, openFind, viewLoading])
+
+  const activeFindRowId = activeFindMatch?.rowId ?? null
+  const activeFindColumnId = activeFindMatch?.columnId ?? null
+  const activeFindRowIndex = activeFindMatch?.rowIndex ?? null
+
+  useEffect(() => {
+    if (
+      !findOpen ||
+      activeFindRowId === null ||
+      activeFindColumnId === null ||
+      activeFindRowIndex === null
+    ) {
+      return
+    }
+
+    focusGridCellRef.current(activeFindRowId, activeFindColumnId)
+    scrollToIndex(activeFindRowIndex)
+
+    let cancelled = false
+    let attempts = 0
+    let frame = 0
+
+    const reveal = () => {
+      if (cancelled) {
+        return
+      }
+
+      const container = scrollRef.current
+
+      if (!container) {
+        return
+      }
+
+      const cell = container.querySelector<HTMLElement>(
+        `[data-grid-cell=${JSON.stringify(gridCellKey(activeFindRowId, activeFindColumnId))}]`,
+      )
+
+      if (!cell) {
+        if (attempts < 20) {
+          attempts += 1
+          frame = requestAnimationFrame(reveal)
+        }
+        return
+      }
+
+      revealFindCell(container, cell)
+    }
+
+    frame = requestAnimationFrame(reveal)
+
+    return () => {
+      cancelled = true
+      cancelAnimationFrame(frame)
+    }
+  }, [
+    activeFindCellKey,
+    activeFindColumnId,
+    activeFindRowId,
+    activeFindRowIndex,
+    findOpen,
+    scrollToIndex,
+  ])
 
   /**
    * Row selection and cell-range selection are mutually exclusive.
@@ -1964,10 +2358,8 @@ export function Grid<TData extends RowData>({
           table.getColumn(columnId)?.toggleVisibility(visible)
         }}
         hiddenFieldCount={toolbarColumns.filter((column) => !column.visible).length}
-        globalFilter={typeof state.globalFilter === "string" ? state.globalFilter : ""}
-        onGlobalFilterChange={(value) => {
-          table.setGlobalFilter(value)
-        }}
+        findOpen={findOpen}
+        onFindToggle={handleFindToggle}
         density={density}
         onDensityChange={onDensityChange}
         visibleCount={rowModel.length}
@@ -2000,6 +2392,7 @@ export function Grid<TData extends RowData>({
         scroll containers, which `role`/`aria-label`/`tabIndex` cannot answer:
         they identify which element this is, not how many others scroll.
       */}
+      <div className="relative flex min-h-0 flex-1 flex-col">
       <ContextMenu
         onOpenChange={(open) => {
           // Radix owns the open state; clearing the target on close is what
@@ -2047,6 +2440,7 @@ export function Grid<TData extends RowData>({
           sides, which is exactly the assumption that broke. The id is internal
           to dnd-kit and never rendered as markup.
         */}
+        <GridFindProvider state={findHighlight}>
         {viewLoading ? (
           <div className="sticky left-0 flex h-full min-h-[120px] items-center justify-center">
             <LoaderCard label="Loading view" />
@@ -2188,6 +2582,7 @@ export function Grid<TData extends RowData>({
         </table>
         </DndContext>
         )}
+        </GridFindProvider>
 
         {/*
           The consumer's status row, *below* the scroll container and outside
@@ -2215,6 +2610,20 @@ export function Grid<TData extends RowData>({
           </ContextMenuContent>
         ) : null}
       </ContextMenu>
+
+      {findOpen && !viewLoading ? (
+        <GridFindBar
+          query={findQuery}
+          onQueryChange={handleFindQueryChange}
+          inputRef={findInputRef}
+          matchCount={findMatchCount}
+          activeMatchIndex={safeFindActiveIndex}
+          onPreviousMatch={showPreviousMatch}
+          onNextMatch={showNextMatch}
+          onClose={closeFind}
+        />
+      ) : null}
+      </div>
 
       {tableFooter && !viewLoading ? (
         <div

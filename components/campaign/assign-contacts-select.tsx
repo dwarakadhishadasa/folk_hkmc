@@ -1579,6 +1579,7 @@ export function AssignContactsSelect({
                   density={density}
                   onDensityChange={handleDensityChange}
                   viewLoading={viewLoading}
+                  findResetKey={selectedViewId ?? "unsaved"}
                   transient={{
                     begin: beginTransientChange,
                     commit: commitTransientChange,

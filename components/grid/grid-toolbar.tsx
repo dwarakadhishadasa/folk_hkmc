@@ -2,12 +2,11 @@
 
 import { useState } from "react"
 import type { ReactNode } from "react"
-import { ArrowUpDown, EyeOff, ListFilter, Lock, Search, X } from 'lucide-react'
+import { ArrowUpDown, EyeOff, ListFilter, Lock, Search } from 'lucide-react'
 import type { SortingState } from "@tanstack/react-table"
 
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
-import { Input } from "@/components/ui/input"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import {
   Select,
@@ -18,7 +17,6 @@ import {
 } from "@/components/ui/select"
 import type { GridDensity } from "@/components/grid/grid-types"
 import { GRID_BASE_FONT_CLASS, GRID_DENSITY_OPTIONS } from "@/components/grid/grid-row"
-import { useUrlBackedDraft } from "@/components/grid/use-grid-view-state"
 import { GridFilterPopover, type GridFilterField } from "@/components/grid/grid-filter-popover"
 import { flattenConditions, type GridFilterGroup } from "@/components/grid/grid-filter-tree"
 import { GridSortPopover, type GridSortField } from "@/components/grid/grid-sort-popover"
@@ -56,8 +54,9 @@ export interface GridToolbarProps {
    * unticked. Locked-and-visible columns (`name`) never count.
    */
   hiddenFieldCount: number
-  globalFilter: string
-  onGlobalFilterChange: (value: string) => void
+  /** Whether the Find-in-view bar is open; the trailing glyph toggles it. */
+  findOpen: boolean
+  onFindToggle: () => void
   density: GridDensity
   onDensityChange: (density: GridDensity) => void
   /** Rows currently passing filters, and rows in the source set. */
@@ -107,26 +106,21 @@ export interface GridToolbarProps {
  * on purpose: the URL contract names sort, filters, order, visibility and size,
  * and inventing a seventh key would be a contract nobody asked for.
  *
- * The search box holds an in-flight draft rather than reading the URL directly;
- * see `useUrlBackedDraft` for why, and for how Back and a shared link still
- * update the field.
- *
- * **One band, one order: search · Filter · Sort · Hide fields · density ·
- * record creation · the count.** Controls are 26px high, borderless and
+ * **One band, one order: Filter · Sort · Hide fields · density · record
+ * creation · the count · Find in view.** Controls are 26px high, borderless and
  * `rounded-[3px]` at `text-[13px]`, with a neutral hover fill — the reference
- * grid's view-configuration bar. The search field keeps its leading DOM order
- * (the band's existing contract) and is ordered last only in the visual run, so
- * it sits at the trailing edge like the reference find bar. The comp also draws
- * a view dropdown, which is **not** a control — there is no view to save — and
- * no `New contact` beside `Add record`, because two controls doing one job is
- * the same nonfunctional affordance.
+ * grid's view-configuration bar. Find in view is a 28px glyph at the trailing
+ * edge that opens the floating bar over the grid; it is not a filter field. The
+ * comp also draws a view dropdown, which is **not** a control — there is no view
+ * to save — and no `New contact` beside `Add record`, because two controls doing
+ * one job is the same nonfunctional affordance.
  */
 export function GridToolbar({
   columns,
   onColumnVisibilityChange,
   hiddenFieldCount,
-  globalFilter,
-  onGlobalFilterChange,
+  findOpen,
+  onFindToggle,
   density,
   onDensityChange,
   visibleCount,
@@ -143,14 +137,8 @@ export function GridToolbar({
   toolbarExtra,
   loading = false,
 }: GridToolbarProps) {
-  const [searchFocused, setSearchFocused] = useState(false)
   const [sortOpen, setSortOpen] = useState(false)
   const [hideFieldsOpen, setHideFieldsOpen] = useState(false)
-  const [draft, handleGlobalFilterChange] = useUrlBackedDraft(
-    globalFilter,
-    onGlobalFilterChange,
-    searchFocused,
-  )
   // ONE indicator, naming the columns it is filtering, in the view bar's
   // active-control fill. There is deliberately no second indicator on the
   // affected headers: that rule came from the withdrawn inline bar, whose
@@ -200,41 +188,6 @@ export function GridToolbar({
       className={`${GRID_BASE_FONT_CLASS} bg-[var(--grid-chrome-bg)] flex min-h-12 shrink-0 flex-wrap items-center justify-between gap-2 border-b border-b-[color:var(--grid-header-border)] px-3 py-2`}
     >
       <div className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-1.5">
-        <div className="relative order-last w-56 shrink-0">
-          <span
-            aria-hidden="true"
-            className="text-[var(--grid-control-icon)] pointer-events-none absolute inset-y-0 left-0 flex items-center pl-2"
-          >
-            <Search className="size-4" />
-          </span>
-          <Input
-            type="search"
-            value={draft}
-            onFocus={() => {
-              setSearchFocused(true)
-            }}
-            onBlur={() => {
-              setSearchFocused(false)
-            }}
-            onChange={(event) => handleGlobalFilterChange(event.target.value)}
-            placeholder="Search every column"
-            aria-label="Search every column"
-            className="h-7 rounded-[3px] border-[color:var(--grid-cell-border)] bg-card pl-7 pr-2 text-[13px] shadow-none md:text-[13px]"
-          />
-          {draft.length > 0 ? (
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              className="absolute right-0.5 top-1/2 size-6 -translate-y-1/2"
-              onClick={() => handleGlobalFilterChange("")}
-              aria-label="Clear search"
-            >
-              <X aria-hidden="true" className="size-3.5" />
-            </Button>
-          ) : null}
-        </div>
-
         <GridFilterPopover
           open={filterOpen}
           onOpenChange={onFilterOpenChange}
@@ -470,6 +423,20 @@ export function GridToolbar({
         </Select>
 
         {rowAction}
+
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          aria-label="Find in view"
+          aria-description="Find in view with Ctrl+F"
+          aria-expanded={findOpen}
+          data-grid-find-control=""
+          onClick={onFindToggle}
+          className="hover:bg-[var(--grid-chrome-hover)] hover:text-[var(--grid-control-ink)] order-last h-7 w-7 shrink-0 rounded-[3px] text-[var(--grid-control-ink)]"
+        >
+          <Search aria-hidden="true" className="text-[var(--grid-control-icon)] size-4" />
+        </Button>
       </div>
 
       {toolbarExtra}
