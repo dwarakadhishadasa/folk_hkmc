@@ -147,6 +147,15 @@ export interface GridEditorContext<TData> {
 export interface GridEditorDefinition<TData> {
   /** Renders the closed-state display, or undefined to fall back to `text`. */
   renderDisplay?: (ctx: GridEditorContext<TData>) => ReactNode | undefined
+  /**
+   * The plain text a closed cell visibly displays, for Find in view.
+   *
+   * Display widgets that format or resolve `text` (a date, a currency amount,
+   * a user id) override this so the find counter and highlights match what the
+   * operator can read rather than the stored representation. Omitted when the
+   * display text is the cell text unchanged.
+   */
+  displayText?: (text: string, options: GridEditorOptions) => string
   /** Renders the open control. Anchored, never a full-page modal. */
   renderEditor: (ctx: GridEditorContext<TData>) => ReactNode
   /** Draft string -> typed value. Throwing rejects the commit with a message. */

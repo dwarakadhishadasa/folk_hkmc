@@ -211,15 +211,30 @@ function selectedLine(count: number, total: number): string {
   return `${count} of ${total} selected`
 }
 
-/** Bring one contact into the grid's rendered window by searching its phone. */
+/** Bring one contact into the grid's rendered window by narrowing via the URL `q`. */
 async function showContact(page: Page, phone: string): Promise<void> {
-  const search = page.getByLabel("Search every column")
-  await search.fill(phone)
+  await setGlobalQuery(page, phone)
   await expect(contactRow(page, phone)).toHaveCount(1)
 }
 
 async function clearSearch(page: Page): Promise<void> {
-  await page.getByLabel("Search every column").fill("")
+  await setGlobalQuery(page, "")
+}
+
+async function setGlobalQuery(page: Page, value: string): Promise<void> {
+  await page.evaluate((text) => {
+    const url = new URL(window.location.href)
+
+    if (text.length > 0) {
+      url.searchParams.set("q", text)
+    } else {
+      url.searchParams.delete("q")
+    }
+
+    window.history.replaceState(null, "", url.toString())
+    window.dispatchEvent(new PopStateEvent("popstate"))
+  }, value)
+  await expect.poll(() => new URL(page.url()).searchParams.get("q")).toBe(value.length > 0 ? value : null)
 }
 
 // ---------------------------------------------------------------------------
@@ -256,7 +271,7 @@ test.describe("the assign-contacts surface — an Admin", () => {
       }
 
       // The shared grid's toolbar, which is what the frame's toolbar is.
-      await expect(page.getByLabel("Search every column")).toBeVisible()
+      await expect(page.getByRole("button", { name: "Find in view", exact: true })).toBeVisible()
       await expect(page.getByRole("button", { name: "Filter conditions", exact: true })).toBeVisible()
       await expect(page.getByRole("button", { name: "Sort", exact: true })).toBeVisible()
       await expect(page.getByRole("combobox", { name: "Row density" })).toContainText("Default rows")

@@ -14,7 +14,12 @@
 
 import { expect, test, type Page } from "@playwright/test"
 
-import { gridRoot, openContactsGrid } from "../fixtures/manage-grid"
+import {
+  findInViewControl,
+  findInViewInput,
+  gridRoot,
+  openContactsGrid,
+} from "../fixtures/manage-grid"
 import { storageStatePath } from "../fixtures/roles"
 
 test.use({ storageState: storageStatePath("preacher") })
@@ -195,6 +200,26 @@ test.describe("contacts saved views", () => {
     await expect(gridRoot(page)).toBeVisible()
     await expect(page.locator("[data-grid-view-switcher]")).toContainText(name)
     await expect(page.locator('[data-grid-column="notes"]')).toHaveCount(0)
+  })
+
+  test("switching views closes Find in view and clears its query", async ({ page }) => {
+    const name = uniqueViewName("Find reset")
+
+    await openContactsGrid(page)
+    await createView(page, name)
+
+    await findInViewControl(page).click()
+    await findInViewInput(page).fill("a")
+    await expect(page.locator("[data-grid-find-count]")).toHaveText(/\d+ of \d+/)
+
+    await switchTo(page, "All contacts")
+    await expect(page.locator("[data-grid-find-bar]")).toHaveCount(0)
+    await expect(page.locator("[data-grid-find-mark]")).toHaveCount(0)
+
+    await switchTo(page, name)
+    await findInViewControl(page).click()
+    await expect(findInViewInput(page)).toHaveValue("")
+    await expect(page.locator("[data-grid-find-count]")).toHaveCount(0)
   })
 
   test("each view keeps its own filter, and it survives a reload", async ({ page }) => {

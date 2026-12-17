@@ -297,9 +297,15 @@ async function selectContactRow(page: Page, phone: string): Promise<void> {
   await row.getByRole("checkbox").click()
 }
 
-/** Bring one contact into the grid's rendered window by searching its phone. */
+/** Bring one contact into the grid's rendered window by narrowing via the URL `q`. */
 async function showContact(page: Page, phone: string): Promise<void> {
-  await page.getByLabel("Search every column").fill(phone)
+  await page.evaluate((text) => {
+    const url = new URL(window.location.href)
+    url.searchParams.set("q", text)
+    window.history.replaceState(null, "", url.toString())
+    window.dispatchEvent(new PopStateEvent("popstate"))
+  }, phone)
+  await expect.poll(() => new URL(page.url()).searchParams.get("q")).toBe(phone)
   await expect(contactRow(page, phone)).toHaveCount(1)
 }
 

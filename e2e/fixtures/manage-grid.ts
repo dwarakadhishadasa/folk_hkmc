@@ -465,8 +465,12 @@ export function clearSortButton(page: Page): Locator {
   return sortPopover(page).getByRole("button", { name: "Clear sort" })
 }
 
-export function searchBox(page: Page): Locator {
-  return page.getByRole("searchbox", { name: "Search every column" })
+export function findInViewInput(page: Page): Locator {
+  return page.getByPlaceholder("Find in view...")
+}
+
+export function findInViewControl(page: Page): Locator {
+  return page.locator("[data-grid-find-control]")
 }
 
 /** The header select-all. Disabled when the grid has no rows in view. */
@@ -655,39 +659,35 @@ export async function openContactsGrid(
 }
 
 /**
- * Narrow the grid to `text` through the global filter, and return once the grid
- * has settled on the new row count.
+ * Narrow the grid with the URL-backed `q` global filter, and return once the
+ * grid has settled on the new row count.
  *
- * Used instead of scrolling because the rows are virtualized: a filter is the
- * only reliable way to make a named row render.
+ * Find in view (the toolbar's Airtable-style find bar) highlights and navigates
+ * matches without filtering rows or writing `q`. The grid still applies `q`
+ * when a link or saved view carries it, so tests that only need to bring a
+ * virtualized row into the rendered window use that URL contract directly.
  *
- * **Typed, not `fill`ed.** Playwright's `fill` assigns `input.value`, which
- * updates React's own value tracker, so React's `onChange` can be suppressed —
- * the DOM keeps the typed text (so `toHaveValue` passes) while no state change
- * happens at all. Observed here as a filter that appeared to work and silently
- * did not: the URL carried no `q`, the row count never moved, and the spec passed
- * because it was asserting against a count that only the *other* filter produced.
- * Real key events cannot be swallowed that way, so the text is typed.
- *
- * The URL is then asserted, because `q` is written by the grid's own state change
- * and its presence is the proof that React saw the edit — before the count is
- * read, because a count read too early is the pre-filter number.
+ * The history update is client-side: `popstate` lets the App Router refresh
+ * `useSearchParams` without reloading the page, so working state such as row
+ * selection survives the filter change.
  */
 export async function filterGlobally(page: Page, text: string): Promise<number> {
-  const search = searchBox(page)
+  await page.evaluate((value) => {
+    const url = new URL(window.location.href)
 
-  await search.click()
-  await search.press("ControlOrMeta+a")
-  if (text.length > 0) {
-    await search.press("Backspace")
-    await search.pressSequentially(text)
-  } else {
-    await search.press("Backspace")
-  }
+    if (value.length > 0) {
+      url.searchParams.set("q", value)
+    } else {
+      url.searchParams.delete("q")
+    }
+
+    window.history.replaceState(null, "", url.toString())
+    window.dispatchEvent(new PopStateEvent("popstate"))
+  }, text)
 
   await expect
     .poll(() => new URL(page.url()).searchParams.get("q"), {
-      message: `the global filter never reached the URL as ${JSON.stringify(text)}`,
+      message: `the URL never carried the global filter ${JSON.stringify(text)}`,
     })
     .toBe(text.length > 0 ? text : null)
 

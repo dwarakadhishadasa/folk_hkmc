@@ -6,6 +6,10 @@ import type { Cell, Row } from "@tanstack/react-table"
 import { useSortable } from "@dnd-kit/sortable"
 import { CSS } from "@dnd-kit/utilities"
 
+import {
+  GridHighlightedText,
+  useGridFindHighlight,
+} from "@/components/grid/grid-find-highlight"
 import { GridRowDragContext } from "@/components/grid/grid-row-drag"
 import { GridRowPositionContext } from "@/components/grid/grid-row-position"
 
@@ -181,7 +185,7 @@ function GridCellContents<TData>({
 
   // An editor that renders no widget of its own falls back to the overridden
   // text, exactly like a column with no editor at all.
-  return cell.text
+  return <GridHighlightedText text={cell.text} />
 }
 
 export interface GridRowProps<TData> {
@@ -279,6 +283,7 @@ function GridRowInner<TData>({
     id: rowDragId ?? `grid-row-inert:${row.id}`,
     disabled: rowDragId === undefined,
   })
+  const find = useGridFindHighlight()
   const stickyLeftByColumn = new Map(frozenColumns.map((entry) => [entry.columnId, entry.left]))
   const lastFrozenColumnId =
     frozenColumns.length === 0 ? null : frozenColumns[frozenColumns.length - 1].columnId
@@ -383,11 +388,19 @@ function GridRowInner<TData>({
                 unresolvedText: cell.unresolvedText,
               })
             : undefined
+        const cellKey = gridCellKey(row.id, cell.columnId)
+        const findMatch =
+          find && !cell.editing && find.matchedCellKeys.has(cellKey)
+            ? find.activeCellKey === cellKey
+              ? "active"
+              : "found"
+            : undefined
 
         return (
           <td
             key={cell.columnId}
-            data-grid-cell={gridCellKey(row.id, cell.columnId)}
+            data-grid-cell={cellKey}
+            data-grid-find-match={findMatch}
             data-grid-cell-selected={cell.isSelected ? "true" : undefined}
             // The **active** cell — the one the pointer or an arrow is on — named
             // as a seam rather than asserted through the ring class beside it.
@@ -544,7 +557,7 @@ function GridRowInner<TData>({
             ) : typeRender ? (
               typeRender
             ) : (
-              cell.text
+              <GridHighlightedText text={cell.text} />
             )}
           </td>
         )

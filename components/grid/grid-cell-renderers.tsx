@@ -29,6 +29,7 @@
 
 import type { ReactNode } from "react"
 
+import { GridHighlightedText } from "@/components/grid/grid-find-highlight"
 import type { GridFieldType } from "@/components/grid/grid-types"
 
 /**
@@ -127,7 +128,7 @@ function Pill({
   if (tone === "muted") {
     return (
       <span className="border-border text-muted-foreground inline-flex h-[22px] max-w-full items-center truncate rounded-full border border-dashed px-2.5 text-[13px]">
-        {children}
+        {typeof children === "string" ? <GridHighlightedText text={children} /> : children}
       </span>
     )
   }
@@ -153,7 +154,7 @@ function Pill({
       className="inline-flex h-[22px] max-w-full items-center truncate rounded-full px-2.5 text-[13px]"
       style={style}
     >
-      {children}
+      {typeof children === "string" ? <GridHighlightedText text={children} /> : children}
     </span>
   )
 }
@@ -173,7 +174,7 @@ function LinkedValue({ text, unresolved }: { text: string; unresolved: boolean }
         data-grid-linked="unresolved"
         className="text-muted-foreground border-border inline-flex h-[22px] max-w-full items-center truncate rounded-full border border-dashed px-2.5 text-[13px]"
       >
-        {text}
+        <GridHighlightedText text={text} />
       </span>
     )
   }
