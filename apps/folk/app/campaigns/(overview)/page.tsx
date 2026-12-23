@@ -8,6 +8,7 @@ import { CampaignPageHeader } from "@/components/campaign/campaign-page-header"
 import { CampaignStatusFilter } from "@/components/campaign/campaign-status-filter"
 import { CampaignSubNav } from "@/components/campaign/campaign-sub-nav"
 import { NewCampaignPopover } from "@/components/campaign/new-campaign-popover"
+import { CampaignResult } from "@/components/campaign/phone/campaign-result"
 import { SectionCard } from "@/components/section-card"
 import { AuthzError } from "@/lib/authz"
 import { listCampaignsWithProgress } from "@/lib/dialer/progress"
@@ -107,7 +108,7 @@ export default async function CampaignsOverviewPage({
               subtitle={`${pluralise(visible.length, "campaign")} in this view`}
             >
               <CampaignList entries={visible} />
-              <CampaignOverviewCards entries={visible} />
+              <CampaignOverviewCards entries={visible} userId={staff.userId} today={today} />
             </SectionCard>
 
             <p className="text-xs text-[var(--muted-foreground)]">
@@ -115,6 +116,7 @@ export default async function CampaignsOverviewPage({
             </p>
           </div>
         )}
+        <CampaignResult />
       </>
     )
   } catch (error) {

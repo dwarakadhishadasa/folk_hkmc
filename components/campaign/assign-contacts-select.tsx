@@ -13,6 +13,29 @@ import { Minus, Plus, TriangleAlert, X } from "lucide-react"
 
 import { AssignContactsAssignedBar } from "@/components/campaign/assign-contacts-assigned-bar"
 import {
+  ASSIGN_COLUMN_IDS as COLUMN_IDS,
+  ASSIGN_FIELD_TYPES as FIELD_TYPES,
+  ASSIGN_HIDDEN_COLUMN_IDS as DEFAULT_HIDDEN_COLUMNS,
+  ASSIGNED_TO_COLUMN_ID,
+  assignColumnText,
+  CENTRE_COLUMN_ID,
+  COLLECTED_BY_COLUMN_ID,
+  GENDER_COLUMN_ID,
+  INITIAL_CONTACT_COLUMN_ID,
+  LANGUAGE_COLUMN_ID,
+  LEVEL_COLUMN_ID,
+  LOCATION_COLUMN_ID,
+  locationNamesById,
+  NAME_COLUMN_ID,
+  NOTES_COLUMN_ID,
+  PHONE_COLUMN_ID,
+  RECENT_STATUS_COLUMN_ID,
+  SELECT_COLUMN_ID,
+  UNRESOLVED_LOCATION,
+  type AssignDataColumnId,
+} from "@/components/campaign/assign-contacts-columns"
+import { refusalMessage } from "@/components/campaign/campaign-requests"
+import {
   type AssignableCallerView,
   type AssignableContactView,
   type AssignmentConflictView,
@@ -27,7 +50,6 @@ import {
   useGridViewState,
   type GridColumnDef,
   type GridDensity,
-  type GridFieldType,
   type GridRowContextMenuProps,
 } from "@/components/grid"
 import {
@@ -83,68 +105,6 @@ import {
 import { Input } from "@/components/ui/input"
 import { cn } from "@/lib/utils"
 
-const SELECT_COLUMN_ID = "select"
-const NAME_COLUMN_ID = "name"
-const PHONE_COLUMN_ID = "phone"
-const INITIAL_CONTACT_COLUMN_ID = "initialContact"
-const LOCATION_COLUMN_ID = "location"
-const ASSIGNED_TO_COLUMN_ID = "assignedTo"
-const RECENT_STATUS_COLUMN_ID = "recentStatus"
-const COLLECTED_BY_COLUMN_ID = "collectedBy"
-const NOTES_COLUMN_ID = "notes"
-const CENTRE_COLUMN_ID = "centre"
-const LEVEL_COLUMN_ID = "level"
-const GENDER_COLUMN_ID = "gender"
-const LANGUAGE_COLUMN_ID = "language"
-
-/**
- * Frame 324's grid: the five columns the frame draws, the contact's latest
- * call status across the programme, then the four calling facets the
- * assignment rules actually filter on.
- *
- * The facet columns ship hidden. The frame's own toolbar reports hidden fields,
- * and these are the fields this screen has that the frame's five do not: an
- * operator who wants "everyone in Adyar who speaks Tamil" unhides them and
- * filters without leaving the screen.
- */
-const COLUMN_IDS = [
-  SELECT_COLUMN_ID,
-  NAME_COLUMN_ID,
-  PHONE_COLUMN_ID,
-  INITIAL_CONTACT_COLUMN_ID,
-  LOCATION_COLUMN_ID,
-  ASSIGNED_TO_COLUMN_ID,
-  RECENT_STATUS_COLUMN_ID,
-  COLLECTED_BY_COLUMN_ID,
-  NOTES_COLUMN_ID,
-  CENTRE_COLUMN_ID,
-  LEVEL_COLUMN_ID,
-  GENDER_COLUMN_ID,
-  LANGUAGE_COLUMN_ID,
-] as const
-
-const DEFAULT_HIDDEN_COLUMNS: readonly string[] = [
-  CENTRE_COLUMN_ID,
-  LEVEL_COLUMN_ID,
-  GENDER_COLUMN_ID,
-  LANGUAGE_COLUMN_ID,
-]
-
-const FIELD_TYPES: Record<string, GridFieldType> = {
-  [NAME_COLUMN_ID]: "text",
-  [PHONE_COLUMN_ID]: "text",
-  [INITIAL_CONTACT_COLUMN_ID]: "date",
-  [LOCATION_COLUMN_ID]: "linked",
-  [ASSIGNED_TO_COLUMN_ID]: "text",
-  [RECENT_STATUS_COLUMN_ID]: "text",
-  [COLLECTED_BY_COLUMN_ID]: "text",
-  [NOTES_COLUMN_ID]: "longtext",
-  [CENTRE_COLUMN_ID]: "text",
-  [LEVEL_COLUMN_ID]: "text",
-  [GENDER_COLUMN_ID]: "text",
-  [LANGUAGE_COLUMN_ID]: "text",
-}
-
 const RECENT_STATUS_PILL =
   "inline-flex max-w-full items-center truncate rounded-full px-2 py-[3px] text-[11px] font-medium"
 
@@ -176,7 +136,6 @@ const CALLED_AT_FORMATTER = new Intl.DateTimeFormat("en-GB", {
   timeZone: "Asia/Kolkata",
 })
 
-const UNRESOLVED_LOCATION = "Unknown location"
 const PREVIEW_DEBOUNCE_MS = 250
 const PRECHECK_DEBOUNCE_MS = 300
 const MIN_WEIGHT = 1
@@ -212,19 +171,6 @@ interface PendingAssignment {
   conflictCount: number
   assignableCount: number
   conflicts: AssignmentConflictView[]
-}
-
-/** The server's named refusal, never a generic failure. */
-function errorMessage(payload: { error?: string; code?: string } | null): string {
-  if (!payload) {
-    return "The server refused the request."
-  }
-
-  if (payload.code && payload.error) {
-    return `${payload.code} — ${payload.error}`
-  }
-
-  return payload.error ?? payload.code ?? "The server refused the request."
 }
 
 /** The two initials the frame's avatars carry. */
@@ -500,10 +446,7 @@ export function AssignContactsSelect({
     return () => window.removeEventListener("resize", measure)
   }, [])
 
-  const locationNames = useMemo(
-    () => new Map(locations.map((location) => [location.id, location.name])),
-    [locations],
-  )
+  const locationNames = useMemo(() => locationNamesById(locations), [locations])
 
   const {
     state: viewState,
@@ -1012,7 +955,7 @@ export function AssignContactsSelect({
 
           if (!response.ok || !payload || !Array.isArray(payload.conflicts)) {
             setPrecheck(null)
-            setWriteError(errorMessage(payload))
+            setWriteError(refusalMessage(payload))
             return
           }
 
@@ -1071,7 +1014,7 @@ export function AssignContactsSelect({
 
           if (!response.ok || !payload || !Array.isArray(payload.split)) {
             setPreview(null)
-            setPreviewError(errorMessage(payload))
+            setPreviewError(refusalMessage(payload))
             setIsPreviewing(false)
             return
           }
@@ -1132,22 +1075,11 @@ export function AssignContactsSelect({
     setPicker((current) => current.filter((entry) => entry.userId !== userId))
   }
 
-  const locationLabel = (row: AssignableContactView): string => {
-    const names = row.locationIds
-      .map((id) => locationNames.get(id))
-      .filter((name): name is string => typeof name === "string" && name.length > 0)
-
-    if (names.length > 0) {
-      return names.join(", ")
-    }
-
-    // A contact whose stored id has no row in this programme's lexicon is
-    // surfaced as unknown, never silently rendered as "no location".
-    return row.locationIds.length > 0 ? UNRESOLVED_LOCATION : ""
-  }
-
   const columns = useMemo<GridColumnDef<AssignableContactView>[]>(() => {
     const helper = createColumnHelper<AssignableContactView>()
+    // The phone reads a saved view through the same function, so both see one value per cell.
+    const textOf = (columnId: AssignDataColumnId) => (row: AssignableContactView) =>
+      assignColumnText(row, columnId, locationNames)
 
     return [
       helper.display({
@@ -1238,7 +1170,7 @@ export function AssignContactsSelect({
         meta: { grid: { selectable: true, align: "center" } },
       }),
 
-      helper.accessor("name", {
+      helper.accessor(textOf(NAME_COLUMN_ID), {
         id: NAME_COLUMN_ID,
         header: "Name",
         size: 220,
@@ -1252,28 +1184,28 @@ export function AssignContactsSelect({
         },
       }),
 
-      helper.accessor("phone", {
+      helper.accessor(textOf(PHONE_COLUMN_ID), {
         id: PHONE_COLUMN_ID,
         header: "Phone",
         size: 150,
         meta: { grid: { fieldType: "text" } },
       }),
 
-      helper.accessor((row) => row.initialContact ?? "", {
+      helper.accessor(textOf(INITIAL_CONTACT_COLUMN_ID), {
         id: INITIAL_CONTACT_COLUMN_ID,
         header: "Initial Contact",
         size: 140,
         meta: { grid: { fieldType: "date" } },
       }),
 
-      helper.accessor((row) => locationLabel(row), {
+      helper.accessor(textOf(LOCATION_COLUMN_ID), {
         id: LOCATION_COLUMN_ID,
         header: "Location",
         size: 160,
         meta: { grid: { fieldType: "linked", unresolvedText: UNRESOLVED_LOCATION } },
       }),
 
-      helper.accessor((row) => row.assignedCallerName ?? "", {
+      helper.accessor(textOf(ASSIGNED_TO_COLUMN_ID), {
         id: ASSIGNED_TO_COLUMN_ID,
         header: "Assigned To",
         size: 170,
@@ -1289,7 +1221,7 @@ export function AssignContactsSelect({
         meta: { grid: { fieldType: "text" } },
       }),
 
-      helper.accessor((row) => row.recentStatus?.label ?? "", {
+      helper.accessor(textOf(RECENT_STATUS_COLUMN_ID), {
         id: RECENT_STATUS_COLUMN_ID,
         header: "Recent status",
         size: 170,
@@ -1312,7 +1244,7 @@ export function AssignContactsSelect({
         meta: { grid: { fieldType: "text" } },
       }),
 
-      helper.accessor((row) => row.collectedByName ?? "", {
+      helper.accessor(textOf(COLLECTED_BY_COLUMN_ID), {
         id: COLLECTED_BY_COLUMN_ID,
         header: "Collected By",
         size: 170,
@@ -1328,43 +1260,41 @@ export function AssignContactsSelect({
         meta: { grid: { fieldType: "text" } },
       }),
 
-      helper.accessor((row) => row.notes ?? "", {
+      helper.accessor(textOf(NOTES_COLUMN_ID), {
         id: NOTES_COLUMN_ID,
         header: "Notes",
         size: 220,
         meta: { grid: { fieldType: "longtext" } },
       }),
 
-      helper.accessor((row) => row.profile.centre ?? "", {
+      helper.accessor(textOf(CENTRE_COLUMN_ID), {
         id: CENTRE_COLUMN_ID,
         header: "Centre",
         size: 140,
         meta: { grid: { fieldType: "text" } },
       }),
 
-      helper.accessor((row) => row.profile.level ?? "", {
+      helper.accessor(textOf(LEVEL_COLUMN_ID), {
         id: LEVEL_COLUMN_ID,
         header: "Level",
         size: 120,
         meta: { grid: { fieldType: "text" } },
       }),
 
-      helper.accessor((row) => row.profile.gender ?? "", {
+      helper.accessor(textOf(GENDER_COLUMN_ID), {
         id: GENDER_COLUMN_ID,
         header: "Gender",
         size: 120,
         meta: { grid: { fieldType: "text" } },
       }),
 
-      helper.accessor((row) => row.profile.language ?? "", {
+      helper.accessor(textOf(LANGUAGE_COLUMN_ID), {
         id: LANGUAGE_COLUMN_ID,
         header: "Language",
         size: 140,
         meta: { grid: { fieldType: "text" } },
       }),
     ]
-    // `locationLabel` reads the location lexicon, so the defs depend on it.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [setVisibleSelection, locationNames, recordContext, openRecord])
 
   const submit = async (mode: "skip" | "move", pending: PendingAssignment | null = null) => {
@@ -1398,7 +1328,7 @@ export function AssignContactsSelect({
         | null
 
       if (!response.ok || !payload || typeof payload.written !== "number") {
-        setWriteError(errorMessage(payload))
+        setWriteError(refusalMessage(payload))
         setIsWriting(false)
         return
       }

@@ -141,7 +141,7 @@ The current design has no campaign-switch frame. That is a required omission.
 
 **The final design adds weighted multi-caller assignment.** On desktop, the admin selects contacts, adds one or more callers, gives each a weight, and sees the resulting contact count before writing. Only the unassigned contacts are distributed: `N = selected − already assigned`. Each caller gets `floor(N × weight ÷ total weight)`; leftovers go one at a time to the largest remainders, ties by higher weight then list order. Counts always add up to exactly N. Weights are a UI distribution rule; the database persists the resulting per-contact assignments, never the weight.
 
-Conflicts are presented as a readable list the admin acts on, not a raw uniqueness violation. The design's `5 selected contacts are already assigned and will be skipped` warning is the right shape; the button count is the count that will actually be assigned. The fine-grained grid is desktop-only; the phone admin surface does not reproduce it.
+Conflicts are presented as a readable list the admin acts on, not a raw uniqueness violation. The design's `5 selected contacts are already assigned and will be skipped` warning is the right shape; the button count is the count that will actually be assigned. The fine-grained grid is desktop-only; the phone admin surface does not reproduce it. Since 2026-12-23 a phone assigns in steps of its own: who to call (search, simple filters, saved views, one list to tick), then who will call (tap the callers, evenly or a few more for someone). It asks about conflicts and writes through the same routes, and everyone who asked not to be called again is left out of "Select all".
 
 ## 7. Pagination-aware bulk selection
 

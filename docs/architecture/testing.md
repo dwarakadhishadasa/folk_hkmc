@@ -342,6 +342,19 @@ path without starting the second app.
 `components/header.tsx` and the four login landing-path files are shared, so a
 change there still escalates to the full `pnpm test:e2e`.
 
+### Campaign creation on a phone — `pnpm test:e2e:campaign`
+
+| Source | Spec | Tests |
+|---|---|---|
+| `components/campaign/phone/contact-filters.ts`, `step-words.ts`, `step-dates.ts`, `kept-picks.ts`, `saved-view-list.ts` | the `.test.ts` beside each (unit) | 77 |
+| `lib/dialer/assignment-split.ts`, `components/campaign/campaign-requests.ts`, `components/campaign/assign-contacts-columns.ts` | the `.test.ts` beside each (unit) | 20 |
+| `components/campaign/phone/*.tsx`, `components/campaign/assign-contacts-surface.tsx`, `components/campaign/new-campaign-popover.tsx` | `e2e/specs/campaign-assign-select.spec.ts` ("a phone") | 1 |
+
+The phone's steps write through the same routes as the desktop grid, whose
+specs own the conflict rules and the refusals. The browser spec walks one
+campaign from its name to its start and reads the rows back. The on-screen
+keyboard, the Back gesture and the safe areas need a real phone.
+
 ### Campaign WhatsApp message — `pnpm test:e2e:campaign`
 
 | Source | Spec | Tests |
@@ -426,11 +439,13 @@ not a local change — run the specs named for every consumer.
 | `components/contacts/contact-record-*`, `components/contacts/use-contact-record.ts`, `contact-record-trigger.tsx` | Contacts grid (desktop + phone), Sessions detail and Top 5, dashboard Focus/Candidates, campaign assign, manage Sessions | `test:e2e:sessions` + `test:e2e:dashboard` + `test:e2e:campaign` + `test:e2e:manage` |
 | `lib/contacts/record.ts`, `lib/contacts/record-handlers.ts`, `apps/*/app/api/manage/contacts/[contactId]/record/route.ts` | Every surface above; the one full-record gateway | Full `pnpm test:e2e` |
 | `components/manage/manage-types.ts` | Manage UI **and** `lib/manage/api-handlers.ts` (server) | `test:e2e:manage` |
-| `hooks/use-mobile.ts` | `manage-contacts-table.tsx` (the device detection) and `components/ui/sidebar.tsx` | `test:e2e:manage` |
+| `hooks/use-mobile.ts` | `manage-contacts-table.tsx` (the device detection), `components/ui/sidebar.tsx`, New campaign and the campaign assign page | `test:e2e:manage` + `test:e2e:campaign` |
 | `lib/manage/api-handlers.ts` | The three `/api/manage/contacts/*` routes ×2 apps | `test:e2e:manage` |
 | `lib/authz.ts` | Every staff page + every authz'd API route ×2 apps | Full `pnpm test:e2e` |
 | `lib/staff-roles.ts`, `lib/staff-patch.ts`, `lib/patch-scope.ts`, `lib/staff-dto.ts`, `lib/staff-routes.ts` | Every staff page, every auth route, both invite routes and the scoped data layer ×2 apps | Full `pnpm test:e2e` |
 | `lib/supabase/data.ts` | Sessions, dashboard, contact, invite, attendance, registration ×2 apps | Full `pnpm test:e2e` |
+| `components/campaign/assign-contacts-columns.ts`, `components/campaign/campaign-requests.ts` | The desktop's contact grid and the phone's campaign steps | `test:e2e:campaign` |
+| `lib/dialer/assignment-split.ts` | The phone's caller step **and** `lib/dialer/assignments.ts` (server) | `test:e2e:campaign` |
 | `lib/dialer/whatsapp-message.ts` | The New campaign form, the campaign page and the caller's screens **and** `lib/dialer/campaigns.ts` (server) | `test:e2e:campaign` |
 | `lib/attendance-session.ts` | `/attendance` **and** `/api/registration` ×2 apps | `pnpm test:attendance-contract` |
 | `components/ui/*` primitives | Widely; `table.tsx` is attendance-view only, `button`/`checkbox` are manage-only | Match the consuming feature |

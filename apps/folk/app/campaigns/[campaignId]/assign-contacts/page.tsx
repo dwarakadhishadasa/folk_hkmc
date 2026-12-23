@@ -1,7 +1,8 @@
 import { Suspense } from "react"
 import { notFound, redirect } from "next/navigation"
 
-import { AssignContactsDesktopGate } from "@/components/campaign/assign-contacts-desktop-gate"
+import { AssignContactsSurface } from "@/components/campaign/assign-contacts-surface"
+import type { AssigningCampaignView } from "@/components/campaign/assign-contacts-types"
 import { CampaignAssignHeader } from "@/components/campaign/campaign-assign-header"
 import { CampaignCompletedReport } from "@/components/campaign/campaign-completed-report"
 import { AuthzError, type StaffContext } from "@/lib/authz"
@@ -12,22 +13,20 @@ import { requireCampaignAdmin } from "@/lib/dialer/scope"
 import { listLocations } from "@/lib/supabase/data"
 import { loadLastSavedView, loadSavedViews } from "@/lib/supabase/saved-views"
 
-import { AssignContactsLoading } from "../../../_components/loading"
+import { AssignContactsLoading, AssignContactsPhoneLoading } from "../../../_components/loading"
 import { getCampaignStaff } from "../../staff"
 
 export const dynamic = "force-dynamic"
 
 async function AssignContactsWorkspace({
   staff,
-  campaignId,
-  campaignStatus,
+  campaign,
 }: {
   staff: StaffContext
-  campaignId: string
-  campaignStatus: string
+  campaign: AssigningCampaignView
 }) {
   const [contacts, callers, locations, views, lastViewId] = await Promise.all([
-    listAllAssignableContacts(staff, campaignId),
+    listAllAssignableContacts(staff, campaign.id),
     listAssignableCallers(staff),
     listLocations(),
     loadSavedViews(staff, "campaigns"),
@@ -35,13 +34,13 @@ async function AssignContactsWorkspace({
   ])
 
   return (
-    <AssignContactsDesktopGate
-      campaignId={campaignId}
-      campaignStatus={campaignStatus}
+    <AssignContactsSurface
+      campaign={campaign}
       contacts={contacts}
       views={views}
       lastViewId={lastViewId}
       currentUserId={staff.userId}
+      yourName={staff.name}
       callers={callers.map((caller) => ({
         userId: caller.userId,
         name: caller.name,
@@ -66,6 +65,10 @@ async function AssignContactsWorkspace({
  * it is a finished campaign, and the page reads as its report. That is also the
  * only place a closed campaign is opened from, since the list's action is Open.
  *
+ * On a phone, choosing contacts takes the whole screen and names the campaign
+ * itself, so the header here is for wider screens. A CANCELLED campaign has
+ * nothing to choose, and keeps it.
+ *
  * The gate and the campaign read stay outside the Suspense boundary rather than
  * behind a `loading.tsx`: once a fallback has streamed, the response is already
  * a 200 and a missing campaign could no longer answer 404.
@@ -82,48 +85,56 @@ export default async function AssignContactsPage({
     requireCampaignAdmin(staff)
     const campaign = await getCampaign(staff, campaignId)
 
+    const view: AssigningCampaignView = {
+      id: campaign.id,
+      name: campaign.name,
+      description: campaign.description,
+      campaignDate: campaign.campaign_date,
+      status: campaign.status,
+      whatsAppMessage: campaign.whatsapp_message,
+    }
+
     if (campaign.status === "COMPLETED") {
       const progress = await getCampaignProgress(staff, campaign.id)
 
       return (
         <>
-          <CampaignAssignHeader
-            campaign={{
-              id: campaign.id,
-              name: campaign.name,
-              description: campaign.description,
-              campaignDate: campaign.campaign_date,
-              status: campaign.status,
-              whatsAppMessage: campaign.whatsapp_message,
-            }}
-            callerName={staff.name}
-          />
+          <CampaignAssignHeader campaign={view} callerName={staff.name} />
 
           <CampaignCompletedReport summary={progress.summary} callers={progress.callers} />
         </>
       )
     }
 
+    const isOpen = campaign.status !== "CANCELLED"
+
     return (
       <>
-        <CampaignAssignHeader
-          campaign={{
-            id: campaign.id,
-            name: campaign.name,
-            description: campaign.description,
-            campaignDate: campaign.campaign_date,
-            status: campaign.status,
-            whatsAppMessage: campaign.whatsapp_message,
-          }}
-          callerName={staff.name}
-        />
+        <div className={isOpen ? "hidden md:block" : undefined}>
+          <CampaignAssignHeader campaign={view} callerName={staff.name} />
+        </div>
 
-        <Suspense fallback={<AssignContactsLoading />}>
-          <AssignContactsWorkspace
-            staff={staff}
-            campaignId={campaign.id}
-            campaignStatus={campaign.status}
-          />
+        {isOpen ? null : (
+          <p className="text-sm leading-5 text-[var(--muted-foreground)] md:hidden">
+            This campaign was cancelled, so no contacts can be added to it.
+          </p>
+        )}
+
+        <Suspense
+          fallback={
+            <>
+              <AssignContactsLoading />
+              {isOpen ? (
+                <AssignContactsPhoneLoading
+                  name={view.name}
+                  endDay={view.campaignDate}
+                  running={view.status === "ACTIVE"}
+                />
+              ) : null}
+            </>
+          }
+        >
+          <AssignContactsWorkspace staff={staff} campaign={view} />
         </Suspense>
       </>
     )

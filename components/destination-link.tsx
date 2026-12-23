@@ -4,10 +4,7 @@ import { useLayoutEffect, useState, useTransition, type ComponentProps, type Rea
 import Link, { useLinkStatus } from "next/link"
 import { useRouter } from "next/navigation"
 
-import {
-  AssignContactsLoading,
-  AssignHeaderSkeleton,
-} from "@/apps/folk/app/_components/loading/assign-contacts-loading"
+import { AssignHeaderSkeleton, AssignPageLoading } from "@/apps/folk/app/_components/loading/assign-contacts-loading"
 import {
   CallQueueSkeleton,
   CampaignCallersSkeleton,
@@ -32,8 +29,10 @@ import { currentProgramProfile } from "@/lib/current-program"
 interface DestinationRecord {
   /** The session's or campaign's own name, shown while the rest of it is read. */
   recordName?: string
-  /** A completed campaign opens as its report instead of the assignment grid. */
-  completed?: boolean
+  /** Decides what a campaign opens as: a completed one is its report, any other the choosing of contacts. */
+  campaignStatus?: string
+  /** `YYYY-MM-DD`, shown beside the campaign's name on a phone. */
+  campaignEndDay?: string
 }
 
 const SECTION_FRAMES: Record<string, ReactNode> = {
@@ -62,7 +61,7 @@ const FRAME_GUTTERS: Record<string, string> = {
 function destinationFrame(
   path: string,
   query: URLSearchParams,
-  { recordName, completed }: DestinationRecord,
+  { recordName, campaignStatus, campaignEndDay }: DestinationRecord,
 ): ReactNode {
   if (path === "/dashboard") {
     return (
@@ -82,11 +81,13 @@ function destinationFrame(
   }
 
   if (path.startsWith("/campaigns/")) {
-    return (
+    return campaignStatus === "COMPLETED" ? (
       <>
-        <AssignHeaderSkeleton name={recordName} hasEndDate={!completed} />
-        {completed ? <CompletedCampaignSkeleton /> : <AssignContactsLoading />}
+        <AssignHeaderSkeleton name={recordName} hasEndDate={false} />
+        <CompletedCampaignSkeleton />
       </>
+    ) : (
+      <AssignPageLoading name={recordName} endDay={campaignEndDay} status={campaignStatus} />
     )
   }
 
@@ -134,14 +135,20 @@ export function PendingDestination(props: DestinationRecord & { href: string }) 
 /** A link that shows its page's loading frame from the click. */
 export function DestinationLink({
   recordName,
-  completed,
+  campaignStatus,
+  campaignEndDay,
   children,
   ...props
 }: DestinationRecord & Omit<ComponentProps<typeof Link>, "href"> & { href: string }) {
   return (
     <Link {...props}>
       {children}
-      <PendingDestination href={props.href} recordName={recordName} completed={completed} />
+      <PendingDestination
+        href={props.href}
+        recordName={recordName}
+        campaignStatus={campaignStatus}
+        campaignEndDay={campaignEndDay}
+      />
     </Link>
   )
 }

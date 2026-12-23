@@ -129,7 +129,7 @@ export default async function SessionDetailPage({
                 <DestinationLink
                   href={`/campaigns/${linkedCampaign.id}/assign-contacts`}
                   recordName={linkedCampaign.name}
-                  completed={linkedCampaign.status === "COMPLETED"}
+                  campaignStatus={linkedCampaign.status}
                   className="font-medium text-[var(--program-primary)] underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
                 >
                   {linkedCampaign.name}

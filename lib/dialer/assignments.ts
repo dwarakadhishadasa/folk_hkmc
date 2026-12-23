@@ -1,6 +1,11 @@
 import "server-only"
 
 import { AuthzError, type StaffContext } from "@/lib/authz"
+import {
+  splitAssignments,
+  type AssignmentSplitEntry,
+  type AssignmentWeight,
+} from "@/lib/dialer/assignment-split"
 import { type CallerProfile, promoteCallers } from "@/lib/dialer/callers"
 import { getCampaign, type CampaignRow } from "@/lib/dialer/campaigns"
 import { dispositionLabel } from "@/lib/dialer/disposition"
@@ -126,18 +131,6 @@ export interface AssignableContactPage {
   total: number
   totalPages: number
   facets: ContactFacets
-}
-
-export interface AssignmentWeight {
-  callerId: string
-  weight: number
-}
-
-/** One caller's share of a confirmed contact set; `count` is what will be written. */
-export interface AssignmentSplitEntry {
-  callerId: string
-  weight: number
-  count: number
 }
 
 /** A selected contact already assigned in this campaign, named by contact and current caller. */
@@ -611,46 +604,7 @@ export function previewAssignmentSplit(
     }
   }
 
-  const totalWeight = callers.reduce((sum, caller) => sum + BigInt(caller.weight), 0n)
-  const totalCount = BigInt(total)
-
-  const parts = callers.map((caller, index) => {
-    const weight = BigInt(caller.weight)
-    const numerator = totalCount * weight
-
-    return {
-      callerId: caller.callerId,
-      weight: caller.weight,
-      index,
-      count: Number(numerator / totalWeight),
-      remainder: numerator % totalWeight,
-    }
-  })
-
-  const allocated = parts.reduce((sum, part) => sum + part.count, 0)
-  const leftovers = total - allocated
-
-  const ranked = [...parts].sort((left, right) => {
-    if (left.remainder !== right.remainder) {
-      return left.remainder > right.remainder ? -1 : 1
-    }
-
-    if (left.weight !== right.weight) {
-      return left.weight > right.weight ? -1 : 1
-    }
-
-    return left.index - right.index
-  })
-
-  for (let index = 0; index < leftovers; index += 1) {
-    ranked[index].count += 1
-  }
-
-  return parts.map((part) => ({
-    callerId: part.callerId,
-    weight: part.weight,
-    count: part.count,
-  }))
+  return splitAssignments(total, callers)
 }
 
 function normalizeContactIds(value: unknown): string[] {

@@ -1,9 +1,10 @@
 /**
  * Story 1.7 — the assign-contacts selection surface.
  *
- * Frame 324 is desktop only (UX-DR9/UX-DR10), so this spec drives it at the
- * smoke project's desktop viewport and checks the narrow state with an explicit
- * override. The contact grid is the shared grid (frame 324's toolbar is that
+ * Frame 324's grid is for a desktop (UX-DR9/UX-DR10), so this spec drives it at
+ * the smoke project's desktop viewport. A phone chooses contacts and callers in
+ * steps of its own, and one test walks through them with an explicit override.
+ * The contact grid is the shared grid (frame 324's toolbar is that
  * component's), so this spec asserts the grid contract — whole-set toolbar,
  * whole-set footer, selection — rather than a bespoke paging control.
  *
@@ -572,23 +573,75 @@ test.describe("the assign-contacts surface — an Admin", () => {
 })
 
 // ---------------------------------------------------------------------------
-// The desktop-only contract
+// The phone's own steps
 // ---------------------------------------------------------------------------
 
-test.describe("the assign-contacts surface — a narrow viewport", () => {
-  test.use({ storageState: storageStatePath("admin"), viewport: { width: 390, height: 844 } })
+test.describe("the assign-contacts surface — a phone", () => {
+  test.use({
+    storageState: storageStatePath("admin"),
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+  })
 
-  test("asks for a desktop and never mounts the contact grid", async ({ page }) => {
-    const campaignId = await createDisposableCampaign(page.request, "assign select narrow")
+  test("creates a campaign, chooses who to call and who calls, and starts it", async ({ page, request }) => {
+    const name = `e2e-phone-${Date.now().toString(36)}`
+    // One seeded contact has no phone number to search for.
+    const contact = (await seededContacts(2)).find(({ phone }) => phone !== "")!
+    const caller = await ensureActiveCaller(fixtureEmail("volunteer"))
+    let campaignId: string | null = null
 
     try {
-      await page.goto(`/campaigns/${campaignId}/assign-contacts`)
+      const { callers } = (await (await request.get("/api/dialer/admin/assignable-callers")).json()) as {
+        callers: Array<{ userId: string; name: string }>
+      }
+      const callerName = callers.find(({ userId }) => userId === caller.userId)!.name
 
-      await expect(page.getByRole("heading", { name: "Open this on a desktop", level: 2 })).toBeVisible()
-      await expect(page.getByRole("table")).toHaveCount(0)
-      await expect(page.getByRole("group", { name: "Contacts in scope" })).toHaveCount(0)
+      await page.goto("/campaigns")
+      await page.getByRole("button", { name: "New campaign" }).tap()
+
+      const details = page.getByRole("dialog")
+      await details.getByLabel("Campaign name").fill(name)
+      await details.getByRole("button", { name: /^1 week/ }).tap()
+      await details.getByRole("button", { name: /^WhatsApp message/ }).tap()
+      await details.getByLabel("WhatsApp message", { exact: true }).fill("Hare Krishna {name}")
+      await details.getByRole("button", { name: "Done" }).tap()
+      await details.getByRole("button", { name: "Next: choose who to call" }).tap()
+
+      await expect(page).toHaveURL(/\/campaigns\/[0-9a-f-]{36}\/assign-contacts$/)
+      campaignId = new URL(page.url()).pathname.split("/")[2]
+
+      await expect(page.getByRole("heading", { name: "Who to call" })).toBeVisible()
+      await expect(contactGrid(page)).toHaveCount(0)
+      await page.getByLabel("Search contacts by name or phone").fill(contact.phone)
+      await page.getByRole("checkbox", { name: contact.name }).tap()
+      await page.getByRole("button", { name: "Choose callers" }).tap()
+
+      await expect(page.getByRole("heading", { name: "Who will call" })).toBeVisible()
+      await page.getByRole("checkbox", { name: callerName }).tap()
+      await page.getByRole("button", { name: "Start campaign" }).tap()
+
+      await expect(page).toHaveURL(/\/campaigns$/)
+      await expect(page.getByText(`${name} has started. 1 contact shared with 1 caller.`)).toBeVisible()
+
+      const { data: campaign } = await serviceRoleClient()
+        .from("dialer_campaigns")
+        .select("status,whatsapp_message")
+        .eq("id", campaignId)
+        .single()
+      expect(campaign).toEqual({ status: "ACTIVE", whatsapp_message: "Hare Krishna {name}" })
+
+      const { data: assignments } = await serviceRoleClient()
+        .from("dialer_assignments")
+        .select("contact_id,caller_id")
+        .eq("campaign_id", campaignId)
+      expect(assignments).toEqual([{ contact_id: contact.id, caller_id: caller.callerId }])
     } finally {
-      await deleteDisposableCampaign(campaignId)
+      if (campaignId) {
+        await cleanupCampaign(campaignId)
+      }
+
+      await caller.cleanup()
     }
   })
 })
@@ -607,7 +660,6 @@ test.describe("the assign-contacts page — a Volunteer", () => {
 
     await expect(page).toHaveURL(/\/auth\/error\?code=staff-authorization-failed/)
     await expect(page.getByLabel("Campaign name")).toHaveCount(0)
-    await expect(page.getByRole("heading", { name: "Open this on a desktop", level: 2 })).toHaveCount(0)
     await expect(page.getByRole("table")).toHaveCount(0)
   })
 })
