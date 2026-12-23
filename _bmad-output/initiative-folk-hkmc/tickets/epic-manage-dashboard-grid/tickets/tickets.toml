@@ -1,0 +1,101 @@
+# Written by the v6 to v7 migration. Table order is build order.
+
+[[entry]]
+id = 1
+type = "story"
+title = "Grid primitives, toolbar, and URL-backed view-state hook"
+description = "Builds the shared grid foundation on @tanstack/react-table and @tanstack/react-virtual — virtualized rows, sticky header with a frozen first column, the toolbar, the column and filter model, explicit loading/empty/error states, and a view-state hook that keeps sort, filters, and column arrangement in the URL. Implements CAP-1, CAP-2, CAP-3, CAP-8 (grid keys only) and CAP-9 per SPEC.md, design-constraints.md, and capability-tiers.md."
+verify = "A 500-row table scrolls without dropped frames and its rendered node count stays bounded as rows are added."
+covers = ["R1", "R2", "R3", "R8", "R9"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "1-grid-primitives-toolbar-and-url-backed-view-state-hook"
+
+[[entry]]
+id = 2
+type = "story"
+title = "Refactor manage-contacts-table onto the grid with inline editing and bulk actions"
+description = "Refactors the existing manage-contacts-table.tsx onto the story 1 grid, deleting its hand-rolled useMemo sort and location filter, and adds inline cell editing with optimistic save plus visible rollback, and row selection with a bulk action reporting per-row outcomes. Implements CAP-4 and CAP-5 as the worked example every later table copies. The bulk-action batch semantics chosen here are copied by stories 3 and 5 without a human gate, so get them right."
+verify = "A multi-row selection is visibly indicated and a bulk action applies to every selected row, reporting per-row outcomes."
+covers = ["R4", "R5"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "2-refactor-manage-contacts-table-onto-the-grid-with-inline-editing-and-bulk-actions"
+
+[[entry]]
+id = 3
+type = "story"
+title = "Per-table routes, the ?view= redirect, scope preservation, and command palette"
+description = """
+Splits /manage into /manage plus four per-table routes carrying ?mode=, replaces the tab shell and its history.replaceState sync with real navigation, adds the permanent ?view= redirect that carries ?mode= through, and adds the Cmd/Ctrl+K command palette. Implements CAP-6, CAP-8 (palette) and CAP-10.
+
+Splits /manage into /manage plus four per-table routes carrying ?mode=, replaces the tab shell and its history.replaceState sync with real navigation, adds the permanent ?view= redirect that carries ?mode= through, and adds the Cmd/Ctrl+K command palette. Implements CAP-6, CAP-8 (palette) and CAP-10.
+
+**Dispatch notes (v6):**
+
+Read navigation-decision.md and data-loading-decision.md §1 before writing anything; both record decisions already made that must not be relitigated. Route shape: /manage (dashboard overview), /manage/contacts, /manage/sessions, /manage/attendance, /manage/favorites, with ?mode=admin|preacher carried on every route. ManageView/MANAGE_VIEWS (manage-types.ts:13-21) become the route segment validator; isManageView is the natural fit. THE REDIRECT IS THE HIGHEST-RISK DETAIL IN THIS STORY. /manage?view=<x> must 308 via permanentRedirect() to /manage/<x>, and it MUST carry ?mode= through: /manage?view=contacts&mode=preacher must land on /manage/contacts?mode=preacher. Dropping the query silently promotes a Preacher following a shared bookmark into admin scope — the exact CAP-10 failure, arriving through the one path nobody tests. Fire the redirect BEFORE any data load, and fall back to /manage for an unrecognized or absent view. Every <Link> in the portal carries ?mode=. This is the main regression risk of the whole spec change: miss one and a Preacher silently lands in admin scope (CAP-10). Audit every link, including ones inside table toolbars and the command palette. ManagePortal becomes a layout that resolves staff context, renders nav and the scope toggle, and yields to the active table's load — it no longer owns a TabsContent tree. The scope toggle stays a real <Link> navigation, because mode changes what the server reads. Back/forward now behave as real navigation. This is more correct but means deciding whether filter/sort lives in the URL, component state, or both — the answer is already fixed: URL (story 1's hook). Do not reintroduce component state. BOTH APPS: apps/folk and apps/gita-life must stay byte-identical. Their manage/page.tsx files are identical today; a divergence after this change is a bug, not a variant. Command palette (CAP-8): Cmd/Ctrl+K jumps between tables, and must carry ?mode= like every other navigation. Do NOT change resolveManageMode's fail-open coercion of non-"preacher" into "admin" (manage-types.ts:190-192) — it is confirmed intentional (data-loading-decision.md §5). RLS is the enforcement point and app-layer narrowing can only shrink the set (manage.ts:520), so a malformed mode cannot expose rows outside the caller's RLS scope. Preserve the existing redirect branches for AuthzError (401 -> /login?redirect=/manage, other -> /auth/error), and keep the console.error-and-rethrow behavior for non-AuthzError so a data-layer outage is not misreported as an authorization failure."""
+verify = "Each table has a distinct URL; reloading or opening a shared link lands on that table."
+covers = ["R6", "R8", "R10"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "3-per-table-routes-the-view-redirect-scope-preservation-and-command-palette"
+
+[[entry]]
+id = 4
+type = "story"
+title = "Split the portal loader into per-table loaders and a dashboard aggregate summary"
+description = """
+Replaces the single loadManagePortalData call with four per-table loaders and an aggregate summary loader for /manage, so opening a table fetches only that table's rows and the dashboard ships counts and derived chart series instead of row arrays. Implements CAP-7.
+
+Replaces the single loadManagePortalData call with four per-table loaders and an aggregate summary loader for /manage, so opening a table fetches only that table's rows and the dashboard ships counts and derived chart series instead of row arrays. Implements CAP-7.
+
+**Dispatch notes (v6):**
+
+Read data-loading-decision.md §2 and §3 first — they are the contract for this story. The four table routes load only their own rows. /manage stays an aggregate view and is explicitly EXEMPT from CAP-7: it loads a summary shape of { scope, generatedAt, charts, totals: { contacts, sessions, attendanceRecords } }. ManageDashboard stops receiving ManagePortalPayload and its three stat tiles read totals.*; everything else it renders comes from the already-derived charts object. Evidence this is sufficient: manage-dashboard.tsx touches rows in exactly three places, all reductions to a count — contacts.length (line 270), sessions.length (line 271), and a sum of session.attendees.length (line 265). It reads no other row field. Do not overclaim the win. The server STILL reads every contact, session, and attendance row to build the chart series (manage.ts:694-706). Nothing here makes the dashboard query cheap, and aggregating in Postgres is barred by the no-schema-change non-goal. What changes is what crosses the network boundary: O(rows) becomes O(series). If the dashboard query ever becomes the bottleneck the fix is a Postgres view or RPC — a separate story with its own schema decision. All data access stays in lib/supabase/manage.ts and lib/manage/api-handlers.ts. Components never call Supabase. RLS scoping and the app-layer narrowing that can only shrink the set (manage.ts:520) are preserved exactly — this story splits loading, it does not change what is readable. The per-table loaders must each reproduce the narrowing their slice needs. Note the dependency recorded at manage.ts:585-626: attendance RLS scopes by the parent session's preacher while sessions RLS scopes by creator, so a readable attendance row can point at a session the caller may not read. That row is still counted and listed, just without a session name or date. Preserve that behavior — it is a deliberate RLS consequence, not a bug to fix."""
+verify = "Loading `/manage/sessions` issues no contacts query, and a large contacts table does not delay the sessions or attendance views."
+covers = ["R7"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "4-split-the-portal-loader-into-per-table-loaders-and-a-dashboard-aggregate-summary"
+
+[[entry]]
+id = 5
+type = "story"
+title = "Port sessions, attendance, and favorites onto the grid"
+description = """
+Moves the three remaining manage tables onto the agreed story 2 pattern, one table at a time, each reviewed against the contacts example rather than against each other. Implements CAP-1 through CAP-5 and CAP-9 for sessions, attendance, and favorites.
+
+Moves the three remaining manage tables onto the agreed story 2 pattern, one table at a time, each reviewed against the contacts example rather than against each other. Implements CAP-1 through CAP-5 and CAP-9 for sessions, attendance, and favorites.
+
+**Dispatch notes (v6):**
+
+Port ONE table at a time in this order: sessions, then attendance, then favorites. Do not build all three in one pass — the contacts pattern is the reference and each port is a chance to find where the pattern does not generalize, which is exactly what the review gate is for. Where a table genuinely does not fit the shared grid, say so and stop rather than forking the grid or bolting table-specific behavior into the primitives. A second grid is forbidden by the spec; a second column definition is not, but justify it. Existing components to port, not rewrite: manage-sessions-view.tsx (106 lines), manage-attendance-view.tsx (291 lines), manage-favorites-view.tsx (581 lines). Favorites is a filtered subset of contacts, not a separate entity — do not give it its own write path or its own notion of a contact row. Same boundaries as story 2: writes through lib/manage/api-handlers.ts, RLS as the sole authorization enforcement point, no schema change, no RLS change, no direct Supabase calls from components. Keep apps/folk and apps/gita-life byte-identical. Report per table: what carried over cleanly from contacts, what did not, and any primitive that had to change as a result. A primitive change here affects all four tables — surface it rather than absorbing it silently."""
+verify = "A 500-row table scrolls without dropped frames and its rendered node count stays bounded as rows are added."
+covers = ["R1", "R5", "R9"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "5-port-sessions-attendance-and-favorites-onto-the-grid"
+
+[[entry]]
+id = 6
+type = "story"
+title = "Verify at scale, refresh guardrails and docs"
+description = """
+Measures real scoped row counts for all four tables against the pagination trigger, proves both guardrail scripts still pass, and updates docs/architecture.md to describe routes instead of tabs.
+
+Measures real scoped row counts for all four tables against the pagination trigger, proves both guardrail scripts still pass, and updates docs/architecture.md to describe routes instead of tabs.
+
+**Dispatch notes (v6):**
+
+Measure actual scoped row counts for ALL FOUR tables against the seeded program and compare them to the trigger thresholds in data-loading-decision.md §3: >10,000 scoped rows, >1MB gzipped payload, >100ms sort/filter keystroke latency, >2s server time for one table route. Judge PER TABLE, not portal-wide — contacts and sessions have very different growth curves and favorites may never trip. The authoring-time "a few hundred rows" assumption was never verified; this story is what turns the trigger from a guess into a fact. If any threshold is tripped, STOP and report it rather than silently implementing server-side pagination — that is a scope change and needs a human decision. Also record the actual serialized per-table RSC payload size. Virtualization bounds the DOM, not the transfer, so smooth scrolling is not evidence the payload is small; measure it. Guardrails: scripts/verify-monorepo-guardrails.mjs and scripts/verify-airtable-removal.mjs must both still pass. If either fails because a server-only prefix was edited, revert the prefix list rather than relaxing the check — verify-airtable-removal.mjs:628-636 asserts its contents. Update docs/architecture.md:164, which still describes /manage as "five tabs ... from loadManagePortalData()". That was accurate for the pre-route portal and is now wrong. The repo has no test runner; verification here is the existing verify-*.mjs scripts plus manual measurement against the hosted project. Environment: hosted project only, no local Supabase stack. Credentials in the gitignored .env.migration.local at repo root — read values from there, never copy them into code, docs, commits, or your report."""
+verify = "The acceptance criteria in its plan hold."
+covers = []
+after = []
+hitl = false
+risk = "low"
+v6_key = "6-verify-at-scale-refresh-guardrails-and-docs"

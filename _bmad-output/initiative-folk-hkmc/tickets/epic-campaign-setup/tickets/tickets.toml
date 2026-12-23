@@ -1,0 +1,227 @@
+# Written by the v6 to v7 migration. Table order is build order.
+
+[[entry]]
+id = 1
+type = "story"
+title = "Dialer data model, generated status group, and RLS"
+description = "The additive migration for seven dialer tables, the total generated status_group over the 13 design chips, the two unique keys, RESTRICT FKs, RLS through the existing helpers, the rls-policy-matrix row and regenerated types. dialer_survey_responses is deliberately deferred to 2.3 with the RPC."
+verify = "seven tables exist — `dialer_campaigns`, `dialer_callers`, `dialer_assignments`, `dialer_contact_profiles`, `dialer_call_logs`, `dialer_survey_questions`, `dialer_survey_options` — each with `program_id TEXT NOT NULL` and exactly the columns in `data-model.md`"
+covers = ["R4", "R6", "R11", "R20", "R24", "R25"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "1-1-dialer-data-model-generated-status-group-and-rls"
+plan_checkpoint = true
+
+[[entry]]
+id = 2
+type = "story"
+title = "The Campaign access boundary, and a guardrail that keeps it covered"
+description = """
+requireCampaignAdmin, requireDialerCaller, campaignScope with the assignable caller set, the caller-scope assertion, the denial-sweep harness, the static route-coverage guardrail in pnpm guardrails, the Assistant e2e role, and the test:e2e:campaign script.
+
+As a staff member,
+I want every Campaign page and dialer endpoint to reject people outside its scope, with a static check that no route ships unlisted,
+So that a caller can never enumerate another caller's queue and a forgotten guard fails the build rather than production.
+
+**Requirements:** FR1, FR2, FR4, FR13, FR17, FR23, FR41, FR45 (boundary half) · AD-2, AD-3, AD-7, AD-8, AD-14 · UX-DR27, UX-DR28 · NFR2, NFR3
+
+**Design:** no screen. The role/nav contract this enforces is frames 32, 1752
+and 2217; the caller boundary is frame 2263.
+
+**Acceptance Criteria:**
+
+**Given** an unauthenticated request
+**When** it reaches any `/api/dialer/**` route
+**Then** it is refused (401/403) with no row and no partial payload.
+
+**Given** a signed-in caller and another caller's assignment id
+**When** they request the queue, card, history or disposition
+**Then** the response is `404` with no row and no id — never `403`, so it cannot be used as an existence oracle.
+
+**Given** the owning caller
+**When** the same request is made
+**Then** it succeeds and contains only that caller's row.
+
+**Given** `requireCampaignAdmin`
+**Then** it is exactly `requireRole(staff, ["Admin", "Preacher", "Assistant"])` and guards every admin page and every `/api/dialer/admin/**` handler.
+
+**Given** `requireDialerCaller`
+**Then** it resolves the `dialer_callers` row by `user_id` and `program_id`, refuses a missing profile, and refuses `is_active = false`.
+
+**Given** `campaignScope(staff)`
+**Then** Admin is program, Preacher is `staff.userId`, Assistant is `staff.assignedPreacherUserId`, and a Preacher or Assistant with no scope id is refused with 403 — never widened to program
+**And** it also returns the assignable caller set described in AD-3, including the caller themselves.
+
+**Given** `scripts/verify-dialer-route-coverage.mjs`
+**When** a route file exists with no denial-sweep row
+**Then** `pnpm guardrails` fails
+**And** the script is verified to fail against a temporary unlisted route that is removed immediately after the check.
+
+**Given** the denial sweep spec
+**Then** every row asserts unauthenticated refused, non-owner `404` with no payload, and owning caller succeeds
+**And** the sweep uses the per-role `storageState` fixtures rather than a second sign-in flow.
+
+**Given** the e2e harness
+**Then** `e2e/fixtures/roles.ts`, `e2e/auth/assistant.setup.ts` and `playwright.config.ts` add an `assistant` role
+**And** `package.json` adds `test:e2e:campaign` delegating to `pnpm test:e2e campaign-`.
+
+**Test scope:** `pnpm test:static`; `pnpm guardrails`;
+`pnpm test:e2e dialer-route`; `pnpm test:e2e:list campaign-` to confirm the
+filter wiring. **Determinism is deliberately deferred to Story 4.2** even though
+this story edits `e2e/fixtures/roles.ts` and `playwright.config.ts`: Story 1.3's
+full run immediately exercises the changed harness, and the release gate runs
+determinism over the accumulated suite. Running it here would add two full
+suites (~12 min) for a change the next full run already proves. Record the
+deferral in the story file. Do **not** re-run `smoke` — the sweep owns denial
+cases and `smoke` owns sign-in.
+
+---
+
+requireCampaignAdmin, requireDialerCaller, campaignScope with the assignable caller set, the caller-scope assertion, the denial-sweep harness, the static route-coverage guardrail in pnpm guardrails, the Assistant e2e role, and the test:e2e:campaign script.
+
+**Dispatch notes (v6):**
+
+DESIGN LINKS (4 frames in campaign.figcraft): figcraft://node/32, figcraft://node/1752, figcraft://node/2217, figcraft://node/2263
+Read SPEC.md constraints on the caller boundary and route split, ARCHITECTURE-SPINE.md AD-2, AD-3, AD-7, AD-8, AD-14, architecture.md §2 and §2a, and epics.md Story 1.2.
+THE SPLIT IS STRUCTURAL, NOT REMEMBERED. /api/dialer/caller/** calls requireDialerCaller (any active caller) and then assertCallerAssignmentInScope. /api/dialer/admin/** calls requireCampaignAdmin (Admin/Preacher/Assistant) and then campaignScope. Never one guard for both populations. The caller id comes from getStaffContext(), never the request.
+THE CALLER PATH RETURNS 404 FOR BOTH CASES. A missing assignment and another caller's assignment must be indistinguishable. The admin surface may keep 403 vs 404. A failure returns no row and no id.
+SCOPE HAS NO FALLBACK. campaignScope returns { kind: "program" } for Admin, { kind: "preacher", userId } for Preacher, and the Assistant's preacher id. A Preacher or Assistant with no id is 403; it never widens. The same helper returns the assignable caller set: Admin the program; Preacher their assignees plus themselves; Assistant their preacher's assignees plus themselves; inactive callers excluded everywhere.
+THE STATIC GATE IS THE POINT. scripts/verify-dialer-route-coverage.mjs runs inside pnpm guardrails, enumerates every route file under apps/folk/app/api/dialer/**, and fails when one has no denial-sweep row. With zero routes it passes vacuously; prove it fails against a temporary unlisted route, then remove that route. Never commit a deliberately broken spec under e2e/specs/.
+ASSISTANT ROLE: the seeder already writes suresh.kannan@folk.fixture.test. Add the role to e2e/fixtures/roles.ts, add e2e/auth/assistant.setup.ts, add the setup project to playwright.config.ts, and add `test:e2e:campaign` to package.json. Harness-guards asserts only that test:e2e contains the readiness gate; adding a script is safe.
+Verify: pnpm test:static; pnpm guardrails; pnpm test:e2e dialer-route; pnpm test:e2e:list campaign-. Determinism is DELIBERATELY DEFERRED to Story 4.2 even though this story edits the role fixture and playwright.config.ts: Story 1.3's full run immediately exercises the changed harness, and Story 4.2 runs determinism over the accumulated suite. Running it here would add two full suites (~12 min) for a change the next full run already proves. Record the deferral in the story file. Do NOT re-run smoke — the sweep owns denial cases and smoke owns sign-in."""
+verify = "it is refused (401/403) with no row and no partial payload."
+covers = ["R1", "R2", "R3", "R12", "R16", "R22", "R27", "R30"]
+after = [1]
+hitl = false
+risk = "low"
+v6_key = "1-2-the-campaign-access-boundary-and-a-guardrail-that-keeps-it-covered"
+plan_checkpoint = true
+design_frames = [32, 1752, 2217, 2263]
+
+[[entry]]
+id = 3
+type = "story"
+title = "Campaign is a first-class destination, and shared chrome changes land once"
+description = "The role/caller-profile-resolved header item, Campaign sub-nav, /campaigns and /campaigns/assignments shells with actionable empty states, modules.dialer, both app-level proxy matchers, the root sw.js paths, and the /manage delete-mapping fix that the new RESTRICT FK requires."
+verify = "Campaign appears in the desktop pill and the phone bottom nav with href `/campaigns`, whether or not they hold a caller profile."
+covers = ["R8", "R10", "R29", "R30"]
+after = [2]
+hitl = false
+risk = "low"
+v6_key = "1-3-campaign-is-a-first-class-destination-and-shared-chrome-changes-land-once"
+design_frames = [32, 961, 1752, 2217]
+
+[[entry]]
+id = 4
+type = "story"
+title = "Create a campaign, and move it through its lifecycle"
+description = "The campaign create/edit form with gap duration and max_attempts, the DRAFT default, the explicit DRAFT→ACTIVE / ACTIVE→COMPLETED / ACTIVE→CANCELLED / DRAFT→CANCELLED transitions, terminal 409s, and the campaign table/status."
+verify = "it captures name, description, campaign date/time, gap duration and max attempts"
+covers = ["R4", "R5", "R6", "R8"]
+after = [2]
+hitl = false
+risk = "low"
+v6_key = "1-4-create-a-campaign-and-move-it-through-its-lifecycle"
+design_frames = [32, 212, 1752]
+
+[[entry]]
+id = 5
+type = "story"
+title = "The per-campaign survey builder"
+description = "Free-form survey questions and options per campaign, choice questions rejected with zero options, required markers backed by RPC enforcement, retire-not-delete for questions with responses, and program scoping."
+verify = "`Add question` offers `TEXT`, `DROPDOWN`, `RADIO`, `MULTI_SELECT` and `DATE`"
+covers = ["R7", "R8"]
+after = [4]
+hitl = false
+risk = "low"
+v6_key = "1-5-the-per-campaign-survey-builder"
+design_frames = [212]
+
+[[entry]]
+id = 6
+type = "story"
+title = "The caller roster, and auto-promotion on first assignment"
+description = "Scoped caller roster with per-campaign performance, active/inactive status (an Admin action), auto-promotion of an eligible staff user on first assignment, no invite/add/import control, and no second identity table."
+verify = "the roster shows every active staff user in the program plus existing caller profiles with their status."
+covers = ["R12", "R13", "R14", "R15", "R16"]
+after = [2]
+hitl = false
+risk = "low"
+v6_key = "1-6-the-caller-roster-and-auto-promotion-on-first-assignment"
+design_frames = [645, 2639]
+
+[[entry]]
+id = 7
+type = "story"
+title = "Assign-contacts selection surface"
+description = "Desktop-only contact selection with server paging, hidden-selected count, whole-set facets from dialer_contact_profiles, the scoped caller picker, weight inputs and a live distribution preview. No write yet."
+verify = "it renders the scoped contact grid, the caller picker and the weight inputs"
+covers = ["R9", "R17", "R23"]
+after = [6]
+hitl = false
+risk = "low"
+v6_key = "1-7-assign-contacts-selection-surface"
+design_frames = [324]
+
+[[entry]]
+id = 8
+type = "story"
+title = "Conflict-aware weighted assignment write"
+description = "The server pre-check that names every conflict, the skip/move choice, one transaction that writes only the confirmed set, floor + largest-remainder weights, auto-promotion, and named refusals for out-of-set or inactive callers."
+verify = "the pre-check returns every conflict by contact name and current caller"
+covers = ["R14", "R18", "R19", "R20", "R21", "R22"]
+after = [7]
+hitl = false
+risk = "low"
+v6_key = "1-8-conflict-aware-weighted-assignment-write"
+design_frames = [324]
+
+[[entry]]
+id = 9
+type = "story"
+title = "Campaign overview and the one progress computation"
+description = "campaign_progress as the single source of funnel, mix, rollup, summary and activity numbers; the Overview stat cards and campaign table; scoped, fail-closed, queued-excluded."
+verify = "it returns the funnel, outcome mix by `status_group`, per-caller rollup, summary counts and recent activity in one call"
+covers = ["R26", "R27", "R28", "R29"]
+after = [8]
+hitl = false
+risk = "low"
+v6_key = "1-9-campaign-overview-and-the-one-progress-computation"
+design_frames = [32, 790, 961, 1752]
+
+[[entry]]
+id = 10
+type = "story"
+title = "The phone Campaign menu (frame 2217)"
+description = "Problem: Campaign had a desktop sub-nav and a phone bottom-nav entry, but no way to move between Campaign's own screens on a phone. The strip is `hidden md:block`, so an admin on a phone could reach `/campaigns` and nothing else; frame 2217 draws the missing menu and frames 1752/2263/2639 put its trigger on the page title."
+verify = "The acceptance criteria in its plan hold."
+covers = []
+after = []
+hitl = false
+risk = "low"
+v6_key = "1-10-phone-campaign-menu-ui"
+
+[[entry]]
+id = 11
+type = "story"
+title = "Desktop Campaign design parity (frames 32, 212, 324, 645)"
+description = "Problem: the desktop Campaign screens were built for behaviour, not for the frames. The create page was a single-column form where frame 212 draws one two-panel screen; the overview lacked the frame's filter select and used the wrong card, table and pill measurements; the roster's header and row rhythm were a generic table; the sub-nav sat above the title row where every frame puts it below."
+verify = "The acceptance criteria in its plan hold."
+covers = []
+after = []
+hitl = false
+risk = "low"
+v6_key = "1-11-campaign-desktop-parity"
+
+[[entry]]
+id = 12
+type = "story"
+title = "Epic 1 amendments — campaign edit, the assign-first flow, and the unit layer"
+description = "Four changes landed after the story-by-story build and belong to Epic 1 rather than to a new one. This file records them where the epic's story documents can be read together."
+verify = "The acceptance criteria in its plan hold."
+covers = []
+after = []
+hitl = false
+risk = "low"
+v6_key = "1-epic-amendments-2026-10-27"

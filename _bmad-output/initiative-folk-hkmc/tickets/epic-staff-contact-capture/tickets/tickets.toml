@@ -1,0 +1,37 @@
+# Written by the v6 to v7 migration. Table order is build order.
+
+[[entry]]
+id = 1
+type = "story"
+title = "Create Program Contacts From Authenticated Staff"
+description = "To create contacts from the Program portal, so that outreach records are captured with the correct Program context."
+verify = "it resolves Program-aware staff context server-side"
+covers = ["R1"]
+after = ["23.1", "23.3"]
+hitl = false
+risk = "low"
+v6_key = "4-1-create-program-contacts-from-authenticated-staff"
+
+[[entry]]
+id = 2
+type = "story"
+title = "Enforce Role-Based Contact Ownership"
+description = "Staff-created contacts assigned according to role rules, so that follow-up ownership is trustworthy."
+verify = "the server uses the Volunteer's active Airtable assigned Preacher relationship"
+covers = ["R2"]
+after = ["23.1", "23.3"]
+hitl = false
+risk = "low"
+v6_key = "4-2-enforce-role-based-contact-ownership"
+
+[[entry]]
+id = 3
+type = "story"
+title = "Build Role-Safe Staff Contact UI"
+description = "The Contact page to show only fields and actions my role can use, so that I can capture contacts quickly without creating ownership mistakes."
+verify = "they can enter allowed contact identity, profile, location, source, and comment fields"
+covers = ["R1", "R2"]
+after = ["23.1", "23.3"]
+hitl = false
+risk = "low"
+v6_key = "4-3-build-role-safe-staff-contact-ui"

@@ -197,7 +197,7 @@ session, 403 for a Volunteer, and that a failed sign-in provisions nothing.
 
 These six are the specs for story 2's 19-row matrix; the row-to-verdict mapping
 lives in
-[`matrix-coverage-map.md`](../../_bmad-output/specs/spec-playwright-test-foundation/matrix-coverage-map.md).
+[`matrix-coverage-map.md`](../../_bmad-output/initiative-folk-hkmc/tickets/epic-playwright-test-foundation/matrix-coverage-map.md).
 
 The contact-list spec is **not** a matrix row. It covers the contact list —
 the list → field sheet → expanded record stack described in

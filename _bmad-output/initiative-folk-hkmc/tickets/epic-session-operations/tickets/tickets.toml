@@ -1,0 +1,49 @@
+# Written by the v6 to v7 migration. Table order is build order.
+
+[[entry]]
+id = 1
+type = "story"
+title = "Create Scoped Sessions With Attendance URLs"
+description = "To create an active Session with a public attendance URL, so that attendees can check in for the correct Program event."
+verify = "it resolves Program-aware staff context server-side"
+covers = ["R1"]
+after = ["23.1", "23.2"]
+hitl = false
+risk = "low"
+v6_key = "5-1-create-scoped-sessions-with-attendance-urls"
+
+[[entry]]
+id = 2
+type = "story"
+title = "Inspect Sessions By Staff Scope"
+description = "To inspect only the Sessions I am allowed to operate, so that Session management stays aligned with Program ownership and location rules."
+verify = "the response includes all operational Sessions needed for Admin management in the active Program"
+covers = ["R4"]
+after = ["23.1"]
+hitl = false
+risk = "low"
+v6_key = "5-2-inspect-sessions-by-staff-scope"
+
+[[entry]]
+id = 3
+type = "story"
+title = "Display Session QR And Sharing Tools"
+description = "To share the Session attendance link and QR code, so that attendees can check in quickly during the event."
+verify = "the page displays a QR code that encodes that exact URL"
+covers = ["R2"]
+after = ["23.1"]
+hitl = false
+risk = "low"
+v6_key = "5-3-display-session-qr-and-sharing-tools"
+
+[[entry]]
+id = 4
+type = "story"
+title = "Monitor Live Attendance With Incremental Refresh"
+description = "To monitor live attendance for the active Session, so that I can trust the count and attendee list during the event."
+verify = "it resolves the active Program and authorized Session scope"
+covers = ["R2", "R3"]
+after = ["23.1"]
+hitl = false
+risk = "low"
+v6_key = "5-4-monitor-live-attendance-with-incremental-refresh"

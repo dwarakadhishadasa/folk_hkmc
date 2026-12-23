@@ -1,0 +1,73 @@
+# Written by the v6 to v7 migration. Table order is build order.
+
+[[entry]]
+id = 1
+type = "story"
+title = "Create Program-Scoped Staff Identity Schema"
+description = "Staff identity and Program membership stored in a shared Supabase mirror, so that both Program Apps can authorize staff without duplicating Airtable operational data."
+verify = "the database includes the minimum Program-scoped tables needed for staff authorization: programs, staff profiles, staff memberships, and Airtable staff identity mappings"
+covers = ["R1", "R2"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "2-1-create-program-scoped-staff-identity-schema"
+
+[[entry]]
+id = 2
+type = "story"
+title = "Resolve Program-Aware Staff Context"
+description = "Each Program App to verify my active membership and role, so that I only reach the surfaces allowed for that Program."
+verify = "it reads the verified Supabase user from the request-scoped server client"
+covers = ["R2", "R3"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "2-2-resolve-program-aware-staff-context"
+
+[[entry]]
+id = 3
+type = "story"
+title = "Implement Staff Sign-In And Role Routing"
+description = "To sign in once and land in the correct Program/Role surface, so that I can start the work I am authorized to do."
+verify = "the app starts a Supabase-backed authentication flow for that email"
+covers = ["R1", "R3"]
+after = ["23.2"]
+hitl = false
+risk = "low"
+v6_key = "2-3-implement-staff-sign-in-and-role-routing"
+
+[[entry]]
+id = 4
+type = "story"
+title = "Enforce Revocation And Stale-Sync Policy"
+description = "Revoked or stale staff access to fail closed, so that Airtable role changes are respected by both portals."
+verify = "subsequent protected requests for that Program are denied"
+covers = ["R4"]
+after = ["23.2"]
+hitl = false
+risk = "low"
+v6_key = "2-4-enforce-revocation-and-stale-sync-policy"
+
+[[entry]]
+id = 5
+type = "story"
+title = "Configure Program Airtable Bases And Credentials"
+description = "Each Program App to read and write only its configured Airtable Base, so that Gita Life and FOLK operational data remain isolated."
+verify = "each profile includes Airtable base, table, field mapping, label, module, and management URL configuration slots"
+covers = ["R5", "R6"]
+after = ["23.1"]
+hitl = false
+risk = "low"
+v6_key = "2-5-configure-program-airtable-bases-and-credentials"
+
+[[entry]]
+id = 6
+type = "story"
+title = "Surface Critical Sync And Audit Status"
+description = "Critical sync, invite, queue, and management-link failures to be visible, so that operational drift does not hide behind a successful-looking UI."
+verify = "the UI shows an actionable status or denial state"
+covers = ["R7"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "2-6-surface-critical-sync-and-audit-status"

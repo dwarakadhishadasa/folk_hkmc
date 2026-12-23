@@ -30,6 +30,8 @@ const eslintConfig = defineConfig([
     ".claude/**",
     ".codebuddy/**",
     ".codex/**",
+    ".grok/**",
+    ".vibe/**",
     ".neovate/**",
     ".opencode/**",
     ".qwen/**",

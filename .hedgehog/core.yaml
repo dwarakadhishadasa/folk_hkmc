@@ -20,13 +20,13 @@ id: adopted
 pattern: layered
 layers:
   - id: schema
-    scope: ["supabase/migrations/**", "supabase/seed.sql", "_bmad-output/specs/spec-airtable-to-supabase/rls-policy-matrix.md", "_bmad-output/specs/spec-autodialer/stories/**"]
+    scope: ["supabase/migrations/**", "supabase/seed.sql", "_bmad-output/initiative-folk-hkmc/tickets/epic-airtable-to-supabase/rls-policy-matrix.md", "_bmad-output/initiative-folk-hkmc/tickets/epic-campaign-setup/tickets/**", "_bmad-output/initiative-folk-hkmc/tickets/epic-campaign-caller-session/tickets/**", "_bmad-output/initiative-folk-hkmc/tickets/epic-campaign-reports/tickets/**", "_bmad-output/initiative-folk-hkmc/tickets/epic-campaign-release-gate/tickets/**"]
     verify: "pnpm supabase:push && pnpm seed:local"
     commit: "feat(schema): migration"
 
   - id: server
     depends_on: schema
-    scope: ["lib/dialer/**", "lib/authz.ts", "lib/supabase/**", "_bmad-output/specs/spec-autodialer/stories/**"]
+    scope: ["lib/dialer/**", "lib/authz.ts", "lib/supabase/**", "_bmad-output/initiative-folk-hkmc/tickets/epic-campaign-setup/tickets/**", "_bmad-output/initiative-folk-hkmc/tickets/epic-campaign-caller-session/tickets/**", "_bmad-output/initiative-folk-hkmc/tickets/epic-campaign-reports/tickets/**", "_bmad-output/initiative-folk-hkmc/tickets/epic-campaign-release-gate/tickets/**"]
     verify: "pnpm test:static"
     commit: "feat(server): service layer"
 
@@ -38,13 +38,13 @@ layers:
 
   - id: ui
     depends_on: api
-    scope: ["apps/folk/app/campaigns/**", "components/campaign/**", "e2e/specs/campaign-*.spec.ts", "_bmad-output/specs/spec-autodialer/stories/**"]
+    scope: ["apps/folk/app/campaigns/**", "components/campaign/**", "e2e/specs/campaign-*.spec.ts", "_bmad-output/initiative-folk-hkmc/tickets/epic-campaign-setup/tickets/**", "_bmad-output/initiative-folk-hkmc/tickets/epic-campaign-caller-session/tickets/**", "_bmad-output/initiative-folk-hkmc/tickets/epic-campaign-reports/tickets/**", "_bmad-output/initiative-folk-hkmc/tickets/epic-campaign-release-gate/tickets/**"]
     verify: "pnpm test:static && pnpm test:e2e campaign-"
     commit: "feat(ui): campaign surfaces"
 
   - id: chrome
     depends_on: ui
-    scope: ["components/header.tsx", "apps/folk/proxy.ts", "apps/gita-life/proxy.ts", "public/sw.js", "packages/program-config/src/**", "_bmad-output/specs/spec-autodialer/stories/**"]
+    scope: ["components/header.tsx", "apps/folk/proxy.ts", "apps/gita-life/proxy.ts", "public/sw.js", "packages/program-config/src/**", "_bmad-output/initiative-folk-hkmc/tickets/epic-campaign-setup/tickets/**", "_bmad-output/initiative-folk-hkmc/tickets/epic-campaign-caller-session/tickets/**", "_bmad-output/initiative-folk-hkmc/tickets/epic-campaign-reports/tickets/**", "_bmad-output/initiative-folk-hkmc/tickets/epic-campaign-release-gate/tickets/**"]
     verify: "pnpm test:static"
     commit: "feat(chrome): navigation and module flag"
 

@@ -116,7 +116,7 @@ otherwise "shows before the response lands" is also satisfied by a slow server.
 Update this section and the table below in the same commit that changes the
 suite's shape, or the first thing it says to the next reader is wrong. Details and
 the full row-to-spec mapping live in
-`_bmad-output/specs/spec-playwright-test-foundation/matrix-coverage-map.md`.
+`_bmad-output/initiative-folk-hkmc/tickets/epic-playwright-test-foundation/matrix-coverage-map.md`.
 
 ### What the suite covers today
 

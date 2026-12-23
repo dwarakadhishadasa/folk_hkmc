@@ -1,0 +1,25 @@
+# Written by the v6 to v7 migration. Table order is build order.
+
+[[entry]]
+id = 1
+type = "story"
+title = "Capture Before-And-After Responsiveness Evidence"
+description = "Lightweight evidence that the responsiveness changes reduced repeated work, so that the improvement is verifiable instead of subjective."
+verify = "they record the baseline repeated calls or code paths for `/contact`, `/sessions`, and session-backed `/register`"
+covers = ["R2"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "6-1-capture-before-and-after-responsiveness-evidence"
+
+[[entry]]
+id = 2
+type = "story"
+title = "Run Regression Smoke Tests For Completed Staff And Attendance Flows"
+description = "A concrete verification checklist, so that performance changes do not break completed product behavior."
+verify = "`pnpm exec tsc --noEmit` passes"
+covers = ["R1", "R2"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "6-2-run-regression-smoke-tests-for-completed-staff-and-attendance-flows"

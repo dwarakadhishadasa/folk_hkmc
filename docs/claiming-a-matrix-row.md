@@ -1,7 +1,7 @@
 # Claiming a matrix row
 
 The long-form version of the six rules in
-[`matrix-coverage-map.md`](../_bmad-output/specs/spec-playwright-test-foundation/matrix-coverage-map.md#claiming-a-matrix-row-the-rule-this-map-now-enforces).
+[`matrix-coverage-map.md`](../_bmad-output/initiative-folk-hkmc/tickets/epic-playwright-test-foundation/matrix-coverage-map.md#claiming-a-matrix-row-the-rule-this-map-now-enforces).
 That section is the contract; this is how you satisfy it.
 
 Read this when you have a row from a `## I/O & Edge-Case Matrix` table and no idea

@@ -213,7 +213,7 @@ preview project no longer holds those legacy public tables.
 
 ## Row-Level Security
 
-RLS is the scope enforcement layer for authenticated reads. Writes are service-role only, so RLS never governs an insert or update. The scope contract is defined in `_bmad-output/specs/spec-airtable-to-supabase/rls-policy-matrix.md`.
+RLS is the scope enforcement layer for authenticated reads. Writes are service-role only, so RLS never governs an insert or update. The scope contract is defined in `_bmad-output/initiative-folk-hkmc/tickets/epic-airtable-to-supabase/rls-policy-matrix.md`.
 
 Scope resolves through the caller's `public.users` row keyed by `auth.uid()`, and **only when that row is `status = 'Active'`**. A missing or non-Active row yields `NULL`/empty scope and therefore zero visible rows.
 

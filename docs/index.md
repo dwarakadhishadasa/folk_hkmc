@@ -23,6 +23,10 @@ The codebase includes program-scoped Next.js app workspaces, Supabase authentica
 - **Offline/PWA:** `public/sw.js`, `public/manifest.json`, `components/offline-indicator.tsx`
 - **Package manager:** `pnpm`
 
+## Setup After the BMAD v7 Upgrade
+
+- [Bring another computer up to BMAD v7](./bmad-v7-other-computers.md) - Steps for agents and people whose checkout predates the upgrade
+
 ## Generated Documentation
 
 - [Executive Deck](./executive-deck.md) - Leadership-facing summary of the current product and risks

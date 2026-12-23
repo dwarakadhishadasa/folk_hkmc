@@ -1,0 +1,109 @@
+# Written by the v6 to v7 migration. Table order is build order.
+
+[[entry]]
+id = 1
+type = "story"
+title = "Schema migration — users table and contact field gaps"
+description = "Adds the Supabase-native public.users table covering all roles (Admin/Preacher/ Volunteer/Assistant), replacing the Airtable Users source and the staff_memberships/staff_profiles/airtable_identities bridge, plus the missing contact columns (source, photo_path, rounds, books_read, is_favorite), computed attendance-count views, and a contact-photos storage bucket. Implements CAP-1, CAP-2 and the CAP-9 schema per SPEC.md and data-model-mapping.md."
+verify = "A migration applies cleanly on a fresh database; uniqueness and FK violations are enforced by Postgres, not by application code."
+covers = ["R1", "R2", "R9"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "1-schema-migration-users-table-and-contact-field-gaps"
+
+[[entry]]
+id = 2
+type = "story"
+title = "Scoped RLS policies on contacts, attendance, sessions, locations"
+description = "Replaces the placeholder authenticated-read-all policies with the per-role, program-scoped policies defined in rls-policy-matrix.md, backed by SECURITY DEFINER helper functions. Implements CAP-3."
+verify = "With RLS enabled, a non-admin authenticated user querying with their own JWT cannot read rows outside their scope (demonstrated per-role, per-table); service-role server writes are unaffected."
+covers = ["R3"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "2-scoped-rls-policies-on-contacts-attendance-sessions-locations"
+
+[[entry]]
+id = 3
+type = "story"
+title = "Supabase data-access module mirroring lib/airtable.ts"
+description = "Creates a Supabase-backed data module exporting the same function names and return shapes as lib/airtable.ts so route diffs in story 5 are import-only. Foundation for CAP-4."
+verify = "No route or page imports `lib/airtable` or `@hkmc/airtable`; each endpoint's existing response contract still holds."
+covers = ["R4"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "3-supabase-data-access-module-mirroring-lib-airtable-ts"
+
+[[entry]]
+id = 4
+type = "story"
+title = "Authz rework — staff context resolves from Supabase"
+description = "Rewires lib/authz.ts so getStaffContext reads the public.users table and the Airtable sync path (findStaffUserByEmail / syncStaffSupabaseUserId round-trips) is deleted; audit_events logging is kept. Implements CAP-2."
+verify = "`getStaffContext` and every invite/admin route complete with zero network calls to api.airtable.com; the Airtable→Supabase sync path (`syncStaffProfileByEmail` reading Airtable Users) is gone."
+covers = ["R2"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "4-authz-rework-staff-context-resolves-from-supabase"
+
+[[entry]]
+id = 5
+type = "story"
+title = "Route and page swap to Supabase in both apps"
+description = "Moves every route and page in apps/folk and apps/gita-life from lib/airtable to the new data module, updates rec*-ID validation to UUIDs, and preserves the /attendance and offline-queue contracts byte-for-byte. Implements CAP-4, CAP-5, CAP-6."
+verify = "No route or page imports `lib/airtable` or `@hkmc/airtable`; each endpoint's existing response contract still holds."
+covers = ["R4", "R5", "R6"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "5-route-and-page-swap-to-supabase-in-both-apps"
+
+[[entry]]
+id = 6
+type = "story"
+title = "In-app /manage portal replacing the Airtable Interface"
+description = "Builds the Supabase-backed management portal at /manage per manage-interface.md: dashboard stats and charts, contacts table, location-grouped sessions, per-contact attendance history, and favorites/contact editing with photo upload. Implements CAP-9."
+verify = "Every screen in `manage-interface.md` has an in-app equivalent fed by Supabase; an Admin sees program-wide aggregates (and can switch to their own preacher-scoped view), a Preacher sees only their own data, and `/manage` no longer references any Airtable URL."
+covers = ["R9"]
+after = []
+hitl = true
+risk = "low"
+v6_key = "6-in-app-manage-portal-replacing-the-airtable-interface"
+
+[[entry]]
+id = 7
+type = "story"
+title = "Airtable removal and dependency cleanup"
+description = "Deletes lib/airtable.ts, packages/airtable, shared-airtable.ts, the @hkmc/airtable workspace deps, and all AIRTABLE_* env config, then proves the repo builds clean. Implements CAP-7."
+verify = "Repo-wide search finds no runtime Airtable reference outside docs/specs; build, lint, and typecheck pass without the Airtable env vars set."
+covers = ["R7"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "7-airtable-removal-and-dependency-cleanup"
+
+[[entry]]
+id = 8
+type = "story"
+title = "Configure and verify the hosted Supabase project and preview deployment"
+description = "Pushes migrations and auth config to the already-provisioned, Vercel-linked hosted project (etwunirahuucodcxydgs), seeds test data, and runs the CAP-3/5/6 verification suite plus a PWA smoke test on the branch preview. Implements playbook Phase 4."
+verify = "With RLS enabled, a non-admin authenticated user querying with their own JWT cannot read rows outside their scope (demonstrated per-role, per-table); service-role server writes are unaffected."
+covers = ["R3"]
+after = []
+hitl = true
+risk = "low"
+v6_key = "8-configure-and-verify-the-hosted-supabase-project-and-preview-deployment"
+
+[[entry]]
+id = 9
+type = "story"
+title = "Cutover — backfill, auth migration, delta sync, go-live"
+description = "Executes playbook Phase 5: one-time Airtable export/transform/load with a rec*→UUID mapping table, auth.users migration preserving UUIDs, delta sync from the old project, and go-live by distributing the migration branch deployment's link to users. Implements CAP-8's cutover half."
+verify = "`migration-playbook.md` lists every step actually performed on this branch, and a reviewer can follow it to plan the prod cutover without interviewing the author."
+covers = ["R8"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "9-cutover-backfill-auth-migration-delta-sync-go-live"

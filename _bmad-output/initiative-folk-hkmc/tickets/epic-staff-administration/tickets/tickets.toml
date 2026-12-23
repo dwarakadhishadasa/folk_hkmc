@@ -1,0 +1,49 @@
+# Written by the v6 to v7 migration. Table order is build order.
+
+[[entry]]
+id = 1
+type = "story"
+title = "Invite Program Staff With Role Guardrails"
+description = "To invite staff with Program-scoped roles and access details, so that each person receives the correct operational access."
+verify = "it accepts only `Admin`, `Preacher`, or `Volunteer` roles for the active Program"
+covers = ["R1"]
+after = ["23.1", "23.3"]
+hitl = false
+risk = "low"
+v6_key = "6-1-invite-program-staff-with-role-guardrails"
+
+[[entry]]
+id = 2
+type = "story"
+title = "Build Admin Invite And Location Management UI"
+description = "Invite controls with role, assigned Preacher, and location guardrails, so that staff setup can be completed without raw Airtable IDs."
+verify = "it supports inviting Admin, Preacher, and Volunteer users"
+covers = ["R1"]
+after = ["23.1", "23.3"]
+hitl = false
+risk = "low"
+v6_key = "6-2-build-admin-invite-and-location-management-ui"
+
+[[entry]]
+id = 3
+type = "story"
+title = "Support Preacher Volunteer Invites"
+description = "To invite Volunteers assigned to me, so that I can onboard contact-capture help without Admin-only access."
+verify = "it shows only Volunteer invite controls"
+covers = ["R1"]
+after = ["23.1"]
+hitl = false
+risk = "low"
+v6_key = "6-3-support-preacher-volunteer-invites"
+
+[[entry]]
+id = 4
+type = "story"
+title = "Open Airtable Management Handoff Safely"
+description = "To open the configured Airtable management interface, so that deeper operational review remains available when needed."
+verify = "it verifies active Program membership and role server-side"
+covers = ["R2"]
+after = ["23.1"]
+hitl = false
+risk = "low"
+v6_key = "6-4-open-airtable-management-handoff-safely"

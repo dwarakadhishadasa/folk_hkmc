@@ -1,0 +1,61 @@
+# Written by the v6 to v7 migration. Table order is build order.
+
+[[entry]]
+id = 1
+type = "story"
+title = "Migrated baseline and populated local schema"
+description = "Closes CAP-E. Confirms dev carries the migration branch (12 migrations, lib/supabase/, components/grid/), and that the local database is populated rather than schema-only — the current state is all 12 migrations applied and 9 tables present but ZERO rows in contacts, users, locations, and sessions. Adds a readiness check that catches an empty database and a wrong-target configuration, both of which otherwise fail later as confusing test errors."
+verify = "`dev` carries the migration branch's commits including all six Supabase-schema migrations; `pnpm dev:local` leaves a seeded local database; and the harness refuses to run against a non-local Supabase URL rather than mutating hosted data."
+covers = ["R5"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "1-migrated-baseline-and-populated-local-schema"
+
+[[entry]]
+id = 2
+type = "story"
+title = "Playwright harness and deterministic staff authentication"
+description = "Closes CAP-A, CAP-B and CAP-C. Installs the Playwright harness (playwright-core is already a devDependency at ^1.63.0 and chromium-1234 is already in ~/.cache/ms-playwright), and builds the sign-in automation that lets any spec start already authenticated as a known staff role. Ends with one green smoke spec proving the whole chain works end to end."
+verify = "One documented command sequence yields a reachable local Supabase on `:54321`, Mailpit on `:8025`, and the folk app on `:3000`, with a seeded staff chain that can actually sign in."
+covers = ["R1", "R2", "R3"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "2-playwright-harness-and-deterministic-staff-authentication"
+
+[[entry]]
+id = 3
+type = "story"
+title = "Bulk-data fixture generator for matrix row coverage"
+description = "Generates the row volume the matrices assume. HARD PREREQUISITE, not an optional extra: the current seed creates ONE in-scope contact per program, but story 2's matrix assumes 40+ rows for indeterminate-header and select-all, 2-5 selectable rows for selection and bulk rows, and distinct location names for the per-column filter. Story 1's matrix assumed 500 rows for virtualization. Without this generator, 16 of story 2's 19 matrix rows stay Manual and story 2 blocks again on its next attempt for a different-sounding reason at similar cost."
+verify = "The acceptance criteria in its plan hold."
+covers = []
+after = []
+hitl = false
+risk = "low"
+v6_key = "3-bulk-data-fixture-generator-for-matrix-row-coverage"
+
+[[entry]]
+id = 4
+type = "story"
+title = "Coverage map and the story 2 matrix amendment"
+description = "Closes CAP-D. Turns matrix-coverage-map.md from a prediction into a record: runs the suite, maps each of story 2's 19 rows to the spec that actually verified it, flips verdicts to what genuinely passed, and amends story 2's Verification section to point at committed specs instead of manual checks."
+verify = "A committed mapping lists each matrix row to the spec that verifies it; a row with no entry, or whose entry did not pass, is visibly uncovered."
+covers = ["R4"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "4-coverage-map-and-the-story-2-matrix-amendment"
+
+[[entry]]
+id = 5
+type = "story"
+title = "Suite determinism and handoff"
+description = "Proves the suite is a gate rather than a one-shot. Runs it twice consecutively to confirm green-without-reset, confirms a deliberately broken spec makes it exit non-zero, and writes the handoff that tells later story authors how to claim a matrix row. Closes the spec's remaining verification obligations."
+verify = "The acceptance criteria in its plan hold."
+covers = []
+after = []
+hitl = false
+risk = "low"
+v6_key = "5-suite-determinism-and-handoff"

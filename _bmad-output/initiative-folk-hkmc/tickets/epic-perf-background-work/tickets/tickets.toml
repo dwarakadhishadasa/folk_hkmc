@@ -1,0 +1,25 @@
+# Written by the v6 to v7 migration. Table order is build order.
+
+[[entry]]
+id = 1
+type = "story"
+title = "Replace One-Second Session Timers With Deadline-Based Updates"
+description = "Session state to update only when meaningful, so that the page remains responsive without needless re-renders."
+verify = "it schedules a deadline-based update at the close time or uses a lower-frequency update"
+covers = ["R1", "R3"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "5-1-replace-one-second-session-timers-with-deadline-based-updates"
+
+[[entry]]
+id = 2
+type = "story"
+title = "Replace Global Pending-Count Polling With Event-Driven Refresh"
+description = "Pending sync state to update when it can actually change, so that the app avoids unnecessary background work."
+verify = "it checks the service-worker pending count once if service workers are available."
+covers = ["R2", "R3"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "5-2-replace-global-pending-count-polling-with-event-driven-refresh"

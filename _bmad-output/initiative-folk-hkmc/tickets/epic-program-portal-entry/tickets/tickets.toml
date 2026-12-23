@@ -1,0 +1,49 @@
+# Written by the v6 to v7 migration. Table order is build order.
+
+[[entry]]
+id = "1a"
+type = "story"
+title = "Move Current FOLK Runtime Into The FOLK Program App Boundary"
+description = "The existing FOLK runtime preserved inside a dedicated FOLK app boundary, so that current operations keep working while the two-app structure is introduced."
+verify = "the current FOLK App Router runtime is available under or behind `apps/folk`"
+covers = ["R2"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "1-1a-move-current-folk-runtime-into-the-folk-program-app-boundary"
+
+[[entry]]
+id = "1b"
+type = "story"
+title = "Add Gita Life App Shell And Shared Program Configuration"
+description = "Gita Life to have its own portal shell backed by shared Program config, so that Gita Life can start from the same operational foundation without copying FOLK-specific logic."
+verify = "the Gita Life app has an independent App Router shell, metadata, assets slot, and local run/build configuration."
+covers = ["R2"]
+after = ["23.2"]
+hitl = false
+risk = "low"
+v6_key = "1-1b-add-gita-life-app-shell-and-shared-program-configuration"
+
+[[entry]]
+id = 2
+type = "story"
+title = "Add Portal Buttons To Public Program Pages"
+description = "A clear Portal button on each public Program page, so that I can reach the correct staff portal without distracting new visitors."
+verify = "it includes a `Gita Life Portal` entry that links to the configured Gita Life Program App URL"
+covers = ["R1"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "1-2-add-portal-buttons-to-public-program-pages"
+
+[[entry]]
+id = 3
+type = "story"
+title = "Build Program-Branded Landing Pages"
+description = "Each portal landing page to match that Program's identity and vocabulary, so that the experience feels native to Gita Life or FOLK."
+verify = "the page uses Gita Life branding, logo/assets where available, and participant/family/session vocabulary"
+covers = ["R3"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "1-3-build-program-branded-landing-pages"

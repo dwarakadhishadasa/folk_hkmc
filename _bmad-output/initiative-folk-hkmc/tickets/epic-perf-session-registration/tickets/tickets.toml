@@ -1,0 +1,25 @@
+# Written by the v6 to v7 migration. Table order is build order.
+
+[[entry]]
+id = 1
+type = "story"
+title = "Complete Session Registration And Attendance In `/api/registration`"
+description = "Registration from a session link to also mark my attendance, so that I get one clear result without a second mobile network round trip."
+verify = "the server creates the Contact with session-derived assigned preacher and location"
+covers = ["R1", "R2", "R3", "R4", "R5"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "3-1-complete-session-registration-and-attendance-in-api-registration"
+
+[[entry]]
+id = 2
+type = "story"
+title = "Remove The Browser Follow-Up Attendance Call From Session Registration"
+description = "The registration screen to wait for one backend result, so that the mobile flow feels faster and less fragile."
+verify = "the browser sends one request to `/api/registration`"
+covers = ["R1", "R2", "R4"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "3-2-remove-the-browser-follow-up-attendance-call-from-session-registration"

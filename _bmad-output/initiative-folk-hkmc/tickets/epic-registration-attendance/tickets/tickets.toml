@@ -1,0 +1,49 @@
+# Written by the v6 to v7 migration. Table order is build order.
+
+[[entry]]
+id = 1
+type = "story"
+title = "Register Public Program Contacts"
+description = "To register for the active Program with basic profile details, so that I can join without staff intervention."
+verify = "it displays fields enabled for the active Program, including name, mobile number, age or date details where configured, occupation, year where relevant, and location"
+covers = ["R1"]
+after = ["23.1"]
+hitl = false
+risk = "low"
+v6_key = "3-1-register-public-program-contacts"
+
+[[entry]]
+id = 2
+type = "story"
+title = "Capture Attendance From Session Links"
+description = "To mark attendance from a Session-specific link or QR code, so that my presence is recorded for the correct Session."
+verify = "the page preserves the session ID for submission"
+covers = ["R3"]
+after = ["23.1"]
+hitl = false
+risk = "low"
+v6_key = "3-2-capture-attendance-from-session-links"
+
+[[entry]]
+id = 3
+type = "story"
+title = "Hand Unknown Attendees Into Session-Backed Registration"
+description = "The attendance flow to carry my mobile and Session into registration, so that I do not repeat work before attendance is completed."
+verify = "it returns a not-registered state with normalized mobile and preserved session ID"
+covers = ["R2"]
+after = ["23.1"]
+hitl = false
+risk = "low"
+v6_key = "3-3-hand-unknown-attendees-into-session-backed-registration"
+
+[[entry]]
+id = 4
+type = "story"
+title = "Queue And Replay Public Registration And Attendance"
+description = "Registration and attendance submissions to queue during connectivity loss, so that event-day participation can continue when the network is unreliable."
+verify = "the request is queued with Program context, normalized mobile where available, and allowed registration fields"
+covers = ["R4"]
+after = ["23.1"]
+hitl = false
+risk = "low"
+v6_key = "3-4-queue-and-replay-public-registration-and-attendance"
