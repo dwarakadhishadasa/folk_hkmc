@@ -997,6 +997,21 @@ export async function getCallerAssignment(
 }
 
 /**
+ * One of the caller's own assignments, while it is still theirs to call. One
+ * that is done with, or in a campaign that is over, permits nothing any more.
+ */
+export async function requireOpenAssignment(staff: StaffContext, assignmentId: string): Promise<AssignmentRow> {
+  const { assignment } = await assertCallerAssignmentInScope(staff, assignmentId)
+  const campaign = (await readCampaigns(staff.programId, [assignment.campaign_id])).get(assignment.campaign_id)
+
+  if (assignment.status !== "PENDING" || campaign?.status !== "ACTIVE") {
+    throw new CallerAssignmentNotFoundError()
+  }
+
+  return assignment
+}
+
+/**
  * Skip writes a real state. A non-PENDING assignment, or a campaign that is no
  * longer ACTIVE, is a terminal 409; the caller is never dropped silently.
  */

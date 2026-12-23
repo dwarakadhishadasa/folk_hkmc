@@ -125,6 +125,8 @@ export interface OpenContactRecordInput {
   sequence?: readonly string[]
   /** The control that opened the record, for focus restoration. */
   trigger?: HTMLElement | null
+  /** Called after a change to the record is saved, for a page that shows the same contact. */
+  onSaved?: () => void
 }
 
 export interface UseContactRecordResult {

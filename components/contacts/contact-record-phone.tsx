@@ -24,6 +24,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet"
 import { Button } from "@/components/ui/button"
+import { useBackToClose } from "@/hooks/use-back-to-close"
 import { cn } from "@/lib/utils"
 
 /**
@@ -42,12 +43,14 @@ export interface ContactRecordPhoneFrameProps {
   onCommit?: (fieldId: ContactFieldId, value: unknown) => void | Promise<void>
   commentActions?: CommentActions | null
   onClose: () => void
-  onPrevious: () => void
-  onNext: () => void
-  canGoPrevious: boolean
-  canGoNext: boolean
+  onPrevious?: () => void
+  onNext?: () => void
+  canGoPrevious?: boolean
+  canGoNext?: boolean
   returnFocusTo?: HTMLElement | null
   notice?: string | null
+  /** One contact to look at: no comments, and no stepping to another. */
+  viewOnly?: boolean
 }
 
 function isEditableTarget(target: EventTarget | null): boolean {
@@ -69,15 +72,18 @@ export function ContactRecordPhoneFrame({
   onClose,
   onPrevious,
   onNext,
-  canGoPrevious,
-  canGoNext,
+  canGoPrevious = false,
+  canGoNext = false,
   returnFocusTo = null,
   notice = null,
+  viewOnly = false,
 }: ContactRecordPhoneFrameProps) {
   const ready = isContactRecordReady(state)
   const name = ready ? state.contact.name : null
   const triggerRef = useRef<HTMLElement | null>(returnFocusTo)
   const [commentsOpen, setCommentsOpen] = useState(false)
+
+  useBackToClose(true, commentsOpen ? "comments" : "record", commentsOpen ? () => setCommentsOpen(false) : onClose)
 
   useEffect(() => {
     if (returnFocusTo) {
@@ -116,7 +122,9 @@ export function ContactRecordPhoneFrame({
           {name ? `Contact record: ${name}` : "Contact record"}
         </DialogTitle>
         <DialogDescription className="sr-only">
-          The contact&apos;s fields, attendance, campaign history and comments.
+          {viewOnly
+            ? "The contact's fields, attendance and campaign history."
+            : "The contact's fields, attendance, campaign history and comments."}
         </DialogDescription>
         <h1 tabIndex={-1} data-contact-record-heading="" className="sr-only">
           {name ?? "Contact record"}
@@ -137,45 +145,47 @@ export function ContactRecordPhoneFrame({
             <X aria-hidden="true" className="size-[18px]" strokeWidth={2} />
           </Button>
 
-          <div className="flex items-center gap-1">
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              aria-label={commentsOpen ? "Hide comments" : "Show comments"}
-              aria-pressed={commentsOpen}
-              disabled={!ready}
-              onClick={() => setCommentsOpen((open) => !open)}
-              className={cn(
-                "mr-1 size-9 p-0 text-[var(--program-text)]",
-                commentsOpen && "bg-secondary",
-              )}
-            >
-              <MessageSquare aria-hidden="true" className="size-[18px]" />
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              aria-label="Previous contact"
-              disabled={!canGoPrevious}
-              onClick={onPrevious}
-              className="h-9 px-2 text-[12px]"
-            >
-              Previous
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              aria-label="Next contact"
-              disabled={!canGoNext}
-              onClick={onNext}
-              className="h-9 px-2 text-[12px]"
-            >
-              Next
-            </Button>
-          </div>
+          {viewOnly ? null : (
+            <div className="flex items-center gap-1">
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label={commentsOpen ? "Hide comments" : "Show comments"}
+                aria-pressed={commentsOpen}
+                disabled={!ready}
+                onClick={() => setCommentsOpen((open) => !open)}
+                className={cn(
+                  "mr-1 size-9 p-0 text-[var(--program-text)]",
+                  commentsOpen && "bg-secondary",
+                )}
+              >
+                <MessageSquare aria-hidden="true" className="size-[18px]" />
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                aria-label="Previous contact"
+                disabled={!canGoPrevious}
+                onClick={onPrevious}
+                className="h-9 px-2 text-[12px]"
+              >
+                Previous
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                aria-label="Next contact"
+                disabled={!canGoNext}
+                onClick={onNext}
+                className="h-9 px-2 text-[12px]"
+              >
+                Next
+              </Button>
+            </div>
+          )}
         </header>
 
         {notice ? (

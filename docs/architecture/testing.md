@@ -355,6 +355,18 @@ specs own the conflict rules and the refusals. The browser spec walks one
 campaign from its name to its start and reads the rows back. The on-screen
 keyboard, the Back gesture and the safe areas need a real phone.
 
+### Contact details from a campaign on a phone — `pnpm test:e2e:campaign`
+
+| Source | Spec | Tests |
+|---|---|---|
+| `lib/dialer/caller-contact.ts` | `lib/dialer/caller.test.ts` ("loadCallerContactRecord", unit) | 8 |
+| `components/campaign/phone/contact-list.tsx` | `e2e/specs/campaign-assign-select.spec.ts` ("a phone") | 1 |
+| `components/campaign/caller/call-card-contact.tsx` | `e2e/specs/campaign-queue.spec.ts` | 1 |
+| `GET /api/dialer/caller/assignments/[assignmentId]/contact` | `e2e/specs/dialer-route-sweep.spec.ts` | 3 |
+
+The unit tests make the caller's own database access throw, so the details
+cannot come to depend on it: a volunteer's reaches no contacts.
+
 ### Campaign WhatsApp message — `pnpm test:e2e:campaign`
 
 | Source | Spec | Tests |

@@ -7,44 +7,12 @@ import { ArrowLeft, X } from "lucide-react"
 
 import { DOUBLE_TAP_MS, POPPINS, StepIconButton } from "@/components/campaign/phone/step-ui"
 import { Dialog, DialogOverlay, DialogPortal, DialogTitle } from "@/components/ui/dialog"
+import { useBackToClose } from "@/hooks/use-back-to-close"
 import { cn } from "@/lib/utils"
 
 /** How far, or how fast, the sheet has to be pulled down before letting go closes it. */
 const CLOSE_DISTANCE = 120
 const CLOSE_SPEED = 600
-
-interface CloseWatcherLike {
-  onclose: (() => void) | null
-  destroy: () => void
-}
-
-/**
- * Android's Back closes the sheet rather than leaving the step behind it.
- *
- * `CloseWatcher` is Chrome's, and newer than TypeScript's own list of browser
- * features. Without it Back does what it always did. One of them hears a single
- * press, so every screen of the sheet has its own.
- */
-function useBackToClose(open: boolean, screen: string, onClose: () => void) {
-  const closeRef = useRef(onClose)
-
-  useEffect(() => {
-    closeRef.current = onClose
-  }, [onClose])
-
-  useEffect(() => {
-    const Watcher = (window as { CloseWatcher?: new () => CloseWatcherLike }).CloseWatcher
-
-    if (!open || !Watcher) {
-      return
-    }
-
-    const watcher = new Watcher()
-    watcher.onclose = () => closeRef.current()
-
-    return () => watcher.destroy()
-  }, [open, screen])
-}
 
 /**
  * A sheet that rises from the bottom of a phone.

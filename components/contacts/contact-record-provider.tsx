@@ -6,6 +6,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react"
@@ -112,6 +113,7 @@ export function ContactRecordProvider({ children }: { children: ReactNode }) {
   const [notice, setNotice] = useState<string | null>(null)
   const [errorNotice, setErrorNotice] = useState<string | null>(null)
   const [trigger, setTrigger] = useState<HTMLElement | null>(null)
+  const onSavedRef = useRef<(() => void) | undefined>(undefined)
 
   const close = useCallback(() => {
     setNotice(null)
@@ -129,6 +131,7 @@ export function ContactRecordProvider({ children }: { children: ReactNode }) {
       setNotice(null)
       setErrorNotice(null)
       setTrigger(input.trigger ?? null)
+      onSavedRef.current = input.onSaved
       record.open(input)
     },
     [canOpenContactRecord, record.open],
@@ -182,6 +185,7 @@ export function ContactRecordProvider({ children }: { children: ReactNode }) {
       try {
         await record.commit(fieldId, value)
         setNotice(null)
+        onSavedRef.current?.()
       } catch (error) {
         setNotice(error instanceof Error ? error.message : "The change could not be saved.")
         // The shared field editor reverts its draft when the commit rejects;

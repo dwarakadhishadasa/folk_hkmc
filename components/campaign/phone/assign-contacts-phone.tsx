@@ -84,6 +84,7 @@ import {
   startedText,
 } from "@/components/campaign/phone/step-words"
 import { useCampaignStep } from "@/components/campaign/phone/use-campaign-step"
+import { useContactRecordContext } from "@/components/contacts/contact-record-provider"
 import { DestinationLoading } from "@/components/destination-loading"
 import type { SavedGridView } from "@/components/grid/saved-view-types"
 import { Input } from "@/components/ui/input"
@@ -134,6 +135,7 @@ export function AssignContactsPhone({
 }) {
   const router = useRouter()
   const [isLeaving, startLeaving] = useTransition()
+  const contactRecord = useContactRecordContext()
   // Asked again each time: a phone can keep this page open overnight.
   const today = programDay()
   const running = campaign.status === "ACTIVE"
@@ -289,6 +291,15 @@ export function AssignContactsPhone({
         ? now.contactIds.filter((id) => id !== contactId)
         : [...now.contactIds, contactId],
     }))
+
+  const openContact = (contactId: string, trigger: HTMLElement) =>
+    contactRecord?.openContactRecord({
+      contactId,
+      sequence: shown.map((contact) => contact.contactId),
+      trigger,
+      // The list was read before the change, and shows the same name and number.
+      onSaved: () => router.refresh(),
+    })
 
   const toggleAll = () => {
     const ids = new Set((isAllPicked ? shown : selectable).map((contact) => contact.contactId))
@@ -760,6 +771,7 @@ export function AssignContactsPhone({
               contacts={shown}
               picked={picked}
               onToggle={toggleContact}
+              onOpen={openContact}
               filterFields={filtersOn}
               locationNames={locationNames}
               today={today}
@@ -821,7 +833,7 @@ export function AssignContactsPhone({
                     openStep("callers")
                   }}
                 >
-                  {picked.size > 0 ? "Choose callers" : "Tap contacts to select them"}
+                  {picked.size > 0 ? "Choose callers" : "Tick who to call"}
                 </StepButton>
               )}
             </div>

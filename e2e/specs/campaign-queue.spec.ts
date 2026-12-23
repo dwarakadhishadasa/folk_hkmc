@@ -92,6 +92,20 @@ test.describe("the caller card and queue", () => {
     await expect(page.getByRole("button", { name: `Call ${contacts[1].name.split(" ")[0]}` })).toBeVisible()
   })
 
+  test("on a phone, the number opens the contact's details, to look at", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await gotoCallerSession(page, `/campaigns/assignments?campaign=${campaignId}`)
+    await page.getByRole("button", { name: `${contacts[0].phone}, contact details` }).click()
+
+    const record = page.locator("[data-contact-record-phone]")
+    await expect(record.getByText(`Showing record for ${contacts[0].name}`)).toBeAttached()
+    await expect(record.getByRole("button", { name: /comments|Next contact/ })).toHaveCount(0)
+
+    await record.getByRole("button", { name: "Close" }).click()
+    await expect(record).toHaveCount(0)
+    await expect(page.getByRole("button", { name: /^Call / })).toBeVisible()
+  })
+
   test("another caller's assignment is a body-less 404", async ({ request }) => {
     const foreign = await playwrightRequest.newContext({
       baseURL: BASE_URL,

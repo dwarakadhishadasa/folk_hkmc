@@ -479,14 +479,17 @@ async function loadCommentCounts(contactIds: string[]): Promise<Map<string, numb
   return counts
 }
 
-async function loadRollupCounts(contactIds: string[]): Promise<Map<string, RollupCounts>> {
+async function loadRollupCounts(
+  contactIds: string[],
+  client?: ReadClient,
+): Promise<Map<string, RollupCounts>> {
   const rollups = new Map<string, RollupCounts>()
 
   if (contactIds.length === 0) {
     return rollups
   }
 
-  const supabase = await createSupabaseServerClient()
+  const supabase = client ?? (await createSupabaseServerClient())
 
   for (let offset = 0; offset < contactIds.length; offset += MANAGE_ROLLUP_CHUNK_SIZE) {
     const chunk = contactIds.slice(offset, offset + MANAGE_ROLLUP_CHUNK_SIZE)
@@ -666,26 +669,42 @@ export async function loadManageContactRecordRow(params: {
   contactId: string
 }): Promise<Omit<ManageContact, keyof ManageContactCounts>> {
   const { staff, contactId } = params
-  const supabase = await createSupabaseServerClient()
-  const { data, error } = await supabase
-    .from("contacts")
-    .select(CONTACT_COLUMNS)
-    .eq("id", contactId)
-    .eq("program_id", staff.programId)
-    .maybeSingle()
+  const client = await createSupabaseServerClient()
+  const contact = await readManageContactRow({ client, programId: staff.programId, contactId })
 
-  if (error) {
-    throw new AuthzError(500, "manage_contact_read_failed", "Unable to read the contact.")
-  }
-
-  if (!data) {
+  if (!contact) {
     // Throws the named 403/404. The empty read above already ran behind RLS, so
     // this probe can never widen what the caller is allowed to see.
     await assertManageContactInScope(staff, contactId)
     throw new AuthzError(404, "contact_not_found", "Contact not found in this program.")
   }
 
-  return mapManageContact(data as unknown as ContactRow)
+  return contact
+}
+
+/** The reader's own client, or the service role's where something else has permitted the read. */
+type ReadClient =
+  | Awaited<ReturnType<typeof createSupabaseServerClient>>
+  | ReturnType<typeof createSupabaseAdminClient>
+
+/** The row alone, as far as `client` may see it. This checks nobody's scope. */
+export async function readManageContactRow(params: {
+  client: ReadClient
+  programId: string
+  contactId: string
+}): Promise<Omit<ManageContact, keyof ManageContactCounts> | null> {
+  const { data, error } = await params.client
+    .from("contacts")
+    .select(CONTACT_COLUMNS)
+    .eq("id", params.contactId)
+    .eq("program_id", params.programId)
+    .maybeSingle()
+
+  if (error) {
+    throw new AuthzError(500, "manage_contact_read_failed", "Unable to read the contact.")
+  }
+
+  return data ? mapManageContact(data as unknown as ContactRow) : null
 }
 
 /**
@@ -694,9 +713,12 @@ export async function loadManageContactRecordRow(params: {
  * Both views answer for any contact, so the id must come from a row the caller
  * has already read in scope.
  */
-export async function loadManageContactCounts(contactId: string): Promise<ManageContactCounts> {
+export async function loadManageContactCounts(
+  contactId: string,
+  client?: ReadClient,
+): Promise<ManageContactCounts> {
   const [rollups, commentCounts] = await Promise.all([
-    loadRollupCounts([contactId]),
+    loadRollupCounts([contactId], client),
     loadCommentCounts([contactId]),
   ])
   const rollup = rollups.get(contactId)
@@ -1755,8 +1777,9 @@ export async function signManageContactPhotoUrl(photoPath: string | null): Promi
  * nested session/campaign rows are RLS-filtered, so a session outside the
  * caller's patch arrives as a null join rather than a leak.
  *
- * This does not check the contact's scope. Its one caller starts it beside the
- * scoped row read and throws the result away when that read refuses.
+ * This does not check the contact's scope. The record gateway starts it beside
+ * the scoped row read and throws the result away when that read refuses; the
+ * caller's screen has an open assignment first, and passes the service role.
  *
  * Campaign history is the contact's five most recent assignments, ordered by
  * when the assignment was created. The note is the latest call log's
@@ -1766,9 +1789,10 @@ export async function signManageContactPhotoUrl(photoPath: string | null): Promi
 export async function loadManageContactHistory(params: {
   staff: StaffContext
   contactId: string
+  client?: ReadClient
 }): Promise<Omit<ManageContactHistory, "photoUrl">> {
   const { staff, contactId } = params
-  const supabase = await createSupabaseServerClient()
+  const supabase = params.client ?? (await createSupabaseServerClient())
   const programId = staff.programId
 
   const [attendanceResponse, assignmentResponse] = await Promise.all([
