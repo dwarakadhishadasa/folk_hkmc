@@ -2,7 +2,7 @@
  * Story 3.3 — the phone reports screen (frame 1968, with Decision D3).
  *
  * The phone gets the same five KPI buckets as the desktop, because Confirmed
- * is the number the frame's four-row funnel would hide. Outcome mix and recent
+ * is the number the frame's four-row funnel would hide. Calls by outcome and recent
  * activity stay desktop detail, and the screen says so in words rather than
  * leaving a reader to assume the phone is complete.
  *
@@ -63,7 +63,7 @@ test("the phone gets all five buckets, the scoped leaderboard and a visible redu
   await expect(page.locator('[data-report-outcome="CONFIRMED"]')).toBeHidden()
   await expect(page.getByText("Recent activity", { exact: true }).first()).toBeHidden()
   await expect(
-    page.getByText("Outcome mix and recent activity are available on desktop."),
+    page.getByText("Calls by outcome and recent activity are available on desktop."),
   ).toBeVisible()
 
   await expect(page.locator('[data-report-export="mobile"]')).toBeVisible()
@@ -87,7 +87,7 @@ test("a desktop viewport shows the desktop reports layout", async ({ page }) => 
   await expect(page.locator('[data-report-outcome="CONFIRMED"]')).toBeVisible()
   await expect(page.getByText("Recent activity", { exact: true }).first()).toBeVisible()
   await expect(
-    page.getByText("Outcome mix and recent activity are available on desktop."),
+    page.getByText("Calls by outcome and recent activity are available on desktop."),
   ).toBeHidden()
   await expect(page.locator('[data-report-export="desktop"]')).toBeVisible()
   await expect(page.locator('[data-report-export="mobile"]')).toBeHidden()

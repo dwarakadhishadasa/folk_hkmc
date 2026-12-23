@@ -101,7 +101,7 @@ test("the thirteen chips are the stored model and the survey is conditional", as
   await page.getByRole("textbox", { name: "Notes" }).fill("Coming on Sunday")
   await page.getByRole("button", { name: "Save & continue" }).click()
 
-  await expect(page.getByText("Session complete")).toBeVisible()
+  await expect(page.getByRole("heading", { name: "Your call is done" })).toBeVisible()
 
   const log = await latestCallLog(assignment.id)
   expect(log?.disposition_status).toBe("CONFIRMED")

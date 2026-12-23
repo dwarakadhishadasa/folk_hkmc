@@ -44,8 +44,8 @@ const CONTACT: AssignableContactView = {
   profile: { centre: null, level: null, gender: null, language: null },
 }
 
-function called(group: string, label: string, calledAt = "2026-12-20T09:00:00Z") {
-  return { ...CONTACT, recentStatus: { status: group, group, label, calledAt } }
+function called(group: string, label: string, calledAt = "2026-12-20T09:00:00Z", missedAt: string | null = null) {
+  return { ...CONTACT, recentStatus: { status: group, group, label, calledAt, missedAt } }
 }
 
 describe("counts", () => {
@@ -87,6 +87,9 @@ describe("a contact", () => {
     expect(contactLine(CONTACT, LOCATIONS, TODAY)).toBe("Adyar · No calls yet")
     expect(contactLine({ ...CONTACT, locationIds: [] }, LOCATIONS, TODAY)).toBe("No calls yet")
     expect(contactLine(called("CONFIRMED", "Confirmed"), LOCATIONS, TODAY)).toBe("Adyar · Confirmed, 20 Dec")
+    expect(
+      contactLine(called("CONFIRMED", "Confirmed", undefined, "2026-12-22T09:00:00Z"), LOCATIONS, TODAY),
+    ).toBe("Adyar · Confirmed, 20 Dec · Didn’t pick up 22 Dec")
   })
 
   it("puts a wish not to be called in plain words", () => {

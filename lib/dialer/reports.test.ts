@@ -71,7 +71,7 @@ describe("campaign report CSV", () => {
     expect(csv).toContain("Reached,4")
     expect(csv).toContain("Confirmed,2")
     expect(csv).toContain("Never attempted,4")
-    expect(csv).toContain("Outcome mix")
+    expect(csv).toContain("Calls by outcome")
     expect(csv).toContain("Caller rollup")
     expect(csv).toContain("Recent activity")
   })

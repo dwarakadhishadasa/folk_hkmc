@@ -63,7 +63,7 @@ test("the Admin's file carries the funnel, mix, rollup and activity with no inve
   expect(csv).toContain("Confirmed,2")
   expect(csv).toContain("Never attempted,1")
 
-  expect(csv).toContain("Outcome mix")
+  expect(csv).toContain("Calls by outcome")
   expect(csv).toContain("Confirmed,2")
   expect(csv).toContain("May come,0")
   expect(csv).toContain("No answer,1")

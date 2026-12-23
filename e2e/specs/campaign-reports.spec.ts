@@ -6,7 +6,7 @@
  * that difference visible with a fifth assignment outside the Preacher's scope,
  * so the two sets of expected numbers are not accidentally equal.
  *
- * The screen is graded against the five KPI buckets, the outcome mix, the
+ * The screen is graded against the five KPI buckets, the calls by outcome, the
  * leaderboard and recent activity. The RPC's arithmetic is Story 1.9's test,
  * not this one's: here the assertions are that the payload is rendered,
  * labelled and scoped.

@@ -2,14 +2,13 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { usePathname } from "next/navigation"
-import { ChevronDown, List, Megaphone, Phone } from "lucide-react"
+import { Check, ChevronDown, List, Megaphone, Phone, Undo2 } from "lucide-react"
 
 import { CampaignEmptyState } from "@/components/campaign/campaign-empty-state"
 import { CampaignPageHeader } from "@/components/campaign/campaign-page-header"
 import { CampaignSubNav } from "@/components/campaign/campaign-sub-nav"
-import { formatCampaignDate } from "@/components/campaign/campaign-format"
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { createBrowserId } from "@/lib/browser-id"
+import { standingAfter, type CallOutcome } from "@/lib/dialer/call-again"
 import {
   dispositionGroupFor,
   isDispositionStatus,
@@ -21,16 +20,17 @@ import { fillWhatsAppMessage, messageFirstName, whatsAppHref } from "@/lib/diale
 import type { StaffRole } from "@hkmc/data-contracts"
 
 import { CallCard } from "./call-card"
+import { CampaignDone, CampaignDoneActions } from "./campaign-done"
 import { DispositionScreen, type DispositionAnswer, type DispositionAnswers, type SaveReceipt } from "./disposition-screen"
 import { createMessageSync } from "./message-sync"
-import { QueueDrawer } from "./queue-drawer"
-import { SessionSummary } from "./session-summary"
+import { QueueDrawer, type QueueHold } from "./queue-drawer"
+import { backInQueue, callDay, contactCount, outOfQueue, queueProgress, startingAnswers } from "./queue-words"
 import { MessageSentLine, WhatsAppButton, type ContactMessage } from "./whatsapp-send"
 import type {
+  CallAgainResult,
   CallerQueueEntry,
   CallerQueuePayload,
   CallerQueueRosterItem,
-  CallerSessionSummary,
   CallerSurveyQuestion,
 } from "./caller-types"
 
@@ -41,7 +41,14 @@ const TAB_CHANNEL = "dialer-session"
 const LOCK_TTL_MS = 12_000
 const HEARTBEAT_MS = 4_000
 
-type Phase = "card" | "disposition" | "summary" | "empty"
+type Phase = "card" | "disposition"
+
+/** The last change to who is waiting, for as long as it can be taken back. */
+interface QueueChange {
+  kind: "back" | "out"
+  assignmentIds: string[]
+  text: string
+}
 
 interface Draft {
   assignmentId: string
@@ -197,44 +204,24 @@ function namedSaveFailure(code: string | undefined, fallback: string): string {
   }
 }
 
-function resolveInitialCurrentId(
+/** The campaign the page opens on: the one asked for, or else the first with a call left. */
+function resolveInitialCampaignId(
   queue: CallerQueuePayload,
   initialAssignmentId: string | null,
   initialCampaignId: string | null,
 ): string | null {
-  if (initialAssignmentId && queue.entries.some((entry) => entry.assignmentId === initialAssignmentId)) {
-    return initialAssignmentId
-  }
+  const asked = queue.entries.find((entry) => entry.assignmentId === initialAssignmentId)?.campaignId ?? initialCampaignId
 
-  if (initialCampaignId) {
-    const first = queue.entries.find((entry) => entry.campaignId === initialCampaignId)
-    if (first) {
-      return first.assignmentId
-    }
-  }
-
-  return queue.entries[0]?.assignmentId ?? null
+  return (
+    queue.campaigns.find((campaign) => campaign.id === asked)?.id ??
+    queue.entries[0]?.campaignId ??
+    queue.campaigns[0]?.id ??
+    null
+  )
 }
 
-function resolveInitialPhase(
-  queue: CallerQueuePayload,
-  initialAssignmentId: string | null,
-  initialCampaignId: string | null,
-  requested: string | null,
-): Phase {
-  if (requested === "disposition" && initialAssignmentId) {
-    return queue.entries.some((entry) => entry.assignmentId === initialAssignmentId) ? "disposition" : "card"
-  }
-
-  if (requested === "summary" && initialCampaignId) {
-    return "summary"
-  }
-
-  if (queue.entries.length > 0) {
-    return "card"
-  }
-
-  return initialCampaignId ? "summary" : "empty"
+function readUnsentIds(): string[] {
+  return readOffline().map((entry) => entry.payload.assignmentId)
 }
 
 /**
@@ -262,14 +249,16 @@ export function CallerSession({
   const pathname = usePathname()
   const [entries, setEntries] = useState<CallerQueueEntry[]>(initialQueue.entries)
   const [roster, setRoster] = useState<CallerQueueRosterItem[]>(initialQueue.roster)
-  const [counts, setCounts] = useState(initialQueue.counts)
   const [campaigns, setCampaigns] = useState(initialQueue.campaigns)
   const [surveysByCampaign, setSurveysByCampaign] = useState(initialQueue.surveysByCampaign)
-  const [currentId, setCurrentId] = useState<string | null>(() =>
-    resolveInitialCurrentId(initialQueue, initialAssignmentId, initialCampaignId),
+  const [campaignId, setCampaignId] = useState(() =>
+    resolveInitialCampaignId(initialQueue, initialAssignmentId, initialCampaignId),
   )
+  const [chosenId, setChosenId] = useState<string | null>(initialAssignmentId)
   const [phase, setPhase] = useState<Phase>(() =>
-    resolveInitialPhase(initialQueue, initialAssignmentId, initialCampaignId, initialPhase),
+    initialPhase === "disposition" && initialQueue.entries.some((entry) => entry.assignmentId === initialAssignmentId)
+      ? "disposition"
+      : "card",
   )
   const [callStarted, setCallStarted] = useState(false)
   const [queueOpen, setQueueOpen] = useState(false)
@@ -285,24 +274,36 @@ export function CallerSession({
   const [saving, setSaving] = useState(false)
   const [callError, setCallError] = useState<string | null>(null)
   const [draftNotice, setDraftNotice] = useState(false)
-  const [notice, setNotice] = useState<{ entry: CallerQueueEntry } | null>(null)
-  const [summary, setSummary] = useState<CallerSessionSummary | null>(null)
-  const [summaryLoading, setSummaryLoading] = useState(false)
-  const [summaryFailure, setSummaryFailure] = useState<string | null>(null)
-  const [recalling, setRecalling] = useState(false)
+  const [unsentIds, setUnsentIds] = useState<string[]>([])
+  const [queueChange, setQueueChange] = useState<QueueChange | null>(null)
+  const [isMoving, setIsMoving] = useState(false)
+  const [moveFailure, setMoveFailure] = useState<string | null>(null)
   const [messageSync] = useState(() => createMessageSync())
 
   const tabIdRef = useRef("")
   const callStartedAtRef = useRef(0)
   const leftAppRef = useRef(false)
-  const [lastCampaignId, setLastCampaignId] = useState<string | null>(initialCampaignId)
+  // Counts the changes made here, so a slower read of the queue cannot undo one.
+  const changesRef = useRef(0)
   const copyTimerRef = useRef<number | null>(null)
 
-  const currentIndex = entries.findIndex((entry) => entry.assignmentId === currentId)
-  const current = currentIndex >= 0 ? entries[currentIndex] : null
-  const currentCampaign = current ? campaigns.find((campaign) => campaign.id === current.campaignId) ?? null : null
-  const survey = current ? surveysByCampaign[current.campaignId] ?? [] : []
-  const summaryCampaignId = current?.campaignId ?? lastCampaignId ?? initialCampaignId ?? campaigns[0]?.id ?? null
+  const campaignEntries = entries.filter((entry) => entry.campaignId === campaignId)
+  const current = campaignEntries.find((entry) => entry.assignmentId === chosenId) ?? campaignEntries[0] ?? null
+  const currentCampaign = campaigns.find((campaign) => campaign.id === campaignId) ?? null
+  const campaignRows = roster.filter((row) => row.campaignId === campaignId)
+  const survey = useMemo(
+    () => (current ? (surveysByCampaign[current.campaignId] ?? []) : []),
+    [current, surveysByCampaign],
+  )
+  const filledIn = useMemo(() => startingAnswers(current, survey), [current, survey])
+  const isFilledIn = Object.keys(filledIn).length > 0
+
+  const hold: QueueHold | null =
+    current && (callStarted || (draftNotice && !unsentIds.includes(current.assignmentId)))
+      ? { kind: "unsaved", contactName: current.contactName }
+      : unsentIds.length > 0
+        ? { kind: "unsent" }
+        : null
 
   useEffect(() => {
     document.body.dataset.callerSession = "ready"
@@ -311,19 +312,6 @@ export function CallerSession({
       delete document.body.dataset.callerSession
     }
   }, [])
-
-  useEffect(() => {
-    if (!currentId && entries.length > 0) {
-      setCurrentId(entries[0].assignmentId)
-      setPhase("card")
-    }
-  }, [currentId, entries])
-
-  useEffect(() => {
-    if (current) {
-      setLastCampaignId(current.campaignId)
-    }
-  }, [current])
 
   useEffect(() => {
     if (typeof window === "undefined") {
@@ -463,8 +451,6 @@ export function CallerSession({
 
     if (phase === "disposition") {
       params.set("phase", "disposition")
-    } else if (phase === "summary") {
-      params.set("phase", "summary")
     } else {
       params.delete("phase")
     }
@@ -483,13 +469,14 @@ export function CallerSession({
 
     const draft = readDraft(current.assignmentId, current.attempt)
     if (!draft) {
+      setAnswers((previous) => (Object.keys(previous).length > 0 ? previous : filledIn))
       return
     }
 
     setStatus(isDispositionStatus(draft.status) ? draft.status : null)
     setNotes(draft.notes)
     setAnswers(draft.answers)
-  }, [phase, current])
+  }, [phase, current, filledIn])
 
   useEffect(() => {
     if (!current) {
@@ -505,7 +492,8 @@ export function CallerSession({
       return
     }
 
-    const hasContent = status !== null || notes.trim().length > 0 || Object.keys(answers).length > 0
+    const hasContent =
+      status !== null || notes.trim().length > 0 || (answers !== filledIn && Object.keys(answers).length > 0)
     if (!hasContent) {
       return
     }
@@ -518,43 +506,42 @@ export function CallerSession({
       answers,
       savedAt: Date.now(),
     } satisfies Draft)
-  }, [phase, current, status, notes, answers])
+  }, [phase, current, status, notes, answers, filledIn])
 
-  const refreshMeta = useCallback(async () => {
-    try {
-      const response = await fetch("/api/dialer/caller/queue", { cache: "no-store" })
-      if (!response.ok) {
-        return null
-      }
-
-      const data = (await response.json()) as CallerQueuePayload
-      setCounts(data.counts)
-      setCampaigns(data.campaigns)
-      setSurveysByCampaign(data.surveysByCampaign)
-      return data
-    } catch {
-      return null
-    }
+  const showQueue = useCallback((queue: CallerQueuePayload) => {
+    setEntries(queue.entries)
+    setRoster(queue.roster)
+    setCampaigns(queue.campaigns)
+    setSurveysByCampaign(queue.surveysByCampaign)
   }, [])
 
-  const refreshQueue = useCallback(async (): Promise<CallerQueuePayload | null> => {
-    try {
-      const response = await fetch("/api/dialer/caller/queue", { cache: "no-store" })
-      if (!response.ok) {
-        return null
-      }
+  /**
+   * Reads the queue again. The people are only replaced when asked to, and not
+   * when something changed here meanwhile: that answer is already out of date.
+   */
+  const refreshQueue = useCallback(
+    async ({ withPeople }: { withPeople: boolean }) => {
+      const changes = changesRef.current
 
-      const data = (await response.json()) as CallerQueuePayload
-      setEntries(data.entries)
-      setRoster(data.roster)
-      setCounts(data.counts)
-      setCampaigns(data.campaigns)
-      setSurveysByCampaign(data.surveysByCampaign)
-      return data
-    } catch {
-      return null
-    }
-  }, [])
+      try {
+        const response = await fetch("/api/dialer/caller/queue", { cache: "no-store" })
+        if (!response.ok) {
+          return
+        }
+
+        const queue = (await response.json()) as CallerQueuePayload
+
+        if (withPeople && changes === changesRef.current) {
+          showQueue(queue)
+        } else {
+          setSurveysByCampaign(queue.surveysByCampaign)
+        }
+      } catch {
+        // What is on screen still stands; the next save or reload reads it again.
+      }
+    },
+    [showQueue],
+  )
 
   const drainOffline = useCallback(async () => {
     const queued = readOffline()
@@ -562,7 +549,7 @@ export function CallerSession({
       return
     }
 
-    const remaining: OfflineEntry[] = []
+    const settled = new Set<string>()
 
     for (const entry of queued) {
       try {
@@ -572,30 +559,39 @@ export function CallerSession({
           body: JSON.stringify(entry.payload),
         })
 
+        if (response.status === 202) {
+          // The service worker answered: the phone is still offline, so it is not sent.
+          continue
+        }
+
         if (response.ok) {
           removeDraft(entry.payload.assignmentId, entry.payload.attempt)
-        } else if (response.status === 202 || response.status === 409 || response.status === 400) {
-          // 202 is accepted by the service worker, 409 is a permanent refusal,
-          // and 400 is a malformed entry: all three must drain rather than wedge
-          // the queue. The draft survives a permanent refusal; only a confirmed
-          // write removes it.
-        } else {
-          remaining.push(entry)
+          settled.add(entry.id)
+        } else if (response.status === 409 || response.status === 400) {
+          // A permanent refusal or a malformed entry must drain rather than wedge
+          // the queue. The draft survives; only a confirmed write removes it.
+          settled.add(entry.id)
         }
       } catch {
-        remaining.push(entry)
+        // Still offline; it waits for the next try.
       }
     }
 
-    writeOffline(remaining)
+    // Read again: a result can have joined the queue while these were being sent.
+    writeOffline(readOffline().filter((entry) => !settled.has(entry.id)))
+    setUnsentIds(readUnsentIds())
   }, [])
 
   useEffect(() => {
     const sendWaiting = () => {
-      void drainOffline()
+      // Each try made offline would only add another copy to the service worker's queue.
+      if (navigator.onLine) {
+        void drainOffline()
+      }
       messageSync.retry()
     }
 
+    setUnsentIds(readUnsentIds())
     sendWaiting()
     window.addEventListener("online", sendWaiting)
     const timer = window.setInterval(sendWaiting, 30_000)
@@ -606,98 +602,69 @@ export function CallerSession({
     }
   }, [drainOffline, messageSync])
 
-  const loadSummary = useCallback(async (campaignId: string) => {
-    setSummaryLoading(true)
-    setSummaryFailure(null)
-
-    try {
-      const response = await fetch(
-        `/api/dialer/caller/session/summary?campaignId=${encodeURIComponent(campaignId)}`,
-        { cache: "no-store" },
-      )
-
-      if (!response.ok) {
-        setSummaryFailure("Your session summary could not be loaded.")
-        return
-      }
-
-      setSummary((await response.json()) as CallerSessionSummary)
-    } catch {
-      setSummaryFailure("Your session summary could not be loaded.")
-    } finally {
-      setSummaryLoading(false)
-    }
+  /** Clears what belongs to the contact on screen, before another one takes its place. */
+  const leaveContact = useCallback(() => {
+    setStatus(null)
+    setNotes("")
+    setAnswers({})
+    setReceipt(null)
+    setFailure(null)
+    setCallStarted(false)
+    setCopyState("idle")
+    setCallError(null)
+    setPickerOpen(false)
+    setPhase("card")
+    leftAppRef.current = false
   }, [])
 
-  useEffect(() => {
-    if (phase === "summary" && summaryCampaignId) {
-      void loadSummary(summaryCampaignId)
-    }
-  }, [phase, summaryCampaignId, loadSummary])
-
+  /** Takes a saved result into the lists, and moves on within the campaign. True when it was the last call. */
   const advance = useCallback(
-    (
-      from: CallerQueueEntry,
-      counted: boolean,
-      statusGroup: string | undefined,
-      outcome: { status: "COMPLETED"; dispositionStatus: string | null },
-    ) => {
-      const index = entries.findIndex((entry) => entry.assignmentId === from.assignmentId)
-      const remaining = entries.filter((entry) => entry.assignmentId !== from.assignmentId)
-      const next = index >= 0 ? entries[index + 1] ?? remaining[0] ?? null : remaining[0] ?? null
+    (from: CallerQueueEntry, call: CallOutcome): boolean => {
+      const isRefusal = call.statusGroup === "NOT_INTERESTED"
+      const remaining = entries.filter(
+        (entry) =>
+          entry.assignmentId !== from.assignmentId && !(isRefusal && entry.contactId === from.contactId),
+      )
+      const ahead = remaining.filter((entry) => entry.campaignId === from.campaignId)
+      const place = entries.findIndex((entry) => entry.assignmentId === from.assignmentId)
+      const next = ahead.find((entry) => entries.indexOf(entry) > place) ?? ahead[0] ?? null
 
+      changesRef.current += 1
       setEntries(remaining)
       setRoster((previous) =>
-        previous.map((row) =>
-          row.assignmentId === from.assignmentId
-            ? {
-                ...row,
-                status: outcome.status,
-                latestDispositionStatus: outcome.dispositionStatus ?? row.latestDispositionStatus,
-                latestStatusGroup: statusGroup ?? row.latestStatusGroup,
-                actionable: false,
-              }
-            : row,
-        ),
-      )
-      setCounts((previous) => ({
-        ...previous,
-        pending: Math.max(0, previous.pending - 1),
-        called: previous.called + (counted && from.attempt === 1 ? 1 : 0),
-        reached: previous.reached + (counted && statusGroup && isReachedGroup(statusGroup) ? 1 : 0),
-        noAnswer: previous.noAnswer + (counted && statusGroup === "NOT_REACHABLE" ? 1 : 0),
-      }))
-      setCampaigns((previous) =>
-        previous.map((campaign) =>
-          campaign.id === from.campaignId && counted && from.attempt === 1
-            ? { ...campaign, called: campaign.called + 1 }
-            : campaign,
-        ),
-      )
-      setStatus(null)
-      setNotes("")
-      setAnswers({})
-      setReceipt(null)
-      setFailure(null)
-      setCallStarted(false)
-      setCopyState("idle")
-      setCallError(null)
-      setPickerOpen(false)
-      leftAppRef.current = false
+        previous.map((row) => {
+          if (row.contactId !== from.contactId) {
+            return row
+          }
 
-      if (next) {
-        setCurrentId(next.assignmentId)
-        setPhase("card")
+          const isThisRow = row.assignmentId === from.assignmentId
 
-        if (next.campaignId !== from.campaignId) {
-          setNotice({ entry: next })
-        }
-      } else {
-        setCurrentId(null)
-        setPhase("summary")
-      }
+          return {
+            ...row,
+            ...(isThisRow
+              ? {
+                  ...standingAfter(row, call),
+                  status: "COMPLETED" as const,
+                  isNumberCorrected: call.statusGroup === "NOT_REACHABLE" && row.isNumberCorrected,
+                }
+              : null),
+            actionable: row.actionable && !isThisRow && !isRefusal,
+            // What they said last counts in every campaign.
+            refusedIn: !isReachedGroup(call.statusGroup)
+              ? row.refusedIn
+              : isRefusal
+                ? { campaignName: row.campaignId === from.campaignId ? null : from.campaignName }
+                : null,
+          }
+        }),
+      )
+      setQueueChange(null)
+      leaveContact()
+      setChosenId(next?.assignmentId ?? null)
+
+      return next === null
     },
-    [entries],
+    [entries, leaveContact],
   )
 
   const openDisposition = useCallback(() => {
@@ -713,14 +680,15 @@ export function CallerSession({
     } else {
       setStatus(null)
       setNotes("")
-      setAnswers({})
+      setAnswers(filledIn)
     }
 
     setReceipt(null)
     setFailure(null)
     setCallError(null)
+    setQueueOpen(false)
     setPhase("disposition")
-  }, [current])
+  }, [current, filledIn])
 
   // The phone app takes focus for the duration of a `tel:` call, so the tab
   // leaving and coming back is the return signal. The listeners are only
@@ -777,10 +745,6 @@ export function CallerSession({
     }
   }, [callStarted, phase, openDisposition])
 
-  function resumeDraft() {
-    openDisposition()
-  }
-
   function markMessage(assignmentId: string, sent: boolean) {
     messageSync.set(assignmentId, sent)
 
@@ -822,15 +786,6 @@ export function CallerSession({
       : null
   }
 
-  function dismissNotice() {
-    if (!notice) {
-      return
-    }
-
-    setNotice(null)
-    setCallStarted(false)
-  }
-
   async function copyPhone(phone: string): Promise<boolean> {
     try {
       await navigator.clipboard.writeText(phone)
@@ -853,7 +808,7 @@ export function CallerSession({
   }
 
   async function handleCall() {
-    if (!current || tabConflict || notice || callStarted) {
+    if (!current || tabConflict || callStarted) {
       return
     }
 
@@ -868,6 +823,7 @@ export function CallerSession({
     callStartedAtRef.current = Date.now()
     leftAppRef.current = false
     setCallStarted(true)
+    setQueueChange(null)
 
     if (copyTimerRef.current !== null) {
       window.clearTimeout(copyTimerRef.current)
@@ -923,31 +879,27 @@ export function CallerSession({
       })
 
       if (response.status === 202) {
-        const queued = readOffline().filter(
-          (entry) =>
-            entry.payload.assignmentId !== payload.assignmentId || entry.payload.attempt !== payload.attempt,
-        )
-        queued.push({ id: createBrowserId(), payload, savedAt: Date.now() })
-        writeOffline(queued)
-        setReceipt({ kind: "queued", text: "Queued — will send" })
-        setSessionReceipt({ kind: "queued", text: "Queued — will send" })
-        setSaving(false)
-        advance(current, false, group, { status: "COMPLETED", dispositionStatus: status })
+        keepForLater(current, payload, group)
         return
       }
 
       if (response.ok) {
-        const body = (await response.json().catch(() => null)) as { receipt?: { statusGroup?: string } } | null
+        const body = (await response.json().catch(() => null)) as {
+          receipt?: { statusGroup?: string; calledAt?: string }
+        } | null
         const text = `Saved ${formatTime(new Date())}`
-        setReceipt({ kind: "saved", text })
         setSessionReceipt({ kind: "saved", text })
         removeDraft(current.assignmentId, current.attempt)
         setSaving(false)
-        advance(current, true, body?.receipt?.statusGroup ?? group, {
-          status: "COMPLETED",
+        const isLastCall = advance(current, {
           dispositionStatus: status,
+          statusGroup: body?.receipt?.statusGroup ?? group,
+          notes: payload.followUpNotes,
+          calledAt: body?.receipt?.calledAt || new Date().toISOString(),
         })
-        void refreshMeta()
+        // People assigned in the meantime join once this campaign has nobody left. An
+        // unsent result is still waiting on the server, and would come back as a call.
+        void refreshQueue({ withPeople: isLastCall && readUnsentIds().length === 0 })
         return
       }
 
@@ -958,117 +910,141 @@ export function CallerSession({
       setSessionReceipt({ kind: "failed", text: "Save failed — try again" })
       setSaving(false)
     } catch {
-      const queued = readOffline().filter(
-        (entry) =>
-          entry.payload.assignmentId !== payload.assignmentId || entry.payload.attempt !== payload.attempt,
-      )
-      queued.push({ id: createBrowserId(), payload, savedAt: Date.now() })
-      writeOffline(queued)
-      setReceipt({ kind: "queued", text: "Queued — will send" })
-      setSessionReceipt({ kind: "queued", text: "Queued — will send" })
-      setSaving(false)
-      advance(current, false, group, { status: "COMPLETED", dispositionStatus: status })
+      keepForLater(current, payload, group)
     }
   }
 
-  async function handleRecall() {
-    const campaignId = summary?.campaign.id ?? summaryCampaignId
-    if (!campaignId || recalling) {
+  /** The phone is offline: the result waits here, and the caller goes on. */
+  function keepForLater(entry: CallerQueueEntry, payload: OfflinePayload, statusGroup: string) {
+    const queued = readOffline().filter(
+      (waiting) =>
+        waiting.payload.assignmentId !== payload.assignmentId || waiting.payload.attempt !== payload.attempt,
+    )
+    queued.push({ id: createBrowserId(), payload, savedAt: Date.now() })
+    writeOffline(queued)
+    setUnsentIds(readUnsentIds())
+    setSessionReceipt({ kind: "queued", text: "Queued — will send" })
+    setSaving(false)
+    advance(entry, {
+      dispositionStatus: payload.dispositionStatus,
+      statusGroup,
+      notes: payload.followUpNotes,
+      calledAt: new Date().toISOString(),
+    })
+  }
+
+  async function sendUnsent() {
+    setIsMoving(true)
+    setMoveFailure(null)
+    await drainOffline()
+
+    if (readUnsentIds().length > 0) {
+      setMoveFailure("It could not be sent yet. Check your connection and try again.")
+    } else {
+      await refreshQueue({ withPeople: true })
+    }
+
+    setIsMoving(false)
+  }
+
+  /** Puts people back to be called again, or takes them out; `isUndo` when it takes back the last change. */
+  async function movePeople(kind: QueueChange["kind"], assignmentIds: string[], isUndo = false) {
+    if (!campaignId || isMoving) {
       return
     }
 
-    setRecalling(true)
-    setSummaryFailure(null)
+    setIsMoving(true)
+    setMoveFailure(null)
 
     try {
       const response = await fetch("/api/dialer/caller/session/recall", {
-        method: "POST",
+        method: kind === "back" ? "POST" : "DELETE",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ campaignId }),
+        body: JSON.stringify({ campaignId, assignmentIds }),
       })
 
       if (!response.ok) {
         const body = (await response.json().catch(() => null)) as { message?: string } | null
-        setSummaryFailure(body?.message ?? "The re-queue was refused.")
-        setRecalling(false)
+        setMoveFailure(body?.message ?? "Your queue could not be changed. Try again.")
         return
       }
 
-      const queue = await refreshQueue()
-      const first = queue?.entries.find((entry) => entry.campaignId === campaignId) ?? queue?.entries[0] ?? null
+      const result = (await response.json()) as CallAgainResult
+      const moved = new Set(result.assignmentIds)
+      const people = result.queue.roster.filter((row) => moved.has(row.assignmentId))
 
-      if (first) {
-        setCurrentId(first.assignmentId)
-        setPhase("card")
-        setCallStarted(false)
-        setSessionReceipt({ kind: "saved", text: "Re-queued — your unreachable contacts are back" })
-      } else {
-        await loadSummary(campaignId)
+      changesRef.current += 1
+      showQueue(result.queue)
+
+      if (people.length === 0) {
+        setQueueChange(null)
+        setMoveFailure("Nobody was moved, because their calls have changed. This list is now up to date.")
+        return
+      }
+
+      setQueueChange(
+        isUndo
+          ? null
+          : {
+              kind,
+              assignmentIds: people.map((row) => row.assignmentId),
+              text: kind === "back" ? backInQueue(people) : outOfQueue(people),
+            },
+      )
+
+      if (kind === "back" && !isUndo) {
+        leaveContact()
+        setSessionReceipt(null)
+        setChosenId(result.queue.entries.find((entry) => moved.has(entry.assignmentId))?.assignmentId ?? null)
+        setQueueOpen(false)
       }
     } catch {
-      setSummaryFailure("The re-queue could not be sent.")
+      setMoveFailure("Your queue could not be changed. Check your connection and try again.")
     } finally {
-      setRecalling(false)
+      setIsMoving(false)
     }
   }
 
-  async function handleDone() {
-    const queue = await refreshQueue()
-    const first = queue?.entries[0] ?? null
-
-    if (first) {
-      setCurrentId(first.assignmentId)
-      setPhase("card")
-      setCallStarted(false)
-      setSessionReceipt(null)
-    } else {
-      setEntries([])
-      setPhase("empty")
+  function undoChange() {
+    if (queueChange) {
+      void movePeople(queueChange.kind === "back" ? "out" : "back", queueChange.assignmentIds, true)
     }
   }
 
-  function jumpTo(entry: CallerQueueEntry) {
-    setCurrentId(entry.assignmentId)
-    setPhase("card")
-    setQueueOpen(false)
-    setCallStarted(false)
-    setCallError(null)
-    setReceipt(null)
-    setFailure(null)
-    setStatus(null)
-    setNotes("")
-    setAnswers({})
-    setDraftNotice(readDraft(entry.assignmentId, entry.attempt) !== null)
+  /** The Undo inside the queue lasts until the caller does something else there. */
+  function moveOn() {
+    setMoveFailure(null)
+    setQueueChange((change) => (change?.kind === "out" ? null : change))
+  }
+
+  function openQueue(open: boolean) {
+    moveOn()
+    setQueueOpen(open)
+  }
+
+  function jumpTo(assignmentId: string) {
+    leaveContact()
+    setChosenId(assignmentId)
     setSessionReceipt(null)
-    leftAppRef.current = false
+    openQueue(false)
   }
 
-  function jumpToId(assignmentId: string) {
-    const entry = entries.find((candidate) => candidate.assignmentId === assignmentId)
-    if (entry) {
-      jumpTo(entry)
-    }
-  }
-
-  function selectCampaign(campaignId: string) {
-    const first = entries.find((entry) => entry.campaignId === campaignId)
+  function selectCampaign(id: string) {
     setPickerOpen(false)
-    if (first) {
-      jumpTo(first)
+
+    if (id !== campaignId) {
+      leaveContact()
+      moveOn()
+      setQueueChange(null)
+      setSessionReceipt(null)
+      setCampaignId(id)
+      setChosenId(null)
     }
   }
 
-  const subtitle = useMemo(() => {
-    if (currentCampaign) {
-      return `${currentCampaign.name} · ${currentCampaign.total} contacts`
-    }
-
-    if (campaigns.length > 1) {
-      return `${entries.length} contacts across ${campaigns.length} campaigns`
-    }
-
-    return "Your call queue"
-  }, [currentCampaign, campaigns.length, entries.length])
+  function callsLeft(id: string): number {
+    return entries.filter((entry) => entry.campaignId === id).length
+  }
 
   if (tabConflict) {
     return (
@@ -1101,6 +1077,9 @@ export function CallerSession({
           status={status}
           notes={notes}
           answers={answers}
+          filledInFrom={
+            isFilledIn && current.previousAnswers ? callDay(current.previousAnswers.answeredAt) : null
+          }
           receipt={receipt}
           failure={failure}
           saving={saving}
@@ -1116,26 +1095,7 @@ export function CallerSession({
     )
   }
 
-  if (phase === "summary") {
-    return (
-      <div className="-m-6 flex min-h-full flex-1 flex-col bg-background md:mx-auto md:my-0 md:max-w-[430px] md:border-x md:border-[#E2E8F0] dark:md:border-[var(--border)]">
-        <div className="hidden px-4 pt-4 md:block">
-          <CampaignSubNav role={role} />
-        </div>
-        <SessionSummary
-          summary={summary}
-          loading={summaryLoading}
-          recalling={recalling}
-          failure={summaryFailure}
-          receipt={sessionReceipt}
-          onRecall={() => void handleRecall()}
-          onDone={() => void handleDone()}
-        />
-      </div>
-    )
-  }
-
-  if (phase === "empty" || !current) {
+  if (!currentCampaign) {
     return (
       <div className="-m-6 flex min-h-full flex-1 flex-col bg-background">
         <div className="hidden px-4 pt-4 md:block">
@@ -1152,8 +1112,9 @@ export function CallerSession({
     )
   }
 
-  const callBlocked = notice !== null
-  const message = messageFor(current)
+  const message = current ? messageFor(current) : null
+  const progress = queueProgress(campaignRows)
+  const nextCampaign = campaigns.find((campaign) => campaign.id !== campaignId && callsLeft(campaign.id) > 0)
 
   return (
     <div className="-m-6 flex min-h-full flex-1 flex-col bg-background md:mx-auto md:my-0 md:max-w-[430px] md:border-x md:border-[#E2E8F0] dark:md:border-[var(--border)]">
@@ -1161,95 +1122,129 @@ export function CallerSession({
         <CampaignSubNav role={role} />
       </div>
       <div className="flex min-h-0 flex-1 flex-col p-4 pb-5">
-        <CampaignPageHeader title="Assignments" subtitle={subtitle} />
+        <CampaignPageHeader title="Assignments" subtitle={`${currentCampaign.name} · ${contactCount(campaignRows.length)}`} />
 
-        {campaigns.length > 0 ? (
-          <div className="relative mt-3">
-            <button
-              type="button"
-              onClick={() => setPickerOpen((open) => !open)}
-              aria-expanded={pickerOpen}
-              className="flex h-[54px] w-full items-center gap-2.5 rounded-[10px] border border-[#E2E8F0] bg-card px-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--program-primary)] dark:border-[var(--border)]"
-            >
-              <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-[#EEF1F8] dark:bg-[var(--secondary)]">
-                <Megaphone className="size-4 text-[var(--program-text)]" strokeWidth={1.35} aria-hidden="true" />
-              </span>
-              <span className="flex min-w-0 flex-col">
-                <span className="text-[10px] font-semibold text-[var(--muted-foreground)]">Campaign</span>
-                <span className="truncate text-[14px] font-semibold text-[var(--program-text)]">
-                  {currentCampaign?.name ?? "Choose a campaign"}
-                </span>
-              </span>
-              <span className="flex-1" />
-              <ChevronDown className="size-2.5 text-[var(--muted-foreground)]" strokeWidth={1.5} aria-hidden="true" />
-            </button>
-
-            {pickerOpen ? (
-              <>
-                <button
-                  type="button"
-                  aria-label="Close the campaign list"
-                  className="fixed inset-0 z-10 cursor-default"
-                  onClick={() => setPickerOpen(false)}
-                />
-                <div className="absolute inset-x-0 top-[58px] z-20 overflow-hidden rounded-[10px] border border-[#E2E8F0] bg-card shadow-lg dark:border-[var(--border)]">
-                  {campaigns.map((campaign) => (
-                    <button
-                      key={campaign.id}
-                      type="button"
-                      onClick={() => selectCampaign(campaign.id)}
-                      className={`flex w-full items-center justify-between gap-3 px-3 py-2.5 text-left text-[13px] hover:bg-[var(--secondary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--program-primary)] ${
-                        campaign.id === currentCampaign?.id
-                          ? "font-semibold text-[var(--program-text)]"
-                          : "text-[var(--program-text)]"
-                      }`}
-                    >
-                      <span className="truncate">{campaign.name}</span>
-                      <span className="shrink-0 text-[11px] text-[var(--muted-foreground)]">
-                        {campaign.called} of {campaign.total} called
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              </>
-            ) : null}
-          </div>
-        ) : null}
-
-        {currentCampaign ? (
-          <div className="mt-3 flex h-8 items-center gap-2">
-            <span className="shrink-0 text-[12px] font-semibold text-[var(--muted-foreground)]">
-              {currentCampaign.called} of {currentCampaign.total} called
+        <div className="relative mt-3">
+          <button
+            type="button"
+            onClick={() => setPickerOpen((open) => !open)}
+            disabled={callStarted}
+            aria-expanded={pickerOpen}
+            className="flex h-[54px] w-full items-center gap-2.5 rounded-[10px] border border-[#E2E8F0] bg-card px-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--program-primary)] dark:border-[var(--border)]"
+          >
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-[#EEF1F8] dark:bg-[var(--secondary)]">
+              <Megaphone className="size-4 text-[var(--program-text)]" strokeWidth={1.35} aria-hidden="true" />
             </span>
+            <span className="flex min-w-0 flex-col">
+              <span className="text-[10px] font-semibold text-[var(--muted-foreground)]">Campaign</span>
+              <span className="truncate text-[14px] font-semibold text-[var(--program-text)]">
+                {currentCampaign.name}
+              </span>
+            </span>
+            <span className="flex-1" />
+            <ChevronDown className="size-2.5 text-[var(--muted-foreground)]" strokeWidth={1.5} aria-hidden="true" />
+          </button>
+
+          {pickerOpen ? (
+            <>
+              <button
+                type="button"
+                aria-label="Close the campaign list"
+                className="fixed inset-0 z-10 cursor-default"
+                onClick={() => setPickerOpen(false)}
+              />
+              <div className="absolute inset-x-0 top-[58px] z-20 overflow-hidden rounded-[10px] border border-[#E2E8F0] bg-card shadow-lg dark:border-[var(--border)]">
+                {campaigns.map((campaign) => (
+                  <button
+                    key={campaign.id}
+                    type="button"
+                    onClick={() => selectCampaign(campaign.id)}
+                    className={`flex w-full items-center justify-between gap-3 px-3 py-2.5 text-left text-[13px] hover:bg-[var(--secondary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--program-primary)] ${
+                      campaign.id === currentCampaign.id
+                        ? "font-semibold text-[var(--program-text)]"
+                        : "text-[var(--program-text)]"
+                    }`}
+                  >
+                    <span className="truncate">{campaign.name}</span>
+                    <span className="shrink-0 text-[11px] text-[var(--muted-foreground)]">
+                      {callsLeft(campaign.id) > 0 ? `${callsLeft(campaign.id)} to call` : "All called"}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </>
+          ) : null}
+        </div>
+
+        <div className="mt-3 flex h-8 items-center gap-2">
+          <span className="shrink-0 text-[12px] font-semibold text-[var(--muted-foreground)]">
+            {progress.text}
+          </span>
+          {progress.share === null ? (
+            <span className="flex-1" />
+          ) : (
             <span className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-[#E2E8F0] dark:bg-[var(--border)]">
               <span
                 className="block h-full rounded-full bg-[var(--program-primary)]"
-                style={{
-                  width: `${currentCampaign.total > 0 ? Math.round((currentCampaign.called / currentCampaign.total) * 100) : 0}%`,
-                }}
+                style={{ width: `${Math.round(progress.share * 100)}%` }}
               />
             </span>
+          )}
+          {current ? (
             <button
               type="button"
-              onClick={() => setQueueOpen(true)}
-              className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-[#E2E8F0] bg-card px-3 text-[12px] font-semibold text-[var(--program-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--program-primary)] dark:border-[var(--border)]"
+              onClick={() => openQueue(true)}
+              className="relative inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-[#E2E8F0] bg-card px-3 text-[12px] font-semibold text-[var(--program-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--program-primary)] after:absolute after:-inset-1.5 dark:border-[var(--border)]"
             >
               <List className="size-3" strokeWidth={1.35} aria-hidden="true" />
               Queue
             </button>
+          ) : null}
+        </div>
+
+        {queueChange?.kind === "back" ? (
+          <div className="mt-3 flex min-h-11 items-center justify-between gap-2 rounded-xl bg-[#EEF1F8] pr-0.5 pl-3 dark:bg-[var(--secondary)]">
+            <p role="status" className="text-[13px] leading-[18px] font-medium text-[var(--program-text)]">
+              {queueChange.text}
+            </p>
+            <button
+              type="button"
+              onClick={undoChange}
+              disabled={isMoving}
+              className="flex h-11 shrink-0 items-center gap-1.5 rounded-xl px-3 text-[14px] font-semibold text-[var(--program-primary)] focus-visible:ring-2 focus-visible:ring-[var(--program-primary)] focus-visible:outline-none disabled:opacity-45 dark:text-[#7DB0FF]"
+            >
+              <Undo2 className="size-[15px]" strokeWidth={2.2} aria-hidden="true" />
+              Undo
+            </button>
           </div>
         ) : null}
 
+        {moveFailure && !queueOpen ? (
+          <p role="alert" className="mt-3 rounded-xl bg-[#FEF2F2] px-3 py-2.5 text-[12px] leading-4 text-[#B91C1C] dark:bg-[#3A1717] dark:text-[#FCA5A5]">
+            {moveFailure}
+          </p>
+        ) : null}
+
         <div className="mt-3">
-          <CallCard
-            entry={current}
-            callStarted={callStarted}
-            copyState={copyState}
-            draftNotice={draftNotice}
-            receipt={sessionReceipt}
-            onCopy={() => void handleCopy()}
-            onResumeDraft={resumeDraft}
-          />
+          {current ? (
+            <CallCard
+              entry={current}
+              callStarted={callStarted}
+              copyState={copyState}
+              draftNotice={draftNotice}
+              receipt={sessionReceipt}
+              onCopy={() => void handleCopy()}
+              onResumeDraft={openDisposition}
+            />
+          ) : (
+            <CampaignDone
+              campaign={currentCampaign}
+              rows={campaignRows}
+              receipt={sessionReceipt?.text ?? null}
+              next={nextCampaign ? { campaign: nextCampaign, toCall: callsLeft(nextCampaign.id) } : null}
+              onNext={selectCampaign}
+            />
+          )}
         </div>
 
         {callError ? (
@@ -1258,7 +1253,7 @@ export function CallerSession({
           </p>
         ) : null}
 
-        {current.profile.language || current.profile.level || current.profile.centre ? (
+        {current && (current.profile.language || current.profile.level || current.profile.centre) ? (
           <p className="mt-3 text-[11px] text-[var(--muted-foreground)]">
             {[current.profile.language, current.profile.level, current.profile.centre].filter(Boolean).join(" · ")}
           </p>
@@ -1266,64 +1261,65 @@ export function CallerSession({
       </div>
 
       <div className="sticky bottom-[var(--mobile-app-nav-inset,0px)] z-20 mt-auto shrink-0 border-t border-[#E2E8F0] bg-card px-4 py-4 dark:border-[var(--border)]">
-        {message?.sentAt && !notice && !callStarted ? (
-          <MessageSentLine sentAt={message.sentAt} onNotSent={message.onNotSent} />
+        {current ? (
+          <>
+            {message?.sentAt && !callStarted ? (
+              <MessageSentLine sentAt={message.sentAt} onNotSent={message.onNotSent} />
+            ) : (
+              <p className="mb-2.5 text-center text-[11px] leading-4 text-[var(--muted-foreground)]">
+                {callStarted ? "Call in progress" : "Ready to call"}
+              </p>
+            )}
+            <div className="flex gap-2.5">
+              {message ? <WhatsAppButton message={message} /> : null}
+              <button
+                type="button"
+                onClick={callStarted ? openDisposition : () => void handleCall()}
+                className="flex h-14 min-w-0 flex-1 items-center justify-center gap-2 rounded-xl bg-[var(--program-primary)] px-3 text-[16px] font-semibold text-white transition-opacity hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--program-primary)] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {callStarted ? (
+                  <Check className="size-4 shrink-0" strokeWidth={2.4} aria-hidden="true" />
+                ) : (
+                  <Phone className="size-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+                )}
+                <span className="truncate">
+                  {callStarted ? "Save result" : `Call ${firstName(current.contactName)}`}
+                </span>
+              </button>
+            </div>
+          </>
         ) : (
-          <p className="mb-2.5 text-center text-[11px] leading-4 text-[var(--muted-foreground)]">
-            {notice
-              ? "Dismiss the campaign notice to continue"
-              : callStarted
-                ? "Call in progress — come back to this tab to record the outcome"
-                : "Ready to call"}
-          </p>
+          <CampaignDoneActions
+            campaign={currentCampaign}
+            rows={campaignRows}
+            isUnsent={unsentIds.length > 0}
+            isBusy={isMoving}
+            onSend={() => void sendUnsent()}
+            onCallAgain={(ids) => void movePeople("back", ids)}
+            onOpenQueue={() => openQueue(true)}
+          />
         )}
-        <div className="flex gap-2.5">
-          {message ? <WhatsAppButton message={message} /> : null}
-          <button
-            type="button"
-            onClick={() => void handleCall()}
-            disabled={callBlocked || callStarted}
-            className="flex h-14 min-w-0 flex-1 items-center justify-center gap-2 rounded-xl bg-[var(--program-primary)] px-3 text-[16px] font-semibold text-white transition-opacity hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--program-primary)] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <Phone className="size-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
-            <span className="truncate">
-              {callStarted ? "Call in progress" : `Call ${firstName(current.contactName)}`}
-            </span>
-          </button>
-        </div>
       </div>
 
       <QueueDrawer
         open={queueOpen}
-        onOpenChange={setQueueOpen}
-        roster={roster}
-        counts={counts}
-        currentId={currentId}
-        onJump={jumpToId}
+        onOpenChange={openQueue}
+        campaign={currentCampaign}
+        rows={campaignRows}
+        currentId={current?.assignmentId ?? null}
+        isCalling={callStarted}
+        hold={hold}
+        unsentIds={unsentIds}
+        isBusy={isMoving}
+        failure={moveFailure}
+        removedText={queueChange?.kind === "out" ? queueChange.text : null}
+        onJump={jumpTo}
+        onCallAgain={(ids) => void movePeople("back", ids)}
+        onRemove={(ids) => void movePeople("out", ids)}
+        onUndoRemove={undoChange}
+        onFinishHold={hold?.kind === "unsaved" ? openDisposition : () => void sendUnsent()}
+        onMoveOn={moveOn}
       />
-
-      <Dialog open={notice !== null} onOpenChange={(open) => (!open ? dismissNotice() : undefined)}>
-        <DialogContent showCloseButton={false} className="max-w-[calc(100%-2rem)] sm:max-w-sm">
-          <DialogTitle className="font-[family-name:var(--font-poppins)] text-[20px] font-semibold text-[var(--program-text)]">
-            Next campaign
-          </DialogTitle>
-          <DialogDescription className="text-[13px] leading-5 text-[var(--muted-foreground)]">
-            {notice ? (
-              <>
-                You are moving to <strong className="text-[var(--program-text)]">{notice.entry.campaignName}</strong> on{" "}
-                {formatCampaignDate(notice.entry.campaignDate)}. Continue when you are ready for the next call.
-              </>
-            ) : null}
-          </DialogDescription>
-          <button
-            type="button"
-            onClick={dismissNotice}
-            className="flex h-12 w-full items-center justify-center rounded-xl bg-[var(--program-primary)] text-[14px] font-semibold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--program-primary)] focus-visible:ring-offset-2"
-          >
-            Continue to {notice ? notice.entry.campaignName : "the campaign"}
-          </button>
-        </DialogContent>
-      </Dialog>
     </div>
   )
 }

@@ -29,12 +29,14 @@ export interface AssignableContactProfileView {
   language: string | null
 }
 
-/** The latest call for a contact across the programme, as the grid's Recent status column reads it. */
+/** What a contact last said across the programme, as the grid's Recent status column reads it. */
 export interface RecentCallStatusView {
   status: string
   group: string
   label: string
   calledAt: string
+  /** Their latest call, when they answered before it but did not pick up that time. */
+  missedAt: string | null
 }
 
 export interface AssignableContactView {

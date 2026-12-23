@@ -55,7 +55,7 @@ The `event` table from the source app, renamed to avoid collision with any futur
 | `campaign_time` | text | |
 | `audience_filter` | text | **omitted.** The source column was stored, editable and never applied by any query. `ux-flows.md` §14 gets its facets from `dialer_contact_profiles` instead. |
 | `status` | text | not null default `'DRAFT'`, check in `DRAFT, ACTIVE, COMPLETED, CANCELLED` — **`CANCELLED`, never `DELETE`.** `dialer_assignments.campaign_id` is `on delete restrict` and no role holds `DELETE`, so a campaign can neither be deleted by an endpoint nor cascade-destroyed. Cancelling preserves the queue, dispositions and answers and removes the campaign from new queues. |
-| `max_attempts` | integer | not null default 3, check between 1 and 10 — how many times a contact may be re-queued before the campaign closes them out |
+| `max_attempts` | integer | not null default 3, check between 1 and 10 — how many calls in a row a contact may miss before the campaign closes them out |
 | `gap_duration` | integer | not null default 20, check between 5 and 300 — the pace between calls |
 | `whatsapp_message` | text | optional, 1 to 1,000 characters. Kept as written: `{name}` and `{caller}` are filled in for each contact on the caller's phone, and any other name in braces is refused at save. |
 | `created_by` | uuid | FK to `public.users(id)` |
@@ -102,7 +102,7 @@ A contact assigned to a caller for a campaign.
 | `caller_id` | uuid | not null, FK `dialer_callers(id)` **on delete restrict** — a caller with assignments cannot be deleted |
 | `campaign_id` | uuid | not null, FK `dialer_campaigns(id)` **on delete restrict** — a campaign cannot be deleted, only cancelled |
 | `assigned_by` | uuid | FK `public.users(id)` |
-| `status` | text | not null default `'PENDING'`, check in `PENDING, COMPLETED, SKIPPED`. A saved disposition sets `COMPLETED`; Skip sets `SKIPPED`; recall returns `NOT_REACHABLE` rows to `PENDING`. Every transition is a conditional update. |
+| `status` | text | not null default `'PENDING'`, check in `PENDING, COMPLETED, SKIPPED`. A saved disposition sets `COMPLETED`; Skip sets `SKIPPED`; **Call again** returns a finished row to `PENDING`, and Undo or Remove takes it back to `COMPLETED`. Every transition is a conditional update. |
 | `sort_order` | integer | not null default 0 — **and the queue reads it.** The source wrote it and iterated in filter order, so call order was arbitrary. The rail in `ux-flows.md` §2 renders a defined order. |
 | `assigned_at` | timestamptz | |
 | `whatsapp_sent_at` | timestamptz | when the campaign's message was last marked as sent to this contact; null when it was not, or the mark was taken back. It is the caller's tap, not a delivery receipt, and never moves `status`, attempts or the call log. |
@@ -160,7 +160,7 @@ This is stated explicitly because the source app died on precisely this ambiguit
 
 The group exists for one reason: the funnel and the outcome mix need a coarse bucket, and deriving it in one column means two screens cannot disagree about the mapping. `BUSY` is deliberately not the name of the big group — seven of its nine statuses are deferred conversations, not an engaged line, and a report that calls them busy is a lie.
 
-A call **reached a conversation** when its group is anything except `NOT_REACHABLE` or `WRONG_NUMBER`. Campaign survey questions render only for a reached call; notes render always. `WRONG_NUMBER` is its own group because it is a data-quality outcome: it is attempted, it is not reached, and it is never recalled.
+A call **reached a conversation** when its group is anything except `NOT_REACHABLE` or `WRONG_NUMBER`. Campaign survey questions render only for a reached call; notes render always. `WRONG_NUMBER` is its own group because it is a data-quality outcome: it is attempted, it is not reached, and it is not called again until the number is corrected.
 
 ### `dialer_survey_questions`
 
@@ -221,13 +221,13 @@ Its arguments are validated server-side against an allowlist — the caller id c
 
 **The final design's single `Status` list is the data model.** Frame 2456's 13 chips map one-to-one to `disposition_status`; `status_group` is generated. Notes always render, and the campaign survey renders only when the call reached a conversation. There is no separate `call_outcome` or `follow_up_status` column to collapse.
 
-### Attempt cap and recall
+### Missed-call limit and Call again
 
-`dialer_campaigns.max_attempts integer not null default 3`. A session's **Re-queue** action (`ux-flows.md` §3a) returns only `NOT_REACHABLE` assignments to `PENDING`; it does not bump anything, because `attempt` belongs to the next call log. The cap counts a `dialer_call_logs` row per attempt; when the count reaches `max_attempts`, the assignment stops being offered and the summary reports the contact as *closed after N attempts* rather than dropping it.
+`dialer_campaigns.max_attempts integer not null default 3`. **Call again** (`ux-flows.md` §3a) returns the caller's own finished assignments to `PENDING`; only the status moves, because `attempt` belongs to the next call log and keeps running on. The limit counts `NOT_REACHABLE` logs since the last call that was answered or reached a wrong number. At `max_attempts` in a row the assignment stops being offered and is listed as *closed after N missed calls in a row* rather than dropped. An answer starts the count again.
 
-An assignment is offered only when it is `PENDING` and its campaign is `ACTIVE`. A saved disposition sets `COMPLETED`; Skip sets `SKIPPED`; recall returns only `NOT_REACHABLE` `COMPLETED` rows to `PENDING`. A disposition, Skip or recall against a campaign that is not `ACTIVE` is refused with a terminal `409`, and every transition is a conditional update on the current status so a lost race returns `409` instead of double-counting.
+An assignment is offered only when it is `PENDING`, its campaign is `ACTIVE`, it is under the missed-call limit, and the contact has not asked, in any campaign, not to be called again. A refusal made before a first assignment does not block it: whoever assigned that person saw it. A saved disposition sets `COMPLETED`; Skip sets `SKIPPED`; Call again returns finished rows to `PENDING`. A disposition, Skip or recall against a campaign that is not `ACTIVE` is refused with a terminal `409`, and every transition is a conditional update on the current status so a lost race returns `409` instead of double-counting.
 
-Only the `NOT_REACHABLE` group — `CALL_DID_NOT_CONNECT` and `SWITCHED_OFF` — is eligible for that button. A reached contact is never re-queued by it, and neither is `WRONG_NUMBER`: bad data is corrected through contacts, not by calling again. The deferral statuses (`CALL_ME_BACK`, `OUT_OF_STATION`, `VISITING_HOME_TOWN`, `WILL_COME_*`) are recorded and complete the assignment; they do not schedule a future call in v1 and do not inflate the recall.
+Someone is listed under what they last said, and a missed call never replaces it: a confirmed person who misses a reminder is still Confirmed, with the missed day beside it. "No answer" is only for people who have never picked up. A wrong number counts as corrected when the contact's phone differs from the `dial_phone` of the log that said so. `lib/dialer/call-again.ts` holds these rules for the server and the screen alike. The deferral statuses still schedule nothing: the caller chooses when to call those people again.
 
 **The disposition screen needs the caller's history to render the card's history panel** (`ux-flows.md` §3). That is a read of `dialer_call_logs` for the same contact across campaigns in the program, capped to the last N entries — not a general contacts read. Notes are deliberately visible program-wide to any caller assigned that contact; they are not scoped to the current campaign or preacher.
 

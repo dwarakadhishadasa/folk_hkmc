@@ -68,7 +68,10 @@ export interface AssignableContactProfile {
   language: string | null
 }
 
-/** The latest call for a contact across the programme, as the assign grid's Recent status column reads it. */
+/**
+ * What a contact last said, in any campaign, as the assign grid's Recent status
+ * column reads it. A call nobody picked up only shows here until they answer.
+ */
 export interface RecentCallStatus {
   /** The stored `dialer_call_logs.disposition_status`. */
   status: string
@@ -77,6 +80,8 @@ export interface RecentCallStatus {
   /** `dispositionLabel(status)`: the same words the caller's chips use. */
   label: string
   calledAt: string
+  /** Their latest call, when they answered before it but did not pick up that time. */
+  missedAt: string | null
 }
 
 /** One contact in the assigner's AD-3 scope, with its optional calling profile. */
@@ -100,8 +105,7 @@ export interface AssignableContact {
    */
   assignedCallerName: string | null
   /**
-   * The latest call for this contact across every campaign in the programme,
-   * or `null` when the programme has no call log for it. The column is a
+   * What this contact last said across every campaign in the programme, or `null` when the programme has no call log for it. The column is a
    * contact fact: a newer outcome in another campaign is still the most recent
    * thing that happened to this person.
    */
@@ -738,7 +742,7 @@ async function readAssignmentConflicts(
 }
 
 /**
- * The latest call log per contact across every campaign in the programme, for
+ * The latest answer per contact across every campaign in the programme, for
  * the assign grid's Recent status column.
  *
  * `dialer_call_logs` belongs to an assignment, and an assignment belongs to one
@@ -746,7 +750,8 @@ async function readAssignmentConflicts(
  * read is scoped to the grid's contact set (in chunks) but **not** to the
  * current campaign: a call recorded in another campaign is still the most
  * recent thing that happened to the contact. Logs are read newest first
- * (`called_at`, then `id` for a stable tie) and the first row per contact wins;
+ * (`called_at`, then `id` for a stable tie) and the first answer per contact
+ * wins, with a missed call standing in until one is found;
  * pagination preserves the order, so a contact's newest log cannot be hidden on
  * a later page.
  */
@@ -780,7 +785,13 @@ async function readRecentCallStatuses(
     for (const row of rows) {
       const contactId = row.dialer_assignments?.contact_id
 
-      if (!contactId || statuses.has(contactId)) {
+      if (!contactId) {
+        continue
+      }
+
+      const newer = statuses.get(contactId)
+
+      if (newer && (newer.group !== "NOT_REACHABLE" || row.status_group === "NOT_REACHABLE")) {
         continue
       }
 
@@ -789,6 +800,7 @@ async function readRecentCallStatuses(
         group: row.status_group,
         label: dispositionLabel(row.disposition_status),
         calledAt: row.called_at,
+        missedAt: newer?.calledAt ?? null,
       })
     }
   }

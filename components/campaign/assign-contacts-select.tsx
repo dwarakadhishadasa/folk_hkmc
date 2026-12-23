@@ -136,6 +136,12 @@ const CALLED_AT_FORMATTER = new Intl.DateTimeFormat("en-GB", {
   timeZone: "Asia/Kolkata",
 })
 
+const MISSED_DAY_FORMATTER = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "short",
+  timeZone: "Asia/Kolkata",
+})
+
 const PREVIEW_DEBOUNCE_MS = 250
 const PRECHECK_DEBOUNCE_MS = 300
 const MIN_WEIGHT = 1
@@ -1224,7 +1230,7 @@ export function AssignContactsSelect({
       helper.accessor(textOf(RECENT_STATUS_COLUMN_ID), {
         id: RECENT_STATUS_COLUMN_ID,
         header: "Recent status",
-        size: 170,
+        size: 260,
         cell: ({ row }) => {
           const recent = row.original.recentStatus
 
@@ -1233,11 +1239,18 @@ export function AssignContactsSelect({
           }
 
           return (
-            <span
-              className={cn(RECENT_STATUS_PILL, recentStatusClass(recent.group))}
-              title={`Called ${CALLED_AT_FORMATTER.format(new Date(recent.calledAt))}`}
-            >
-              {recent.label}
+            <span className="flex min-w-0 items-center gap-2">
+              <span
+                className={cn(RECENT_STATUS_PILL, recentStatusClass(recent.group))}
+                title={`Called ${CALLED_AT_FORMATTER.format(new Date(recent.calledAt))}`}
+              >
+                {recent.label}
+              </span>
+              {recent.missedAt ? (
+                <span className="truncate text-[12px] text-[var(--muted-foreground)]">
+                  Didn’t pick up {MISSED_DAY_FORMATTER.format(new Date(recent.missedAt))}
+                </span>
+              ) : null}
             </span>
           )
         },

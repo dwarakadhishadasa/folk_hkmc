@@ -31,6 +31,7 @@ const FULL: AssignableContactView = {
     group: "CONFIRMED",
     label: "Confirmed",
     calledAt: "2026-12-20T06:00:00.000Z",
+    missedAt: null,
   },
   profile: { centre: "Tambaram", level: "Level 2", gender: "Female", language: "Tamil" },
 }

@@ -53,7 +53,7 @@ test.beforeAll(async ({ request }) => {
     callerId: adminCaller.callerId,
     phone: contacts[0].phone,
     attempt: 1,
-    dispositionStatus: "NOT_INTERESTED",
+    dispositionStatus: "CALL_ME_BACK",
     notes: "shift timings",
     calledAt: "2026-08-03T10:00:00.000Z",
   })
@@ -76,15 +76,15 @@ test.describe("the caller card and queue", () => {
     await expect(page.getByRole("button", { name: "Copy" })).toBeVisible()
     await expect(page.getByText("Previous", { exact: true })).toBeVisible()
     await expect(page.getByText("Answered", { exact: true }).first()).toBeVisible()
-    await expect(page.getByText(/Not interested · shift timings/)).toBeVisible()
+    await expect(page.getByText(/Call me back · shift timings/)).toBeVisible()
     await expect(page.getByText("03 Aug")).toBeVisible()
 
     await page.getByRole("button", { name: "Queue", exact: true }).click()
     const drawer = page.getByRole("dialog")
     await expect(drawer.getByText("Queue", { exact: true })).toBeVisible()
-    await expect(drawer.getByText(/showing \d+ of 3/)).toBeVisible()
+    await expect(drawer.getByText(/3 contacts/)).toBeVisible()
     await expect(drawer.getByText("← you")).toBeVisible()
-    await expect(drawer.getByText("Pending", { exact: true }).first()).toBeVisible()
+    await expect(drawer.getByText("To call", { exact: true }).first()).toBeVisible()
 
     const second = drawer.getByRole("button", { name: new RegExp(contacts[1].name) })
     await second.click()

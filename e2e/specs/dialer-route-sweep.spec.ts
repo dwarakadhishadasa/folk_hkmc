@@ -667,16 +667,6 @@ sweepRoute({
 })
 
 sweepRoute({
-  route: "/api/dialer/caller/session/summary",
-  url: () => `/api/dialer/caller/session/summary?campaignId=${callerCampaignId}`,
-  method: "GET",
-  kind: "caller",
-  owningCallerRole: "admin",
-  nonOwningCallerRole: "preacher",
-  ownerStatuses: [200],
-})
-
-sweepRoute({
   route: "/api/dialer/caller/session/recall",
   method: "POST",
   kind: "caller",
@@ -684,6 +674,16 @@ sweepRoute({
   nonOwningCallerRole: "preacher",
   ownerStatuses: [200],
   body: () => ({ campaignId: callerCampaignId }),
+})
+
+sweepRoute({
+  route: "/api/dialer/caller/session/recall",
+  method: "DELETE",
+  kind: "caller",
+  owningCallerRole: "admin",
+  nonOwningCallerRole: "preacher",
+  ownerStatuses: [200],
+  body: () => ({ campaignId: callerCampaignId, assignmentIds: [] }),
 })
 
 // A valid body with an assignment that does not exist still reaches the RPC:

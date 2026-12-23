@@ -71,7 +71,13 @@ vi.mock("@/lib/supabase/server", () => ({
   },
 }))
 
-import { listCallerQueue, setCallerMessageSent } from "@/lib/dialer/caller"
+import {
+  callPeopleAgain,
+  countCallerPendingCalls,
+  listCallerQueue,
+  setCallerMessageSent,
+  undoCallAgain,
+} from "@/lib/dialer/caller"
 import { loadCallerContactRecord } from "@/lib/dialer/caller-contact"
 
 const staff = staffContext()
@@ -181,6 +187,166 @@ describe("listCallerQueue", () => {
       "call-17",
       "call-16",
     ])
+  })
+})
+
+describe("calling people again", () => {
+  const CAMPAIGN = "33333333-3333-4333-8333-333333333333"
+  const id = (n: number) => `44444444-4444-4444-8444-44444444444${n}`
+
+  /** Makes the caller's list from each person's calls: a group, a status and a day in December. */
+  function assign(people: Array<{ status: string; calls?: string[][]; phone?: string; callerId?: string }>) {
+    db.tables.dialer_campaigns[0].id = CAMPAIGN
+    db.tables.contacts = people.map(({ phone = "9876543210" }, n) => ({ ...program, id: `c${n}`, name: `Person ${n}`, phone }))
+    db.tables.dialer_assignments = people.map(({ status, callerId = "caller" }, n) => ({
+      ...program,
+      id: id(n),
+      campaign_id: CAMPAIGN,
+      contact_id: `c${n}`,
+      caller_id: callerId,
+      status,
+      sort_order: n,
+      assigned_at: "2026-12-18T04:00:00+00:00",
+      whatsapp_sent_at: null,
+    }))
+    db.tables.dialer_call_logs = people.flatMap(({ calls = [] }, n) =>
+      calls.map(([group, status, day], attempt) => ({
+        ...program,
+        id: `log-${n}-${attempt}`,
+        assignment_id: id(n),
+        caller_id: "caller",
+        dial_phone: "9876543210",
+        attempt: attempt + 1,
+        disposition_status: status,
+        status_group: group,
+        follow_up_notes: null,
+        called_at: `2026-12-${day}T06:00:00+00:00`,
+      })),
+    )
+  }
+
+  const confirmed = ["CONFIRMED", "CONFIRMED", "20"]
+  const missed = (day: string) => ["NOT_REACHABLE", "SWITCHED_OFF", day]
+  const statuses = () => db.tables.dialer_assignments.map((row) => row.status)
+
+  it("puts back only the people chosen, and changes nothing but their place", async () => {
+    assign([
+      { status: "COMPLETED", calls: [confirmed] },
+      { status: "COMPLETED", calls: [confirmed] },
+      { status: "PENDING" },
+    ])
+    const logs = structuredClone(db.tables.dialer_call_logs)
+
+    const result = await callPeopleAgain(staff, CAMPAIGN, [id(1)])
+
+    expect(result.assignmentIds).toEqual([id(1)])
+    expect(statuses()).toEqual(["COMPLETED", "PENDING", "PENDING"])
+    expect(db.tables.dialer_call_logs).toEqual(logs)
+    // Called again first, with the next attempt, then the person nobody has called.
+    expect(result.queue.entries.map((entry) => [entry.assignmentId, entry.attempt])).toEqual([
+      [id(1), 2],
+      [id(2), 1],
+    ])
+    expect(result.queue.roster[1]).toMatchObject({ actionable: true, answer: { dispositionStatus: "CONFIRMED" } })
+  })
+
+  it("refuses who must not be called, whatever the phone asks for", async () => {
+    assign([
+      { status: "COMPLETED", calls: [["NOT_INTERESTED", "NOT_INTERESTED", "20"]] },
+      { status: "COMPLETED", calls: [["WRONG_NUMBER", "WRONG_NUMBER", "20"]] },
+      { status: "COMPLETED", calls: [["WRONG_NUMBER", "WRONG_NUMBER", "20"]], phone: "9000000000" },
+      { status: "COMPLETED", calls: [missed("19"), missed("20"), missed("21")] },
+      { status: "COMPLETED", calls: [missed("18"), missed("19"), missed("20"), ["CONFIRMED", "CONFIRMED", "21"]] },
+      { status: "COMPLETED", calls: [confirmed], callerId: "other-caller" },
+    ])
+
+    const result = await callPeopleAgain(staff, CAMPAIGN, [0, 1, 2, 3, 4, 5].map(id))
+
+    expect(result.assignmentIds).toEqual([id(2), id(4)])
+  })
+
+  it("without a list, takes everyone who did not pick up last time", async () => {
+    assign([
+      { status: "COMPLETED", calls: [confirmed] },
+      { status: "COMPLETED", calls: [missed("20")] },
+      { status: "COMPLETED", calls: [confirmed, missed("21")] },
+    ])
+
+    expect((await callPeopleAgain(staff, CAMPAIGN)).assignmentIds).toEqual([id(1), id(2)])
+  })
+
+  it("takes people back out as they were, but not someone who still needs a first call", async () => {
+    assign([{ status: "PENDING", calls: [confirmed] }, { status: "PENDING" }])
+
+    expect((await undoCallAgain(staff, CAMPAIGN, [id(0), id(1)])).assignmentIds).toEqual([id(0)])
+    expect(statuses()).toEqual(["COMPLETED", "PENDING"])
+  })
+
+  it("changes nothing in a campaign that is over, or for a list that is not ids", async () => {
+    assign([{ status: "COMPLETED", calls: [confirmed] }])
+    await expect(callPeopleAgain(staff, CAMPAIGN, "everyone")).rejects.toMatchObject({ status: 400 })
+
+    db.tables.dialer_campaigns[0].status = "COMPLETED"
+    await expect(callPeopleAgain(staff, CAMPAIGN, [id(0)])).rejects.toMatchObject({ code: "campaign_not_active" })
+    await expect(undoCallAgain(staff, CAMPAIGN, [id(0)])).rejects.toMatchObject({ code: "campaign_not_active" })
+    expect(statuses()).toEqual(["COMPLETED"])
+  })
+
+  it("stops offering someone who said no after being assigned, and counts the same in the menu", async () => {
+    assign([{ status: "PENDING" }, { status: "PENDING" }])
+    db.tables.dialer_assignments.push({
+      ...program,
+      id: EARLIER_ASSIGNMENT,
+      campaign_id: "earlier",
+      contact_id: "c0",
+      caller_id: "other-caller",
+      status: "COMPLETED",
+      sort_order: 0,
+      assigned_at: "2026-12-10T04:00:00+00:00",
+      whatsapp_sent_at: null,
+    })
+    db.tables.dialer_campaigns.push({ ...program, id: "earlier", name: "Gita Class", status: "ACTIVE" })
+    const refusal = { ...call("no", "2026-12-20T06:00:00+00:00"), disposition_status: "NOT_INTERESTED", status_group: "NOT_INTERESTED" }
+    db.tables.dialer_call_logs = [refusal]
+
+    const queue = await listCallerQueue(staff)
+    expect(queue.entries.map((entry) => entry.assignmentId)).toEqual([id(1)])
+    expect(queue.roster[0]).toMatchObject({ actionable: false, refusedIn: { campaignName: "Gita Class" } })
+    await expect(countCallerPendingCalls(staff)).resolves.toBe(1)
+
+    // Said before an admin assigned them: that choice was made knowing it.
+    refusal.called_at = "2026-12-16T06:00:00+00:00"
+    await expect(countCallerPendingCalls(staff)).resolves.toBe(2)
+  })
+
+  it("lets the message be sent again, keeps the last answer in view, and fills in the survey", async () => {
+    assign([{ status: "PENDING", calls: [confirmed, missed("21"), missed("22")] }])
+    db.tables.dialer_assignments[0].whatsapp_sent_at = "2026-12-20T06:30:00+00:00"
+    db.tables.dialer_survey_responses = [
+      { ...program, id: "r1", call_log_id: "log-0-0", question_id: "travel", answer: "Bus", answer_values: null },
+    ]
+
+    const { entries, roster } = await listCallerQueue(staff)
+
+    expect(roster[0].messageSentAt).toBeNull()
+    expect(entries[0].history.map((item) => (item.kind === "call" ? item.callLogId : "message"))).toEqual([
+      "log-0-2",
+      "log-0-1",
+      "log-0-0",
+    ])
+    expect(entries[0].previousAnswers).toEqual({
+      answeredAt: "2026-12-20T06:00:00+00:00",
+      responses: [{ questionId: "travel", answer: "Bus", answerValues: null }],
+    })
+  })
+
+  it("keeps a finished campaign in the list, so its people can be called again", async () => {
+    assign([{ status: "COMPLETED", calls: [confirmed] }])
+
+    const queue = await listCallerQueue(staff)
+
+    expect(queue.entries).toEqual([])
+    expect(queue.campaigns.map((campaign) => campaign.id)).toEqual([CAMPAIGN])
   })
 })
 
