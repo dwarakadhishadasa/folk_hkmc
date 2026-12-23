@@ -382,6 +382,8 @@ export interface GridCellView<TData = unknown> {
   editable: boolean
   /** The row's identity column. See `GridColumnMeta.emphasis`. */
   emphasis: boolean
+  /** The row-selection control's column. See `GridColumnMeta.selectable`. */
+  selectable: boolean
   /** See `GridColumnMeta.unresolvedText`; only meaningful for a `linked` cell. */
   unresolvedText?: string
   isFocused: boolean

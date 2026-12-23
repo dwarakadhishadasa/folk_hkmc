@@ -87,6 +87,9 @@ function HeaderIconButton({
   )
 }
 
+/** Windows' longest double-click. */
+const DOUBLE_CLICK_MS = 500
+
 /**
  * Escape in an inline editor belongs to the editor.
  *
@@ -127,6 +130,11 @@ export function ContactRecordDialog({
   const [copied, setCopied] = useState<string | null>(null)
   const [top, setTop] = useState(88)
   const triggerRef = useRef<HTMLElement | null>(returnFocusTo)
+  const openedAt = useRef(0)
+
+  useEffect(() => {
+    openedAt.current = performance.now()
+  }, [])
 
   useEffect(() => {
     if (returnFocusTo) {
@@ -196,6 +204,12 @@ export function ContactRecordDialog({
         aria-describedby={undefined}
         onEscapeKeyDown={(event) => {
           if (isEditableTarget(event.target)) {
+            event.preventDefault()
+          }
+        }}
+        onPointerDownOutside={(event) => {
+          // One click on a row opens it, so a double-click's second press lands out here.
+          if (performance.now() - openedAt.current < DOUBLE_CLICK_MS) {
             event.preventDefault()
           }
         }}

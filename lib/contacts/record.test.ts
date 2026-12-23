@@ -91,6 +91,34 @@ const staff: StaffContext = {
 const ok = (data: unknown) => ({ data, error: null })
 const failed = { data: null, error: { message: "connection reset" } }
 
+/** One call as the assignment read nests it. */
+function callLog(id: string, calledAt: string, more: Record<string, unknown> = {}) {
+  return {
+    id,
+    disposition_status: "CONFIRMED",
+    status_group: "CONFIRMED",
+    follow_up_notes: null,
+    called_at: calledAt,
+    dialer_survey_responses: [],
+    ...more,
+  }
+}
+
+/** Puts these calls, and the WhatsApp message, in the contact's one campaign. */
+function answerWithCampaign(calls: Array<ReturnType<typeof callLog>>, messageSentAt: string | null = null): void {
+  db.answers["reader:dialer_assignments"] = ok([
+    {
+      id: "assignment-1",
+      status: "COMPLETED",
+      campaign_id: "campaign-1",
+      whatsapp_sent_at: messageSentAt,
+      dialer_campaigns: { name: "Drive", status: "ACTIVE", created_at: null },
+      dialer_callers: { display_name: "Caller" },
+      dialer_call_logs: calls,
+    },
+  ])
+}
+
 function answerWithOneContact(): void {
   Object.assign(db.answers, {
     "reader:contacts": ok({
@@ -123,23 +151,12 @@ function answerWithOneContact(): void {
         sessions: { name: "Sunday", session_date: "2026-12-01", locations: { name: "T. Nagar" } },
       },
     ]),
-    "reader:dialer_assignments": ok([
-      {
-        id: "assignment-1",
-        status: "COMPLETED",
-        campaign_id: "campaign-1",
-        dialer_campaigns: { name: "Drive", status: "ACTIVE", created_at: null, description: null },
-        dialer_callers: { display_name: "Caller" },
-      },
-    ]),
-    "reader:dialer_call_logs": ok([
-      { assignment_id: "assignment-1", follow_up_notes: "Call again", called_at: null },
-    ]),
     "service:contact-photos": ok({ signedUrl: "https://signed.test/photo" }),
     "service:gita-life-payment-screenshots": ok([
       { path: "folk/asha/receipt.png", signedUrl: "https://signed.test/receipt" },
     ]),
   })
+  answerWithCampaign([callLog("call-1", "2026-12-20T06:00:00+00:00", { follow_up_notes: "Call again" })])
 }
 
 /** Runs the load to its end and says how long it spent waiting on the database. */
@@ -192,13 +209,83 @@ describe("loadContactRecord", () => {
       booksReadOptions: ["Book A", "Book B"],
       history: {
         attendance: [{ sessionName: "Sunday", locationName: "T. Nagar" }],
-        campaigns: [{ campaignName: "Drive", callerName: "Caller", notes: "Call again" }],
+        campaigns: [{ campaignName: "Drive", callerName: "Caller", events: [{ kind: "call", notes: "Call again" }] }],
         photoUrl: "https://signed.test/photo",
       },
       comments: null,
       capabilities: { canEdit: true, canComment: true },
     })
     expect(payload?.sourceOptions).toContain("college-fest")
+  })
+
+  it("lists every call in a campaign newest first, with its WhatsApp message in its place", async () => {
+    answerWithCampaign(
+      [
+        callLog("first", "2026-12-18T06:00:00+00:00", { follow_up_notes: "  Ask for Priya  " }),
+        callLog("fourth", "2026-12-22T13:10:00+00:00", { disposition_status: "SWITCHED_OFF", status_group: "NOT_REACHABLE" }),
+        callLog("second", "2026-12-19T06:00:00+00:00", { follow_up_notes: "   " }),
+        callLog("third", "2026-12-21T06:00:00+00:00"),
+      ],
+      "2026-12-20T06:00:00+00:00",
+    )
+
+    const { payload } = await openRecord()
+    const events = payload?.history.campaigns[0].events ?? []
+
+    expect(events.map((event) => (event.kind === "call" ? event.id : event.kind))).toEqual([
+      "fourth",
+      "third",
+      "message",
+      "second",
+      "first",
+    ])
+    expect(events[0]).toMatchObject({ dispositionStatus: "SWITCHED_OFF", statusGroup: "NOT_REACHABLE", notes: null })
+    expect(events[3]).toMatchObject({ notes: null })
+    expect(events[4]).toMatchObject({ notes: "Ask for Priya" })
+  })
+
+  it("shows survey answers under their call, in the survey's order and in the words the caller saw", async () => {
+    const answer = (
+      sortOrder: number,
+      [title, type]: [string, string],
+      given: { answer?: string; answer_values?: string[] },
+      options: Array<[string, string]> = [],
+    ) => ({
+      question_id: `question-${sortOrder}`,
+      answer: given.answer ?? null,
+      answer_values: given.answer_values ?? null,
+      dialer_survey_questions: {
+        question_title: title,
+        question_type: type,
+        sort_order: sortOrder,
+        dialer_survey_options: options.map(([value, label]) => ({ value, label })),
+      },
+    })
+
+    answerWithCampaign([
+      callLog("call-1", "2026-12-20T06:00:00+00:00", {
+        dialer_survey_responses: [
+          answer(3, ["Which day suits you?", "DATE"], { answer: "2026-12-26" }),
+          answer(1, ["Coming by bus?", "RADIO"], { answer: "yes" }, [["yes", "Yes, by bus"], ["no", "No"]]),
+          answer(2, ["Which days?", "MULTI_SELECT"], { answer_values: ["sat", "removed"] }, [["sat", "Saturday"]]),
+          answer(4, ["Anything else?", "TEXT"], { answer: "Vegetarian" }),
+          answer(5, ["Skipped", "TEXT"], { answer: "" }),
+        ],
+      }),
+    ])
+
+    const { payload } = await openRecord()
+
+    expect(payload?.history.campaigns[0].events).toEqual([
+      expect.objectContaining({
+        answers: [
+          { questionId: "question-1", question: "Coming by bus?", answer: "Yes, by bus" },
+          { questionId: "question-2", question: "Which days?", answer: "Saturday, removed" },
+          { questionId: "question-3", question: "Which day suits you?", answer: "26 Dec 2026" },
+          { questionId: "question-4", question: "Anything else?", answer: "Vegetarian" },
+        ],
+      }),
+    ])
   })
 
   it("refuses a contact outside the reader's scope, whatever else was read", async () => {
@@ -236,13 +323,16 @@ describe("loadContactRecord", () => {
     expect(error).toMatchObject({ status: 404 })
   })
 
-  it("fails the record when its history cannot be read, rather than showing none", async () => {
-    db.answers["reader:attendance"] = failed
+  it.each([
+    ["attendance", "Unable to read attendance."],
+    ["dialer_assignments", "Unable to read campaign history."],
+  ])("fails the record when its %s cannot be read, rather than showing none", async (table, message) => {
+    db.answers[`reader:${table}`] = failed
 
     const { payload, error } = await openRecord()
 
     expect(payload).toBeNull()
-    expect(error).toMatchObject({ status: 500, message: "Unable to read attendance." })
+    expect(error).toMatchObject({ status: 500, message })
   })
 
   it("gives up the photo, not the record, when the photo cannot be signed", async () => {

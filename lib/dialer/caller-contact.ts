@@ -21,9 +21,9 @@ import {
  * contacts at all. So the open assignment is what permits this read, and the
  * service role does it: nothing is read before `requireOpenAssignment` answers.
  *
- * It is for looking at. What staff write to each other about the contact, and
- * the files kept with them, payment screenshots among them, are left out here
- * rather than hidden on the screen.
+ * It is for looking at. What staff write to each other about the contact, the
+ * files kept with them, payment screenshots among them, and what they answered
+ * in other callers' surveys are left out here rather than hidden on the screen.
  */
 export async function loadCallerContactRecord(
   staff: StaffContext,
@@ -35,7 +35,7 @@ export async function loadCallerContactRecord(
   const [row, counts, activity, locations] = await Promise.all([
     readManageContactRow({ client, programId: staff.programId, contactId }),
     loadManageContactCounts(contactId, client),
-    loadManageContactHistory({ staff, contactId, client }),
+    loadManageContactHistory({ staff, contactId, client, withSurveyAnswers: false }),
     loadProgramLocations(staff.programId),
   ])
 

@@ -359,7 +359,7 @@ keyboard, the Back gesture and the safe areas need a real phone.
 
 | Source | Spec | Tests |
 |---|---|---|
-| `lib/dialer/caller-contact.ts` | `lib/dialer/caller.test.ts` ("loadCallerContactRecord", unit) | 8 |
+| `lib/dialer/caller-contact.ts` | `lib/dialer/caller.test.ts` ("loadCallerContactRecord", unit) | 9 |
 | `components/campaign/phone/contact-list.tsx` | `e2e/specs/campaign-assign-select.spec.ts` ("a phone") | 1 |
 | `components/campaign/caller/call-card-contact.tsx` | `e2e/specs/campaign-queue.spec.ts` | 1 |
 | `GET /api/dialer/caller/assignments/[assignmentId]/contact` | `e2e/specs/dialer-route-sweep.spec.ts` | 3 |
@@ -378,6 +378,19 @@ cannot come to depend on it: a volunteer's reaches no contacts.
 
 `lib/dialer/call-again.ts` is shared: the queue draws from it and the server
 refuses by it, so a change there moves both.
+
+### Call history and notes — `pnpm test:e2e:campaign`
+
+| Source | Spec | Tests |
+|---|---|---|
+| `loadManageContactHistory` in `lib/supabase/manage.ts` | `lib/contacts/record.test.ts` (unit) | 3 |
+| `lib/dialer/called-people.ts`, the people in `lib/dialer/reports.ts` | the `.test.ts` beside each (unit) | 9 |
+| `components/campaign/assign-contacts-select.tsx`, `onRowOpen` in `components/grid/**` | `e2e/specs/campaign-assign-select.spec.ts` | 3 |
+| `getCampaignReport` in `lib/dialer/progress.ts`, `components/campaign/reports/report-people-card.tsx` | `e2e/specs/campaign-reports.spec.ts`, `campaign-reports-mobile.spec.ts`, `campaign-export.spec.ts` | 7 |
+
+One loader feeds both Contact details and the caller's copy of them. Survey
+answers are the difference: `lib/dialer/caller.test.ts` fails if a caller is
+sent them.
 
 ### Campaign WhatsApp message — `pnpm test:e2e:campaign`
 
@@ -414,9 +427,10 @@ real phone.
 | " (contacts only — CAP-18's default field set and the status row) | `e2e/specs/manage-contacts-selection.spec.ts` | 6 |
 
 `components/grid/**` is a **shared primitive**: it is imported by
-`components/manage/manage-contacts-table.tsx` and
+`components/manage/manage-contacts-table.tsx`,
+`components/campaign/assign-contacts-select.tsx` and
 `apps/*/app/dev/grid-preview/page.tsx` only. A grid change therefore widens to
-the manage contacts specs — see §5.
+the manage contacts and campaign specs — see §5.
 
 ### Registration form — the date of birth — `pnpm test:e2e register-`
 
@@ -459,8 +473,8 @@ not a local change — run the specs named for every consumer.
 | `components/header.tsx` | **22 route surfaces** — every page in both apps, including `/`, `/login`, `/register`, `/attend`, `/manage` | Full `pnpm test:e2e` |
 | `components/providers.tsx` | Both root layouts — i.e. **every route** | Full `pnpm test:e2e` |
 | `components/staff-auth-shell.tsx` | `/manage`, `/sessions`, `/dashboard`, `/contact`, `/volunteers`, `/admin/invite` ×2 apps | `smoke` + `test:e2e:manage` |
-| `components/grid/**` | `manage-contacts-table.tsx`, `/dev/grid-preview` | `test:e2e:grid` **+** `test:e2e:manage` |
-| `components/contacts/contact-record-*`, `components/contacts/use-contact-record.ts`, `contact-record-trigger.tsx` | Contacts grid (desktop + phone), Sessions detail and Top 5, dashboard Focus/Candidates, campaign assign, manage Sessions | `test:e2e:sessions` + `test:e2e:dashboard` + `test:e2e:campaign` + `test:e2e:manage` |
+| `components/grid/**` | `manage-contacts-table.tsx`, `assign-contacts-select.tsx`, `/dev/grid-preview` | `test:e2e:grid` **+** `test:e2e:manage` + `test:e2e:campaign` |
+| `components/contacts/contact-record-*`, `components/contacts/use-contact-record.ts`, `contact-record-trigger.tsx` | Contacts grid (desktop + phone), Sessions detail and Top 5, dashboard Focus/Candidates, campaign assign and Reports, manage Sessions | `test:e2e:sessions` + `test:e2e:dashboard` + `test:e2e:campaign` + `test:e2e:manage` |
 | `lib/contacts/record.ts`, `lib/contacts/record-handlers.ts`, `apps/*/app/api/manage/contacts/[contactId]/record/route.ts` | Every surface above; the one full-record gateway | Full `pnpm test:e2e` |
 | `components/manage/manage-types.ts` | Manage UI **and** `lib/manage/api-handlers.ts` (server) | `test:e2e:manage` |
 | `hooks/use-mobile.ts` | `manage-contacts-table.tsx` (the device detection), `components/ui/sidebar.tsx`, New campaign and the campaign assign page | `test:e2e:manage` + `test:e2e:campaign` |
@@ -469,6 +483,7 @@ not a local change — run the specs named for every consumer.
 | `lib/staff-roles.ts`, `lib/staff-patch.ts`, `lib/patch-scope.ts`, `lib/staff-dto.ts`, `lib/staff-routes.ts` | Every staff page, every auth route, both invite routes and the scoped data layer ×2 apps | Full `pnpm test:e2e` |
 | `lib/supabase/data.ts` | Sessions, dashboard, contact, invite, attendance, registration ×2 apps | Full `pnpm test:e2e` |
 | `components/campaign/assign-contacts-columns.ts`, `components/campaign/campaign-requests.ts` | The desktop's contact grid and the phone's campaign steps | `test:e2e:campaign` |
+| `components/campaign/call-status.tsx` | Assign contacts, Reports and every contact record | `test:e2e:campaign` + `test:e2e:sessions` |
 | `lib/dialer/assignment-split.ts` | The phone's caller step **and** `lib/dialer/assignments.ts` (server) | `test:e2e:campaign` |
 | `lib/dialer/whatsapp-message.ts` | The New campaign form, the campaign page and the caller's screens **and** `lib/dialer/campaigns.ts` (server) | `test:e2e:campaign` |
 | `lib/attendance-session.ts` | `/attendance` **and** `/api/registration` ×2 apps | `pnpm test:attendance-contract` |

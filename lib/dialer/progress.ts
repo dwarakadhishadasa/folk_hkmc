@@ -1,9 +1,11 @@
 import "server-only"
 
 import { AuthzError, type StaffContext } from "@/lib/authz"
+import { calledPeople, type CalledPerson } from "@/lib/dialer/called-people"
 import { getCampaign, listCampaigns, type CampaignRow } from "@/lib/dialer/campaigns"
 import { campaignScope, requireCampaignAdmin, type CampaignScope } from "@/lib/dialer/scope"
 import { createSupabaseAdminClient } from "@/lib/supabase/admin"
+import { collectPagedRows, type PagingFailures } from "@/lib/supabase/paging"
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -12,6 +14,23 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{
  * campaigns, so this bounds the pool without serialising the list.
  */
 const PROGRESS_CAMPAIGN_CONCURRENCY = 4
+
+const CAMPAIGN_CALL_COLUMNS =
+  "disposition_status,status_group,follow_up_notes,called_at,dialer_callers(display_name),dialer_assignments!inner(contact_id,contacts!inner(name))"
+
+const CAMPAIGN_CALL_READ_FAILURES: PagingFailures = {
+  read: () => new AuthzError(500, "campaign_calls_read_failed", "Unable to read the campaign's calls."),
+  truncated: () => new AuthzError(500, "campaign_calls_truncated", "The campaign call read was truncated."),
+}
+
+interface CampaignCallRow {
+  disposition_status: string
+  status_group: string
+  follow_up_notes: string | null
+  called_at: string
+  dialer_callers: { display_name: string }
+  dialer_assignments: { contact_id: string; contacts: { name: string } }
+}
 
 /** The five-bucket funnel plus the assignment status counts, all assignment-grain. */
 export interface CampaignProgressSummary {
@@ -44,7 +63,7 @@ export interface CampaignProgressCaller {
   callsMade: number
 }
 
-/** One row of the campaign's recent-activity list, newest first, capped at 20 by the function. */
+/** One of the campaign's 20 latest calls, newest first. The progress route returns them; no screen does. */
 export interface CampaignProgressRecentCall {
   id: string
   calledAt: string
@@ -62,6 +81,12 @@ export interface CampaignProgress {
   outcomes: CampaignProgressOutcome[]
   callers: CampaignProgressCaller[]
   recent: CampaignProgressRecentCall[]
+}
+
+/** The Reports page, and the file it exports: the campaign's totals, and everyone called in it. */
+export interface CampaignReport {
+  progress: CampaignProgress
+  people: CalledPerson[]
 }
 
 /**
@@ -270,14 +295,49 @@ async function readCampaignProgressBatch(
 }
 
 /**
- * One campaign's funnel, outcome mix, caller rollup, summary and recent
- * activity. The scope is resolved before the RPC, so an Assistant with no
- * active preacher is refused without a single program count being read.
+ * Everyone called in the campaign, among the same people `campaign_progress`
+ * counts: the whole programme for an Admin, a preacher's own contacts otherwise.
  */
-export async function getCampaignProgress(
-  staff: StaffContext,
-  campaignId: string,
-): Promise<CampaignProgress> {
+async function readCalledPeople(scope: CampaignScope, campaignId: string): Promise<CalledPerson[]> {
+  const supabaseAdmin = createSupabaseAdminClient()
+  const rows = await collectPagedRows<CampaignCallRow>(async (from, to) => {
+    let query = supabaseAdmin
+      .from("dialer_call_logs")
+      .select(CAMPAIGN_CALL_COLUMNS)
+      .eq("program_id", scope.programId)
+      .eq("dialer_assignments.campaign_id", campaignId)
+
+    if (scope.kind === "preacher") {
+      query = query.eq("dialer_assignments.contacts.assigned_preacher_id", scope.userId)
+    }
+
+    const response = await query
+      .order("called_at", { ascending: false })
+      .order("id", { ascending: false })
+      .range(from, to)
+
+    return { data: response.data, error: response.error }
+  }, CAMPAIGN_CALL_READ_FAILURES)
+
+  return calledPeople(
+    rows.map((row) => ({
+      contactId: row.dialer_assignments.contact_id,
+      contactName: row.dialer_assignments.contacts.name,
+      callerName: row.dialer_callers.display_name,
+      dispositionStatus: row.disposition_status,
+      statusGroup: row.status_group,
+      notes: row.follow_up_notes?.trim() || null,
+      calledAt: row.called_at,
+    })),
+  )
+}
+
+/**
+ * Whose calls this reader may see in the campaign. It is resolved before
+ * anything is counted, so an Assistant with no active preacher is refused
+ * without a single program count being read.
+ */
+async function campaignReportScope(staff: StaffContext, campaignId: string): Promise<CampaignScope> {
   requireCampaignAdmin(staff)
   assertCampaignIdShape(campaignId)
 
@@ -287,7 +347,26 @@ export async function getCampaignProgress(
   // caller, so a foreign campaign id must be refused before it is called.
   await getCampaign(staff, campaignId)
 
-  return readCampaignProgress(scope, campaignId)
+  return scope
+}
+
+/** One campaign's funnel, outcome mix, caller rollup, summary and latest calls. */
+export async function getCampaignProgress(
+  staff: StaffContext,
+  campaignId: string,
+): Promise<CampaignProgress> {
+  return readCampaignProgress(await campaignReportScope(staff, campaignId), campaignId)
+}
+
+/** Everything the Reports page shows and its file exports, for one campaign. */
+export async function getCampaignReport(staff: StaffContext, campaignId: string): Promise<CampaignReport> {
+  const scope = await campaignReportScope(staff, campaignId)
+  const [progress, people] = await Promise.all([
+    readCampaignProgress(scope, campaignId),
+    readCalledPeople(scope, campaignId),
+  ])
+
+  return { progress, people }
 }
 
 /** The Overview list: every visible campaign with its scoped summary, computed once per campaign. */

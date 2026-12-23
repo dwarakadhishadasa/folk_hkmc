@@ -34,6 +34,7 @@ import {
   UNRESOLVED_LOCATION,
   type AssignDataColumnId,
 } from "@/components/campaign/assign-contacts-columns"
+import { RecentCallStatus } from "@/components/campaign/call-status"
 import { refusalMessage } from "@/components/campaign/campaign-requests"
 import {
   type AssignableCallerView,
@@ -105,40 +106,12 @@ import {
 import { Input } from "@/components/ui/input"
 import { cn } from "@/lib/utils"
 
-const RECENT_STATUS_PILL =
-  "inline-flex max-w-full items-center truncate rounded-full px-2 py-[3px] text-[11px] font-medium"
-
-/** The same fills the campaign status pill uses, keyed by the call's group. */
-const RECENT_STATUS_CLASSES: Record<string, string> = {
-  CONFIRMED: "bg-[#e8f5ec] text-[#15803d] dark:bg-[#10331c] dark:text-[#7ee2a3]",
-  MAY_COME: "bg-[color-mix(in_oklab,var(--info)_10%,var(--card))] text-[var(--info)]",
-  DEFERRED: "bg-[var(--muted)] text-[var(--grid-linked-fg)]",
-  NOT_REACHABLE: "bg-[var(--muted)] text-[var(--muted-foreground)]",
-  WRONG_NUMBER: "bg-[color-mix(in_oklab,var(--destructive)_10%,var(--card))] text-[var(--destructive)]",
-  NOT_INTERESTED: "bg-[color-mix(in_oklab,var(--destructive)_10%,var(--card))] text-[var(--destructive)]",
-}
-
-const RECENT_STATUS_FALLBACK = "bg-[var(--muted)] text-[var(--muted-foreground)]"
-
-/** A status group is data, so an own-key lookup keeps `constructor` out of `cn`. */
-function recentStatusClass(group: string): string {
-  return Object.prototype.hasOwnProperty.call(RECENT_STATUS_CLASSES, group)
-    ? RECENT_STATUS_CLASSES[group]
-    : RECENT_STATUS_FALLBACK
-}
-
 const CALLED_AT_FORMATTER = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",
   month: "short",
   year: "numeric",
   hour: "2-digit",
   minute: "2-digit",
-  timeZone: "Asia/Kolkata",
-})
-
-const MISSED_DAY_FORMATTER = new Intl.DateTimeFormat("en-GB", {
-  day: "numeric",
-  month: "short",
   timeZone: "Asia/Kolkata",
 })
 
@@ -1147,13 +1120,7 @@ export function AssignContactsSelect({
                 </>
               )}
 
-              {/* Hovering the slot fetches the record's code, never its data. */}
-              <span
-                className="flex w-8 shrink-0 justify-center"
-                onPointerEnter={
-                  recordContext?.canOpenContactRecord ? preloadContactRecordFrames : undefined
-                }
-              >
+              <span className="flex w-8 shrink-0 justify-center">
                 {recordContext?.canOpenContactRecord ? (
                   <GridRowExpandControl
                     label={`Expand ${row.original.name}`}
@@ -1239,19 +1206,13 @@ export function AssignContactsSelect({
           }
 
           return (
-            <span className="flex min-w-0 items-center gap-2">
-              <span
-                className={cn(RECENT_STATUS_PILL, recentStatusClass(recent.group))}
-                title={`Called ${CALLED_AT_FORMATTER.format(new Date(recent.calledAt))}`}
-              >
-                {recent.label}
-              </span>
-              {recent.missedAt ? (
-                <span className="truncate text-[12px] text-[var(--muted-foreground)]">
-                  Didn’t pick up {MISSED_DAY_FORMATTER.format(new Date(recent.missedAt))}
-                </span>
-              ) : null}
-            </span>
+            <RecentCallStatus
+              status={recent.status}
+              group={recent.group}
+              label={recent.label}
+              title={`Called ${CALLED_AT_FORMATTER.format(new Date(recent.calledAt))}`}
+              missedAt={recent.missedAt}
+            />
           )
         },
         meta: { grid: { fieldType: "text" } },
@@ -1503,7 +1464,11 @@ export function AssignContactsSelect({
             aria-label="Contacts in scope"
             className="flex min-h-0 min-w-0 flex-1 flex-col"
           >
-            <div className="flex h-[520px] min-h-0 flex-col lg:h-full">
+            {/* Reaching the list fetches the record's code, never its data. */}
+            <div
+              className="flex h-[520px] min-h-0 flex-col lg:h-full"
+              onPointerEnter={recordContext?.canOpenContactRecord ? preloadContactRecordFrames : undefined}
+            >
               <AssignRecordOpenContext.Provider
                 value={recordContext?.canOpenContactRecord ? openRecord : null}
               >
@@ -1517,6 +1482,7 @@ export function AssignContactsSelect({
                   onFilterTreeChange={handleFilterTreeChange}
                   onRowSelectionChange={setRowSelection}
                   onVisibleRowIdsChange={setVisibleRowIds}
+                  onRowOpen={recordContext?.canOpenContactRecord ? openRecord : undefined}
                   rowContextMenu={AssignContactsRowContextMenu}
                   ariaLabel="Contacts in scope"
                   density={density}

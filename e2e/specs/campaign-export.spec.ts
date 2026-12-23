@@ -1,8 +1,8 @@
 /**
  * Story 3.2 — the CSV export.
  *
- * The export reads the same `campaign_progress` payload as the reports screen,
- * so this spec checks the file's sections, its scope and its failure shape.
+ * The export makes the reports screen's own read, so this spec checks the
+ * file's sections, its scope and its failure shape.
  * It deliberately does not re-assert the screen's rendering; Story 3.1 owns
  * that, and a duplicated assertion here would be a second place to drift.
  *
@@ -42,7 +42,7 @@ test.afterAll(async () => {
   await fixture?.cleanup()
 })
 
-test("the Admin's file carries the funnel, mix, rollup and activity with no invented column", async ({
+test("the Admin's file carries the funnel, mix, rollup and people called with no invented column", async ({
   request,
 }) => {
   const response = await request.get(
@@ -70,7 +70,8 @@ test("the Admin's file carries the funnel, mix, rollup and activity with no inve
   expect(csv).toContain("Wrong number,1")
 
   expect(csv).toContain("Caller rollup")
-  expect(csv).toContain("Recent activity")
+  expect(csv).toContain("People called")
+  expect(csv).toContain(fixture.contactNames.outOfScope)
   expect(csv).not.toContain("call_duration")
 })
 
@@ -88,6 +89,7 @@ test("a Preacher's file cannot contain the out-of-scope contact", async ({ brows
 
     expect(csv).toContain("Assigned,4")
     expect(csv).toContain("Confirmed,1")
+    expect(csv).toContain(fixture.contactNames.inScope[0]!)
     expect(csv).not.toContain("Assigned,5")
     expect(csv).not.toContain(fixture.contactNames.outOfScope)
   } finally {

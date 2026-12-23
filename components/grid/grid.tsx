@@ -778,6 +778,16 @@ export interface GridProps<TData extends RowData> {
    */
   rowContextMenu?: ComponentType<GridRowContextMenuProps>
   /**
+   * Opens a row on a click anywhere in it, opted into by supplying it.
+   *
+   * Dragging still selects a range and `Shift` still extends one. The selection
+   * column never opens: a near miss on its tick box would take the operator away
+   * from the list they are ticking. Nor does a click that puts a menu away.
+   *
+   * `trigger` is the clicked cell, so that focus can go back to it.
+   */
+  onRowOpen?: (rowId: string, trigger: HTMLElement) => void
+  /**
    * Row drag-and-drop, opted into by supplying it.
    *
    * The consumer owns the handle (it lives in a consumer column) and the write;
@@ -847,6 +857,7 @@ interface GridVirtualRowsProps<TData extends RowData> {
   onCellPointerDown: (rowId: string, columnId: string, extend: boolean) => void
   onCellPointerEnter: (rowId: string, columnId: string) => void
   onCellDoubleClick: (rowId: string, columnId: string) => void
+  onRowOpen?: (rowId: string, trigger: HTMLElement) => void
   focusRow: (rowId: string) => boolean
   focusRowCell: (rowId: string) => boolean
   pendingFocusRowId: string | null
@@ -885,6 +896,7 @@ function GridVirtualRows<TData extends RowData>({
   onCellPointerDown,
   onCellPointerEnter,
   onCellDoubleClick,
+  onRowOpen,
   focusRow,
   focusRowCell,
   pendingFocusRowId,
@@ -1045,6 +1057,7 @@ function GridVirtualRows<TData extends RowData>({
             onCellPointerDown={onCellPointerDown}
             onCellPointerEnter={onCellPointerEnter}
             onCellDoubleClick={onCellDoubleClick}
+            onRowOpen={onRowOpen}
           />
         )
       })}
@@ -1100,6 +1113,7 @@ export function Grid<TData extends RowData>({
   rowLifecycle,
   onRowRemoved,
   rowContextMenu,
+  onRowOpen,
   onRowReorder,
   onUnreachableNewRow,
   onNotice,
@@ -2571,6 +2585,7 @@ export function Grid<TData extends RowData>({
             onCellPointerDown={keyboard.beginCellSelection}
             onCellPointerEnter={keyboard.extendCellSelection}
             onCellDoubleClick={keyboard.onCellDoubleClick}
+            onRowOpen={onRowOpen}
             focusRow={keyboard.focusRow}
             focusRowCell={keyboard.focusRowCell}
             pendingFocusRowId={pendingFocusRowId}

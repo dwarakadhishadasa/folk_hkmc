@@ -7,7 +7,7 @@
  * so the two sets of expected numbers are not accidentally equal.
  *
  * The screen is graded against the five KPI buckets, the calls by outcome, the
- * leaderboard and recent activity. The RPC's arithmetic is Story 1.9's test,
+ * leaderboard and the people called. The RPC's arithmetic is Story 1.9's test,
  * not this one's: here the assertions are that the payload is rendered,
  * labelled and scoped.
  */
@@ -48,7 +48,7 @@ async function expectKpis(page: Page, expected: Record<string, number>) {
   }
 }
 
-test("an Admin reads the whole programme's totals, mix, leaderboard and activity", async ({ page }) => {
+test("an Admin reads the whole programme's totals, mix, leaderboard and people called", async ({ page }) => {
   await page.goto(`/campaigns/reports?campaign=${fixture.campaignId}`)
 
   await expect(page.getByRole("heading", { level: 1, name: "Reports" })).toBeVisible()
@@ -86,11 +86,35 @@ test("an Admin reads the whole programme's totals, mix, leaderboard and activity
   await expect(leaderboard.first()).toHaveAttribute("data-report-caller-calls", "3")
   await expect(leaderboard.nth(1)).toHaveAttribute("data-report-caller-calls", "1")
 
-  await expect(page.locator("[data-report-activity]:visible")).toHaveCount(4)
+  await expect(page.locator("[data-report-person]:visible")).toHaveCount(4)
 
   await expect(
     page.locator('[data-report-export="desktop"]').getByRole("button", { name: "Export CSV" }),
   ).toBeVisible()
+})
+
+test("People called narrows by status, and a click anywhere in a row opens the person's calls", async ({ page }) => {
+  await page.goto(`/campaigns/reports?campaign=${fixture.campaignId}`)
+
+  const people = page.locator("[data-report-person]:visible")
+  await expect(people).toHaveCount(4)
+
+  // Nobody said "May come", so there is no button for it.
+  await expect(page.locator('[data-report-people-filter="MAY_COME"]')).toHaveCount(0)
+  await page.locator('[data-report-people-filter="NOT_REACHABLE"]').click()
+  await expect(people).toHaveCount(1)
+  await expect(people).toContainText(fixture.contactNames.inScope[1]!)
+
+  await people.getByText("Call did not connect", { exact: true }).click()
+
+  const record = page.locator("[data-contact-record-dialog]")
+  await expect(
+    record.locator('[data-contact-campaign-event="call"]').filter({ hasText: "14 Nov, 14:42" }),
+  ).toContainText("Call did not connect")
+
+  await record.getByRole("button", { name: "Close dialog" }).click()
+  await expect(record).toHaveCount(0)
+  await expect(people).toHaveCount(1)
 })
 
 test("a Preacher sees only their own contacts, even though the campaign row is visible", async ({ browser }) => {
@@ -128,7 +152,8 @@ test("a Preacher sees only their own contacts, even though the campaign row is v
     await expect(leaderboard.first()).toHaveAttribute("data-report-caller-calls", "2")
     await expect(leaderboard.nth(1)).toHaveAttribute("data-report-caller-calls", "1")
 
-    await expect(page.locator("[data-report-activity]:visible")).toHaveCount(3)
+    await expect(page.locator("[data-report-person]:visible")).toHaveCount(3)
+    await expect(page.getByText(fixture.contactNames.outOfScope, { exact: true })).toHaveCount(0)
   } finally {
     await context.close()
   }

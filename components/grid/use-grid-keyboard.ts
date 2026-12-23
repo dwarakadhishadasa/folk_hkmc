@@ -2393,6 +2393,7 @@ export function useGridKeyboard<TData>({
         unresolvedText: meta?.unresolvedText,
         editable: meta?.editable === true,
         emphasis: meta?.emphasis === true,
+        selectable: meta?.selectable === true,
         isFocused: isRowFocused(row) && focusedColumnId === cell.column.id,
         isSelected,
         editing: isEditingCell,

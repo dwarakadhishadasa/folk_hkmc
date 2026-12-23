@@ -1,4 +1,4 @@
-import { DISPOSITION_OPTIONS, dispositionLabel } from "@/lib/dialer/disposition"
+import { DISPOSITION_OPTIONS, shortDispositionLabel } from "@/lib/dialer/disposition"
 import { programDay } from "@/lib/program-day"
 
 /**
@@ -59,7 +59,7 @@ export function queueStatus(row: Omit<CallableRow, "refusedIn" | "actionable">):
   const isOldNumberOnly = row.answer?.statusGroup === "WRONG_NUMBER" && row.isNumberCorrected && row.missedInARow > 0
 
   if (row.answer && !isOldNumberOnly) {
-    return dispositionLabel(row.answer.dispositionStatus).split(" — ")[0]
+    return shortDispositionLabel(row.answer.dispositionStatus)
   }
 
   return row.missedInARow > 0 ? NO_ANSWER : null

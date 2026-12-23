@@ -1,17 +1,17 @@
 import { redirect } from "next/navigation"
 
 import { CampaignEmptyState } from "@/components/campaign/campaign-empty-state"
+import { formatCampaignDate } from "@/components/campaign/campaign-format"
 import { CampaignPageHeader } from "@/components/campaign/campaign-page-header"
 import { CampaignSubNav } from "@/components/campaign/campaign-sub-nav"
-import { ReportActivityCard } from "@/components/campaign/reports/report-activity-card"
-import { formatCampaignDate } from "@/components/campaign/reports/report-format"
 import { ReportKpis } from "@/components/campaign/reports/report-kpis"
 import { ReportLeaderboardCard } from "@/components/campaign/reports/report-leaderboard-card"
 import { ReportOutcomeMixCard } from "@/components/campaign/reports/report-outcome-mix-card"
+import { ReportPeopleCard } from "@/components/campaign/reports/report-people-card"
 import { ReportCampaignPicker, ReportExportButton } from "@/components/campaign/reports/report-toolbar"
 import { AuthzError } from "@/lib/authz"
 import { listCampaigns } from "@/lib/dialer/campaigns"
-import { getCampaignProgress } from "@/lib/dialer/progress"
+import { getCampaignReport } from "@/lib/dialer/progress"
 import { requireCampaignAdmin } from "@/lib/dialer/scope"
 
 import { getCampaignStaff } from "../staff"
@@ -34,9 +34,10 @@ function readCampaignParam(value: string | string[] | undefined): string | null 
  * than a 404. A campaign that exists outside this program is never a fallback:
  * `listCampaigns` is the program's own list.
  *
- * Every number on this page is the RPC's. The page does not total a roster row,
- * derive a percentage for display or recount a call log; the KPI band, the
- * mix, the leaderboard and the activity list are four views of one payload.
+ * Every total on this page is the RPC's. The page does not total a roster row,
+ * derive a percentage for display or recount a call log; the KPI band, the mix
+ * and the leaderboard are three views of one payload. Below them, People called
+ * lists who those calls were made to, read with the same scope.
  */
 export default async function CampaignReportsPage({
   searchParams,
@@ -71,7 +72,7 @@ export default async function CampaignReportsPage({
       campaigns.find((entry) => entry.status === "ACTIVE") ??
       campaigns[0]!
 
-    const progress = await getCampaignProgress(staff, campaign.id)
+    const { progress, people } = await getCampaignReport(staff, campaign.id)
     const subtitle = `${campaign.name} · ${formatCampaignDate(campaign.campaign_date)}`
     const hasAssignments = progress.summary.assigned > 0
     const assignmentActionHref =
@@ -123,16 +124,17 @@ export default async function CampaignReportsPage({
               </div>
               <div className="flex flex-col gap-5">
                 <ReportLeaderboardCard callers={progress.callers} />
-                <ReportActivityCard recent={progress.recent} campaignName={campaign.name} />
               </div>
             </div>
 
             <div className="flex flex-col gap-5 md:hidden">
               <ReportLeaderboardCard callers={progress.callers} />
               <p className="rounded-xl border border-[var(--border)] bg-card px-4 py-3 text-[13px] text-[var(--muted-foreground)]">
-                Calls by outcome and recent activity are available on desktop.
+                Calls by outcome is available on desktop.
               </p>
             </div>
+
+            {people.length > 0 ? <ReportPeopleCard key={campaign.id} people={people} /> : null}
 
             <div
               data-report-export="mobile"

@@ -27,6 +27,7 @@ import {
 
 import { CampaignStatusPill } from "@/components/campaign/campaign-status-pill"
 import { formatCampaignDate, formatCampaignTimestamp } from "@/components/campaign/campaign-format"
+import { ContactCampaignCalls } from "@/components/contacts/contact-campaign-calls"
 import { ContactCommentsPane } from "@/components/manage/contact-comments-pane"
 import { ManageContactFieldEditor } from "@/components/manage/manage-contact-field-editor"
 import { ContactRecordSheen } from "@/components/manage/contact-record-shimmer"
@@ -412,7 +413,7 @@ function AttendanceCard({ entry }: { entry: ManageContactHistory["attendance"][n
   )
 }
 
-/** One campaign record: campaign, status, start date, caller and note. */
+/** One campaign record: campaign, status, start date, caller, and every call made in it. */
 function CampaignCard({ entry }: { entry: ManageContactHistory["campaigns"][number] }) {
   const assignmentStatus =
     entry.assignmentStatus.charAt(0) + entry.assignmentStatus.slice(1).toLowerCase()
@@ -442,12 +443,13 @@ function CampaignCard({ entry }: { entry: ManageContactHistory["campaigns"][numb
             <dd className="min-w-0 text-foreground">{entry.callerName ?? "Unassigned"}</dd>
           </div>
           <div className="flex gap-1">
-            <dt className="shrink-0 text-muted-foreground">Notes</dt>
-            <dd className="min-w-0 whitespace-pre-wrap break-words text-foreground">
-              {entry.notes || "—"}
+            <dt className="shrink-0 text-muted-foreground">Calls</dt>
+            <dd className="min-w-0 text-foreground">
+              {entry.events.filter((event) => event.kind === "call").length}
             </dd>
           </div>
         </dl>
+        {entry.events.length > 0 ? <ContactCampaignCalls events={entry.events} /> : null}
       </div>
     </HistoryCard>
   )
@@ -492,7 +494,7 @@ function ActivitySections({ state }: { state: ContactRecordViewState }) {
         {history.status === "loading" ? (
           <HistoryCardLoading
             label="Loading campaign history"
-            lines={["w-40", "w-24", "w-36", "w-28", "w-48"]}
+            lines={["w-40", "w-24", "w-36", "w-28", "w-16", "w-48"]}
           />
         ) : null}
         {campaigns?.length === 0 ? (

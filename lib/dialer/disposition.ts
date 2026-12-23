@@ -99,6 +99,11 @@ export function dispositionLabel(status: string): string {
   return isDispositionStatus(status) ? DISPOSITION_BY_STATUS.get(status)!.label : status
 }
 
+/** The result in its fewest words: "Not interested", without what it means for the next call. */
+export function shortDispositionLabel(status: string): string {
+  return dispositionLabel(status).split(" — ")[0]
+}
+
 /**
  * The short group labels used by the queue and the session summary. These are
  * display strings only; the stored `status_group` is the database's value.

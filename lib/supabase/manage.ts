@@ -2,15 +2,18 @@ import "server-only"
 
 import { randomUUID } from "node:crypto"
 import type { PostgrestError } from "@supabase/supabase-js"
+import { formatCampaignDate } from "@/components/campaign/campaign-format"
 import type { ContactsSectionPayload } from "@/components/contacts/contacts-types"
 import type {
   ManageAttendee,
   ManageAttendanceRecord,
   ManageContact,
   ManageContactAttachment,
+  ManageContactCampaignEvent,
   ManageContactHistory,
   ManageContactPatch,
   ManageContactPatchKey,
+  ManageContactSurveyAnswer,
   ManageContactWriteResult,
   ManageDashboardCharts,
   ManageLocation,
@@ -1769,6 +1772,85 @@ export async function signManageContactPhotoUrl(photoPath: string | null): Promi
   return signed.error ? null : (signed.data?.signedUrl ?? null)
 }
 
+const CAMPAIGN_HISTORY_COLUMNS =
+  "id, status, campaign_id, whatsapp_sent_at, dialer_campaigns(name, status, created_at), dialer_callers(display_name)"
+const CALL_HISTORY_COLUMNS = "id, disposition_status, status_group, follow_up_notes, called_at"
+const SURVEY_ANSWER_COLUMNS =
+  "question_id, answer, answer_values, dialer_survey_questions(question_title, question_type, sort_order, dialer_survey_options(label, value))"
+
+interface SurveyAnswerRow {
+  question_id: string
+  answer: string | null
+  answer_values: string[] | null
+  dialer_survey_questions: {
+    question_title: string
+    question_type: string
+    sort_order: number
+    dialer_survey_options: Array<{ label: string; value: string }>
+  } | null
+}
+
+interface CampaignHistoryRow {
+  id: string
+  status: string
+  campaign_id: string
+  whatsapp_sent_at: string | null
+  dialer_campaigns: { name: string | null; status: string | null; created_at: string | null } | null
+  dialer_callers: { display_name: string | null } | null
+  dialer_call_logs: Array<{
+    id: string
+    disposition_status: string
+    status_group: string
+    follow_up_notes: string | null
+    called_at: string
+    dialer_survey_responses?: SurveyAnswerRow[]
+  }>
+}
+
+/** Survey answers in the survey's own order, with each choice in the words the caller saw. */
+function toSurveyAnswers(rows: SurveyAnswerRow[]): ManageContactSurveyAnswer[] {
+  return rows
+    .flatMap((row) => {
+      const question = row.dialer_survey_questions
+
+      if (!question) {
+        return []
+      }
+
+      const labels = new Map(question.dialer_survey_options.map(({ label, value }) => [value, label]))
+      const values = row.answer_values ?? (row.answer === null ? [] : [row.answer])
+      const answer = values
+        .map((value) => (question.question_type === "DATE" ? formatCampaignDate(value) : (labels.get(value) ?? value)))
+        .join(", ")
+
+      return answer
+        ? [{ order: question.sort_order, questionId: row.question_id, question: question.question_title, answer }]
+        : []
+    })
+    .sort((left, right) => left.order - right.order)
+    .map(({ questionId, question, answer }) => ({ questionId, question, answer }))
+}
+
+/** One campaign's calls and its WhatsApp message, newest first. */
+function toCampaignEvents(row: CampaignHistoryRow): ManageContactCampaignEvent[] {
+  const calls = row.dialer_call_logs.map(
+    (log): ManageContactCampaignEvent => ({
+      kind: "call",
+      id: log.id,
+      at: log.called_at,
+      dispositionStatus: log.disposition_status,
+      statusGroup: log.status_group,
+      notes: text(log.follow_up_notes),
+      answers: toSurveyAnswers(log.dialer_survey_responses ?? []),
+    }),
+  )
+  const messages: ManageContactCampaignEvent[] = row.whatsapp_sent_at
+    ? [{ kind: "message", id: row.id, at: row.whatsapp_sent_at }]
+    : []
+
+  return [...calls, ...messages].sort((left, right) => Date.parse(right.at) - Date.parse(left.at))
+}
+
 /**
  * One contact's attendance and campaign history, for the record view.
  *
@@ -1781,18 +1863,24 @@ export async function signManageContactPhotoUrl(photoPath: string | null): Promi
  * the scoped row read and throws the result away when that read refuses; the
  * caller's screen has an open assignment first, and passes the service role.
  *
- * Campaign history is the contact's five most recent assignments, ordered by
- * when the assignment was created. The note is the latest call log's
- * `follow_up_notes`, falling back to the campaign description — a campaign the
- * contact has not been called on yet still has something to say about itself.
+ * Campaign history is every campaign the contact was assigned to, newest first,
+ * each with every call made in it. The calls come nested in the one read, so
+ * the record does not wait for the database a third time. Reports promises that
+ * opening a person shows every call, so neither list is cut short, and a read
+ * that fails is an error rather than a contact nobody has called.
  */
 export async function loadManageContactHistory(params: {
   staff: StaffContext
   contactId: string
   client?: ReadClient
+  /** What people answered in each campaign's own survey: for the staff who run campaigns. */
+  withSurveyAnswers: boolean
 }): Promise<Omit<ManageContactHistory, "photoUrl">> {
   const { staff, contactId } = params
   const supabase = params.client ?? (await createSupabaseServerClient())
+  const callColumns = params.withSurveyAnswers
+    ? `${CALL_HISTORY_COLUMNS}, dialer_survey_responses(${SURVEY_ANSWER_COLUMNS})`
+    : CALL_HISTORY_COLUMNS
   const programId = staff.programId
 
   const [attendanceResponse, assignmentResponse] = await Promise.all([
@@ -1804,13 +1892,10 @@ export async function loadManageContactHistory(params: {
       .order("created_at", { ascending: false }),
     supabase
       .from("dialer_assignments")
-      .select(
-        "id, status, created_at, campaign_id, dialer_campaigns(name, status, created_at, description), dialer_callers(display_name)",
-      )
+      .select(`${CAMPAIGN_HISTORY_COLUMNS}, dialer_call_logs(${callColumns})`)
       .eq("program_id", programId)
       .eq("contact_id", contactId)
-      .order("created_at", { ascending: false })
-      .limit(5),
+      .order("created_at", { ascending: false }),
   ])
 
   if (attendanceResponse.error) {
@@ -1836,45 +1921,16 @@ export async function loadManageContactHistory(params: {
     }
   })
 
-  const assignments = assignmentResponse.data ?? []
-  const notesByAssignment = new Map<string, string>()
-
-  if (assignments.length > 0) {
-    const logs = await supabase
-      .from("dialer_call_logs")
-      .select("assignment_id, follow_up_notes, called_at")
-      .in(
-        "assignment_id",
-        assignments.map((row) => row.id),
-      )
-      .order("called_at", { ascending: false })
-
-    if (!logs.error) {
-      for (const log of logs.data ?? []) {
-        if (!notesByAssignment.has(log.assignment_id) && log.follow_up_notes) {
-          notesByAssignment.set(log.assignment_id, log.follow_up_notes)
-        }
-      }
-    }
-  }
-
-  const campaigns = assignments.map((row) => {
-    const campaign = row.dialer_campaigns as unknown as
-      | { name: string | null; status: string | null; created_at: string | null; description: string | null }
-      | null
-    const caller = row.dialer_callers as unknown as { display_name: string | null } | null
-
-    return {
-      id: row.id,
-      campaignId: row.campaign_id,
-      campaignName: campaign?.name ?? "Campaign",
-      campaignStatus: campaign?.status ?? "DRAFT",
-      assignmentStatus: row.status,
-      startDate: campaign?.created_at ?? null,
-      callerName: caller?.display_name ?? null,
-      notes: notesByAssignment.get(row.id) ?? campaign?.description ?? null,
-    }
-  })
+  const campaigns = ((assignmentResponse.data ?? []) as unknown as CampaignHistoryRow[]).map((row) => ({
+    id: row.id,
+    campaignId: row.campaign_id,
+    campaignName: row.dialer_campaigns?.name ?? "Campaign",
+    campaignStatus: row.dialer_campaigns?.status ?? "DRAFT",
+    assignmentStatus: row.status,
+    startDate: row.dialer_campaigns?.created_at ?? null,
+    callerName: row.dialer_callers?.display_name ?? null,
+    events: toCampaignEvents(row),
+  }))
 
   return { attendance, campaigns }
 }

@@ -1,6 +1,6 @@
 import { getStaffContext } from "@/lib/authz"
 import { getCampaign } from "@/lib/dialer/campaigns"
-import { getCampaignProgress } from "@/lib/dialer/progress"
+import { getCampaignReport } from "@/lib/dialer/progress"
 import { buildCampaignReportCsv, reportFileName } from "@/lib/dialer/reports"
 import { dialerErrorResponse } from "@/lib/dialer/scope"
 
@@ -13,16 +13,14 @@ interface CampaignExportContext {
 /**
  * AD-5's one reporting read, rendered as a file.
  *
- * The export is not a second computation: it reads `campaign_progress` with the
- * same scope arguments as the reports screen and hands the payload to the same
- * formatter. The campaign read happens first so a missing or foreign campaign is
- * a 404 before the RPC runs, exactly as the screen's page does.
+ * The export is not a second computation: it makes the reports screen's own
+ * read, `getCampaignReport`, and arranges what came back. The campaign read
+ * happens first so a missing or foreign campaign is a 404 before anything is
+ * counted, exactly as the screen's page does.
  *
- * `campaign_progress` returns the aggregate in one payload, so there is no
- * PostgREST page to concatenate here. The paged reads this feature does use go
- * through `lib/supabase/paging`, which fails loudly rather than truncating
- * (AD-16); a transient read error is a named JSON error, never an empty file
- * that looks like a successful export.
+ * The people in it are paged through `lib/supabase/paging`, which fails loudly
+ * rather than truncating (AD-16); a transient read error is a named JSON error,
+ * never an empty file that looks like a successful export.
  */
 export async function GET(_request: Request, context: CampaignExportContext) {
   try {
@@ -30,10 +28,11 @@ export async function GET(_request: Request, context: CampaignExportContext) {
     const { campaignId } = await context.params
 
     const campaign = await getCampaign(staff, campaignId)
-    const progress = await getCampaignProgress(staff, campaignId)
-    const csv = buildCampaignReportCsv(campaign, progress)
+    const report = await getCampaignReport(staff, campaignId)
+    const csv = buildCampaignReportCsv(campaign, report)
 
-    return new Response(csv, {
+    // Without the mark at its start, Excel misreads the notes' ’ and Tamil letters.
+    return new Response(`\uFEFF${csv}`, {
       status: 200,
       headers: {
         "Cache-Control": "no-store",

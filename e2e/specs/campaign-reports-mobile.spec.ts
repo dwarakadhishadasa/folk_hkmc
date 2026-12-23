@@ -2,9 +2,10 @@
  * Story 3.3 — the phone reports screen (frame 1968, with Decision D3).
  *
  * The phone gets the same five KPI buckets as the desktop, because Confirmed
- * is the number the frame's four-row funnel would hide. Calls by outcome and recent
- * activity stay desktop detail, and the screen says so in words rather than
- * leaving a reader to assume the phone is complete.
+ * is the number the frame's four-row funnel would hide, and the people called,
+ * whose rows carry the call notes. Calls by outcome stays desktop detail, and
+ * the screen says so in words rather than leaving a reader to assume the phone
+ * is complete.
  *
  * The viewport is the design's 390x844. One desktop assertion proves the wide
  * layout is the other branch, not a second screen shipped to phones.
@@ -58,13 +59,10 @@ test("the phone gets all five buckets, the scoped leaderboard and a visible redu
 
   await expect(page.locator("[data-report-caller]:visible")).toHaveCount(2)
 
-  // The desktop-only sections are absent from the phone layout, and the screen
-  // says so rather than silently dropping them.
+  // The desktop-only section is absent from the phone layout, and the screen
+  // says so rather than silently dropping it.
   await expect(page.locator('[data-report-outcome="CONFIRMED"]')).toBeHidden()
-  await expect(page.getByText("Recent activity", { exact: true }).first()).toBeHidden()
-  await expect(
-    page.getByText("Calls by outcome and recent activity are available on desktop."),
-  ).toBeVisible()
+  await expect(page.getByText("Calls by outcome is available on desktop.")).toBeVisible()
 
   await expect(page.locator('[data-report-export="mobile"]')).toBeVisible()
   await expect(
@@ -78,6 +76,16 @@ test("the phone gets all five buckets, the scoped leaderboard and a visible redu
     document: document.documentElement.scrollWidth,
   }))
   expect(widths.document).toBeLessThanOrEqual(widths.viewport)
+
+  const people = page.locator("[data-report-person]:visible")
+  await expect(people).toHaveCount(4)
+  await people.first().tap()
+
+  const record = page.locator("[data-contact-record-phone]")
+  await expect(record.locator('[data-contact-campaign-event="call"]').first()).toBeVisible()
+  await record.getByRole("button", { name: "Close" }).tap()
+  await expect(record).toHaveCount(0)
+  await expect(people).toHaveCount(4)
 })
 
 test("a desktop viewport shows the desktop reports layout", async ({ page }) => {
@@ -85,10 +93,8 @@ test("a desktop viewport shows the desktop reports layout", async ({ page }) => 
   await page.goto(`/campaigns/reports?campaign=${fixture.campaignId}`)
 
   await expect(page.locator('[data-report-outcome="CONFIRMED"]')).toBeVisible()
-  await expect(page.getByText("Recent activity", { exact: true }).first()).toBeVisible()
-  await expect(
-    page.getByText("Calls by outcome and recent activity are available on desktop."),
-  ).toBeHidden()
+  await expect(page.getByRole("table", { name: "People called" })).toBeVisible()
+  await expect(page.getByText("Calls by outcome is available on desktop.")).toBeHidden()
   await expect(page.locator('[data-report-export="desktop"]')).toBeVisible()
   await expect(page.locator('[data-report-export="mobile"]')).toBeHidden()
 })

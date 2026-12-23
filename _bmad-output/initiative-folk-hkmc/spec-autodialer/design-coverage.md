@@ -44,7 +44,7 @@
 | CAP-5 batch assignment + conflicts | 324 | Covered; weighted multi-caller split is now part of the capability |
 | CAP-6 call session | 2263, 2360 | **Partial** — missing on-the-call / I'm back, Skip, Pause, gap countdown, campaign-switch notice, session summary and re-queue |
 | CAP-7 disposition | 2456 | **Partial** — the 13-chip Status list is the data model; missing the campaign survey below it, save receipt, save-failed/paused and queued-offline state |
-| CAP-8 reporting + export | 32, 790, 1968, 961, 1141 | Covered on desktop; mobile omits outcome mix and recent activity; mobile also omits Confirmed |
+| CAP-8 reporting + export | 32, 790, 1968, 961, 1141 | Covered on desktop; mobile omits outcome mix; mobile also omits Confirmed. The people called, which took the place of recent activity on both, are not in the frames |
 | CAP-9 intuitive by default | all | **Partial** — no empty states and no resume-session affordance; onboarding coach marks are not a spec requirement |
 | Single-session / cross-tab refusal | none | **Design omission** — architecture requires a loud refusal |
 | Deactivated caller / reassignment 403 | 645 copy only | **Design omission** — the disposition screen needs the failure state |

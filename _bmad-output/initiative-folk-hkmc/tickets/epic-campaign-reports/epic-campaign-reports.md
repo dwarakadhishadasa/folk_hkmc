@@ -41,7 +41,7 @@ An Admin, Preacher or Assistant can answer, from the reports screen alone, how m
 
 - R1 (FR40, parent R52): One `campaign_progress` read returns the funnel (Assigned, Attempted, Reached, Confirmed, Never attempted), outcome mix by `status_group`, per-caller rollup, the session-summary counts, and recent activity.
 - R2 (FR41, parent R52): Reporting is scoped exactly as assignment is; a Preacher or Assistant never widens to program scope; a scope with no id returns zero rows, never program scope.
-- R3 (FR42, parent R52): The reports screen shows the funnel with Never attempted distinct, the outcome mix, a caller leaderboard ranked on completed attempts with no quality claim, and recent activity; `Export CSV` downloads the same numbers.
+- R3 (FR42, parent R52): The reports screen shows the funnel with Never attempted distinct, the outcome mix, a caller leaderboard ranked on completed attempts with no quality claim, and the people called with their latest status and call note; `Export CSV` downloads the same numbers and people.
 - R4 (FR43, parent R52): A queued disposition is not counted until its replay lands.
 - R5 (FR44, parent R52): Every empty state names the next action: no campaigns → create one; no assignments → ask an admin; empty queue → the summary; no report data → the action that creates data.
 - R6 (FR47, parent R52): Every Campaign control is labelled and keyboard-reachable; paused, queued and failed states are communicated in text, not colour alone.

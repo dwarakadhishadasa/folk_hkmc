@@ -237,6 +237,8 @@ export interface GridRowProps<TData> {
    * editor is already open. Read-only and checkbox columns no-op.
    */
   onCellDoubleClick: (rowId: string, columnId: string) => void
+  /** See `GridProps.onRowOpen`. */
+  onRowOpen?: (rowId: string, trigger: HTMLElement) => void
 }
 
 /**
@@ -267,6 +269,7 @@ function GridRowInner<TData>({
   onCellPointerDown,
   onCellPointerEnter,
   onCellDoubleClick,
+  onRowOpen,
 }: GridRowProps<TData>) {
   /**
    * The row is both the draggable node and the droppable slot, which is what
@@ -288,6 +291,7 @@ function GridRowInner<TData>({
   const lastFrozenColumnId =
     frozenColumns.length === 0 ? null : frozenColumns[frozenColumns.length - 1].columnId
   const cells = row.getVisibleCells().map((cell) => getCellView(row, cell))
+  const pressOpensRow = useRef(false)
 
   return (
     <GridRowPositionContext.Provider value={rowPosition ?? null}>
@@ -389,6 +393,7 @@ function GridRowInner<TData>({
               })
             : undefined
         const cellKey = gridCellKey(row.id, cell.columnId)
+        const opensRow = onRowOpen !== undefined && !cell.selectable && !cell.editing
         const findMatch =
           find && !cell.editing && find.matchedCellKeys.has(cellKey)
             ? find.activeCellKey === cellKey
@@ -452,8 +457,27 @@ function GridRowInner<TData>({
                 event.preventDefault()
               }
 
+              // Read at the press: by the click, a menu that it put away is gone.
+              pressOpensRow.current =
+                opensRow &&
+                !event.shiftKey &&
+                !event.ctrlKey &&
+                !event.metaKey &&
+                document.querySelector("[data-radix-popper-content-wrapper]") === null
+
               onCellPointerDown(row.id, cell.columnId, event.shiftKey)
             }}
+            // A browser clicks a cell only when it was pressed and released
+            // there, so a drag across cells still selects them and opens nothing.
+            onClick={
+              opensRow
+                ? (event) => {
+                    if (pressOpensRow.current) {
+                      onRowOpen(row.id, event.currentTarget)
+                    }
+                  }
+                : undefined
+            }
             onPointerEnter={() => onCellPointerEnter(row.id, cell.columnId)}
             // `preventDefault` is OQ-7's answer, and it is load-bearing: the
             // browser selects a word under the cursor on a double-click, before
@@ -486,6 +510,7 @@ function GridRowInner<TData>({
               // `pnpm test:e2e grid-cell-metrics` is what pins that, by measuring
               // the row rather than reading a class.
               "truncate px-1.5 align-middle text-[13px]",
+              opensRow && "cursor-pointer",
               // Display cells opt out of the browser's native text selection:
               // a press that crosses cells is a range drag, and the browser's
               // own blue highlight would paint over the rectangle. The open
@@ -594,7 +619,8 @@ function gridRowPropsEqual<TData>(prev: GridRowProps<TData>, next: GridRowProps<
     prev.rowPosition === next.rowPosition &&
     prev.onCellPointerDown === next.onCellPointerDown &&
     prev.onCellPointerEnter === next.onCellPointerEnter &&
-    prev.onCellDoubleClick === next.onCellDoubleClick
+    prev.onCellDoubleClick === next.onCellDoubleClick &&
+    prev.onRowOpen === next.onRowOpen
   )
 }
 
