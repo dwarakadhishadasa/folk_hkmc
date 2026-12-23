@@ -61,7 +61,7 @@ These are required by the capability contract or by `architecture.md`; the curre
 4. **Campaign-switch notice** — awaited, pauses the gap, blocks the next call until dismissed.
 5. **Campaign survey** — the current 13-chip `Status` list is the stored `disposition_status`; the campaign survey below it is missing and is required whenever the call reached a conversation.
 6. **Save receipt and save-failed/paused** — persistent `Saving…`, `Saved 12:04`, `Save failed — session paused`; answers kept.
-7. **Session summary and re-queue** — counts, `closed after N attempts`, eligible re-queue, attempt cap.
+7. **Session summary and re-queue** — the finished campaign, status buttons in the queue, Call again, Remove and Undo, `closed after N missed calls in a row`.
 8. **Empty states** — no campaigns, no assignments, empty queue, all with an actionable next step.
 9. **Resume session** — after tab loss, return to the same contact and keep the in-flight disposition.
 10. **Queued-offline receipt** — `Queued — will send` when the Background Sync path accepts the write, never a false `Save failed`.

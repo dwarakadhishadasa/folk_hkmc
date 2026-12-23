@@ -81,32 +81,34 @@ Three rules for that history panel, because "relevant" is doing real work:
 2. **It is the last N entries, not all of them.** A contact with forty calls does not push the call button off the screen.
 3. **It sits directly above the call button.** History a caller has to scroll to find is history that shapes no conversation.
 
-## 3a. The summary, and the recall
+## 3a. The finished campaign, and calling people again
 
-**What happens when the queue empties.** It does not just end — it reports what was achieved and offers the one action that turns an unlucky contact list into a second pass:
+**What happens when a campaign has nobody left to call.** It does not just end — it says so, and offers the one action that turns an unlucky contact list into a second pass:
 
 ```
    ┌───────────────────────────────────────────────┐
-   │  Session complete                             │
+   │  All 24 calls are done                        │
    │                                               │
-   │   18 called    11 reached    7 no answer      │
-   │   3 wrong number   2 skipped early           │
+   │  3 people didn't pick up. 1 more is closed    │
+   │  after 3 missed calls in a row.               │
    │                                               │
-   │   7 people were not reachable.                │
+   │  Next: Sunday Gita Class, 2 to call        >  │
    │                                               │
-   │   [ Re-queue those 7 and continue ]           │
-   │   [ Done — back to my queue ]                 │
+   │   [ Call those 3 again ]                      │
+   │   [ Open queue ]                              │
    └───────────────────────────────────────────────┘
 ```
 
-**Why the recall is the important half.** A contact who was busy at 7pm is not a contact who declined — treating them as finished and closing their assignment loses them permanently, and the campaign looks complete when it is not. Re-queueing returns those assignments to `PENDING` so the next session picks them up, which is what a second pass actually means.
+**Why this is the important half.** A contact who was busy at 7pm is not a contact who declined — treating them as finished loses them permanently, and the campaign looks complete when it is not.
 
-Two boundaries keep this from becoming an infinite loop:
+**The queue is where everyone else is called again.** It shows one campaign, with a button for each status that somebody has: All, To call, Confirmed, May come and so on. A status list has *Call again* beside each person and *Call all N again* below, which leaves out people who already answered today. To call has *Remove* beside each person who was put back.
 
-- **Re-queue does not bump `attempt`**; the next call log is the next attempt. There is a per-campaign **attempt cap** (default 3). Past the cap the contact leaves the queue and shows in the summary as *closed after N attempts* rather than vanishing.
-- **A reached contact is never re-queued by this button.** Only `CALL_DID_NOT_CONNECT` and `SWITCHED_OFF` — the `NOT_REACHABLE` group — are eligible. A wrong number is corrected through contacts; a deferral is recorded and completes the assignment, and does not re-queue in v1.
-
-The current design does not contain the summary screen. That is a required omission, not a reason to drop the capability.
+- **Nothing is lost by a tap.** Only the person's place in the queue changes; every call, note and survey answer stays. *Undo* stays on the call page until the next call starts.
+- **Each person has one status: what they last said.** A missed call is shown beside it, never instead of it.
+- **The next call log is the next attempt.** The campaign's limit counts calls missed in a row, and an answer starts it again. At the limit the person is listed as *closed after N missed calls in a row* rather than vanishing.
+- **Three kinds of people have no *Call again*:** anyone whose latest answer, in any campaign, is that they do not want to be called; a wrong number until it is corrected; and anyone at the limit. Each row says which.
+- **A result comes first.** While a call's result is unsaved, or saved but not yet sent, nobody can be put back or removed; the button below saves or sends it.
+- **The last survey answers are filled in** on a second call, so the caller changes only what is new.
 
 ## 4. Controls that cannot wedge the session
 
@@ -123,15 +125,9 @@ The presets stay `[5, 10, 20, 30, 60]` with 20 selected. The source had three di
 
 The current call card and Queue show neither Skip, Pause nor a gap countdown. Those are required omissions.
 
-## 5. Campaign-switch notice
+## 5. Moving to another campaign
 
-**Source.** When the next assignment belongs to a different campaign, a modal names the incoming campaign and its date before continuing.
-
-**Survives**, with one correction: in the source the dialog is fired without `await` and the next line dials immediately, so **the phone starts ringing while the modal is still fading in**, and the dropped future lets dialogs stack. Here the notice is awaited, the gap countdown pauses, and the next call cannot begin until it is dismissed.
-
-A silent campaign change mid-queue is how a volunteer ends up pitching the wrong event to someone.
-
-The current design has no campaign-switch frame. That is a required omission.
+A silent campaign change mid-queue is how a volunteer ends up pitching the wrong event to someone. So the session stays inside one campaign: when it has nobody left, its own page says so and names the next one, and only the caller's tap opens it (`Next: <campaign>, N to call`, or the campaign picker). This replaces the awaited notice that used to interrupt the next call.
 
 ## 6. Conflict-aware assignment
 

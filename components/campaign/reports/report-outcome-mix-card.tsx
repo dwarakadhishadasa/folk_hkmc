@@ -27,11 +27,11 @@ export function ReportOutcomeMixCard({ outcomes }: { outcomes: CampaignProgress[
   const total = rows.reduce((sum, row) => sum + row.count, 0)
 
   return (
-    <ReportCard title="Outcome mix" subtitle="Every outcome is recorded by the caller, by hand.">
+    <ReportCard title="Calls by outcome" subtitle="Counts calls, not people. Someone called twice counts twice.">
       <div className="flex flex-col items-center gap-5 sm:flex-row sm:items-center">
         <ReportOutcomeDonut rows={rows} />
 
-        <ul className="flex w-full min-w-0 flex-col gap-2.5" aria-label="Outcome mix">
+        <ul className="flex w-full min-w-0 flex-col gap-2.5" aria-label="Calls by outcome">
           {rows.map((row) => (
             <li
               key={row.group}

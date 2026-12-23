@@ -130,7 +130,7 @@ export default async function CampaignReportsPage({
             <div className="flex flex-col gap-5 md:hidden">
               <ReportLeaderboardCard callers={progress.callers} />
               <p className="rounded-xl border border-[var(--border)] bg-card px-4 py-3 text-[13px] text-[var(--muted-foreground)]">
-                Outcome mix and recent activity are available on desktop.
+                Calls by outcome and recent activity are available on desktop.
               </p>
             </div>
 

@@ -466,7 +466,8 @@
     the source app crashed there. Skip must never drop a contact silently.
     Pause is a normal state and must not look like an error (no red error dot).
 
-    THE SWITCH NOTICE IS AWAITED. It names the incoming campaign and date,
+    SUPERSEDED 2026-12-23 by ux-flows.md §5: no notice, the caller opens the next
+    campaign. THE SWITCH NOTICE IS AWAITED. It names the incoming campaign and date,
     pauses the gap, and blocks the next call until dismissed. The source fired
     it without await and dialled mid-fade.
 
@@ -620,6 +621,10 @@
     Read SPEC.md CAP-6, ARCHITECTURE-SPINE.md AD-5, AD-12, data-model.md
     attempt cap and recall, ux-flows.md §3a, and epics.md Story 2.6.
 
+    SUPERSEDED 2026-12-23: people are called again by status from the queue, and
+    the limit counts calls missed in a row. ux-flows.md §3a and epics.md Story
+    2.6 hold the current rules; the paragraphs below record the first version.
+
     THERE IS NO FRAME. The summary and recall are a required design omission
     (UX-DR7, UX-DR23). Build from ux-flows §3a: counts, "Re-queue those N and
     continue", "Done — back to my queue".
@@ -728,7 +733,7 @@
     DESIGN + DECISION D3. Frame 1968 shows the mobile funnel and leaderboard
     and Export CSV, but omits Confirmed, outcome mix and recent activity. Add
     Confirmed to the funnel and add a visible statement:
-    "Outcome mix and recent activity are available on desktop."
+    "Calls by outcome and recent activity are available on desktop."
     Do not silently omit them, and do not invent a full desktop layout on a
     phone.
 

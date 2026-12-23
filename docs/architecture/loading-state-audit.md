@@ -197,10 +197,9 @@ All handlers perform common staff-context reads unless noted.
 | `POST .../assignments/preview` | Weighted preview; visible counts become dashes, pending is screen-reader-only |
 | `POST .../assignments`, `POST .../transition` | Assignment and optional campaign start; selection cleared early, uncertain outcomes |
 | `GET .../export` | Report export; disabled button, “Exporting…”, inline failure |
-| `GET /api/dialer/caller/queue` | Queue refresh, Done, recall; failure returns `null` and can become an empty state |
+| `GET /api/dialer/caller/queue` | Quiet refresh after a save; a failure leaves what is on screen |
 | `POST /api/dialer/caller/disposition` | Caller disposition; strong Saving/Saved/Queued/refused model |
-| `GET /api/dialer/caller/session/summary` | Caller summary; text-only loading, no request keying or retry |
-| `POST /api/dialer/caller/session/recall` | Requeue; pending label, silent queue refresh |
+| `POST /api/dialer/caller/session/recall` | Call again, Remove and Undo; pending label, answers with the new queue, failure shown in place |
 | `GET /api/dialer/caller/pending-count` | Mobile menu badge; background and silent stale/zero-on-error behavior |
 
 Browser/platform asynchronous work also includes:

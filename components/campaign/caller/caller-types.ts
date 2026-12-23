@@ -7,6 +7,8 @@
  * smaller risk than importing a server boundary into the browser bundle.
  */
 
+import type { CallStanding } from "@/lib/dialer/call-again"
+
 export type CallerContactHistoryEntry =
   | {
       kind: "call"
@@ -56,9 +58,10 @@ export interface CallerQueueEntry {
   history: CallerContactHistoryEntry[]
   profile: CallerContactProfile
   campaignProgress: { called: number; total: number }
+  previousAnswers: { answeredAt: string; responses: DispositionResponseInput[] } | null
 }
 
-export interface CallerQueueRosterItem {
+export interface CallerQueueRosterItem extends CallStanding {
   assignmentId: string
   campaignId: string
   campaignName: string
@@ -67,17 +70,10 @@ export interface CallerQueueRosterItem {
   contactName: string
   sortOrder: number
   status: "PENDING" | "COMPLETED" | "SKIPPED"
-  latestDispositionStatus: string | null
-  latestStatusGroup: string | null
   messageSentAt: string | null
+  isNumberCorrected: boolean
+  refusedIn: { campaignName: string | null } | null
   actionable: boolean
-}
-
-export interface CallerQueueCounts {
-  called: number
-  reached: number
-  noAnswer: number
-  pending: number
 }
 
 export interface CallerQueueCampaign {
@@ -95,32 +91,13 @@ export interface CallerQueuePayload {
   caller: { id: string; displayName: string }
   entries: CallerQueueEntry[]
   roster: CallerQueueRosterItem[]
-  counts: CallerQueueCounts
   campaigns: CallerQueueCampaign[]
   surveysByCampaign: Record<string, CallerSurveyQuestion[]>
 }
 
-export interface CallerSessionCounts {
-  total: number
-  called: number
-  reached: number
-  noAnswer: number
-  wrongNumber: number
-  skipped: number
-  pending: number
-  closedAfterCap: number
-  recallable: number
-}
-
-export interface CallerSessionSummary {
-  campaign: {
-    id: string
-    name: string
-    campaignDate: string
-    status: "DRAFT" | "ACTIVE" | "COMPLETED" | "CANCELLED"
-    maxAttempts: number
-  }
-  counts: CallerSessionCounts
+export interface CallAgainResult {
+  assignmentIds: string[]
+  queue: CallerQueuePayload
 }
 
 export interface DispositionResponseInput {

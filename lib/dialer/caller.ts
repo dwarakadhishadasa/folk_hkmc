@@ -1,6 +1,14 @@
 import "server-only"
 
 import { AuthzError, type StaffContext } from "@/lib/authz"
+import {
+  NOT_CALLED,
+  callAgainStop,
+  queueStatus,
+  standingAfter,
+  type CallOutcome,
+  type CallStanding,
+} from "@/lib/dialer/call-again"
 import type { CampaignStatus } from "@/lib/dialer/campaigns"
 import { completeExpiredCampaigns } from "@/lib/dialer/expiry"
 import {
@@ -23,6 +31,7 @@ const READ_CHUNK_SIZE = 200
 const HISTORY_LIMIT = 3
 const NOTES_MAX_LENGTH = 4000
 const RESPONSE_LIMIT = 100
+const CALL_AGAIN_LIMIT = 2000
 
 const ASSIGNMENT_COLUMNS =
   "id,program_id,campaign_id,contact_id,caller_id,status,sort_order,assigned_at,whatsapp_sent_at"
@@ -31,10 +40,11 @@ const CAMPAIGN_COLUMNS =
 const CONTACT_COLUMNS = "id,name,phone"
 const PROFILE_COLUMNS = "contact_id,centre,level,gender,language"
 const CALL_LOG_COLUMNS =
-  "id,assignment_id,caller_id,attempt,disposition_status,status_group,follow_up_notes,called_at"
+  "id,assignment_id,caller_id,dial_phone,attempt,disposition_status,status_group,follow_up_notes,called_at"
 const QUESTION_COLUMNS =
   "id,campaign_id,question_title,question_type,sort_order,is_required,retired_at"
 const OPTION_COLUMNS = "id,question_id,label,value,sort_order"
+const RESPONSE_COLUMNS = "id,call_log_id,question_id,answer,answer_values"
 
 type AssignmentRow = Pick<
   Database["public"]["Tables"]["dialer_assignments"]["Row"],
@@ -73,6 +83,7 @@ type CallLogRow = Pick<
   | "id"
   | "assignment_id"
   | "caller_id"
+  | "dial_phone"
   | "attempt"
   | "disposition_status"
   | "status_group"
@@ -96,8 +107,13 @@ type OptionRow = Pick<
   "id" | "question_id" | "label" | "value" | "sort_order"
 >
 
+type ResponseRow = Pick<
+  Database["public"]["Tables"]["dialer_survey_responses"]["Row"],
+  "id" | "call_log_id" | "question_id" | "answer" | "answer_values"
+>
+
 /**
- * One prior call on the current contact, or another campaign's WhatsApp message
+ * One prior call on the current contact, or an earlier campaign's WhatsApp message
  * marked as sent to them, across every campaign in the program.
  */
 export type CallerContactHistoryEntry =
@@ -153,6 +169,8 @@ export interface CallerQueueEntry {
   history: CallerContactHistoryEntry[]
   profile: CallerContactProfile
   campaignProgress: { called: number; total: number }
+  /** What they answered to this campaign's questions last time, to start the form with. */
+  previousAnswers: { answeredAt: string; responses: DispositionResponseInput[] } | null
 }
 
 /**
@@ -163,7 +181,7 @@ export interface CallerQueueEntry {
  * reads as a call list rather than a shrinking to-do list. `actionable` marks
  * the rows that are still in `entries` and can be jumped to.
  */
-export interface CallerQueueRosterItem {
+export interface CallerQueueRosterItem extends CallStanding {
   assignmentId: string
   campaignId: string
   campaignName: string
@@ -172,14 +190,16 @@ export interface CallerQueueRosterItem {
   contactName: string
   sortOrder: number
   status: "PENDING" | "COMPLETED" | "SKIPPED"
-  latestDispositionStatus: string | null
-  latestStatusGroup: string | null
-  /** When this campaign's WhatsApp message was marked as sent to them. */
+  /** When this campaign's WhatsApp message was marked as sent to them, in this round of calls. */
   messageSentAt: string | null
+  /** The number has been changed since it was marked as wrong. */
+  isNumberCorrected: boolean
+  /** Their latest answer in any campaign is "do not call again"; the name is null for this campaign. */
+  refusedIn: { campaignName: string | null } | null
   actionable: boolean
 }
 
-/** The four tiles frame 2360 draws, plus the caller's own queue size. */
+/** Drawn by tabs opened before the queue had status buttons; they still refresh from this payload. */
 export interface CallerQueueCounts {
   called: number
   reached: number
@@ -215,32 +235,10 @@ export interface CallerAssignmentCard {
   survey: CallerSurveyQuestion[]
 }
 
-/** The caller-grain counts on the session-complete screen. */
-export interface CallerSessionCounts {
-  total: number
-  called: number
-  reached: number
-  noAnswer: number
-  wrongNumber: number
-  skipped: number
-  pending: number
-  closedAfterCap: number
-  recallable: number
-}
-
-export interface CallerSessionSummary {
-  campaign: {
-    id: string
-    name: string
-    campaignDate: string
-    status: CampaignStatus
-    maxAttempts: number
-  }
-  counts: CallerSessionCounts
-}
-
-export interface RecallResult {
-  requeued: number
+export interface CallAgainResult {
+  /** The people whose place in the queue changed; fewer than asked for when some could not be. */
+  assignmentIds: string[]
+  queue: CallerQueuePayload
 }
 
 /** One validated survey answer, shaped exactly as `record_call_disposition` expects it. */
@@ -577,6 +575,37 @@ async function readSurveys(
   return result
 }
 
+/** What was answered on each of these calls, by call. */
+async function readResponses(
+  programId: StaffContext["programId"],
+  callLogIds: string[],
+): Promise<Map<string, DispositionResponseInput[]>> {
+  const supabaseAdmin = createSupabaseAdminClient()
+  const responses = new Map<string, DispositionResponseInput[]>()
+
+  for (const chunk of chunksOf(callLogIds, READ_CHUNK_SIZE)) {
+    const rows = await collectPagedRows<ResponseRow>(async (from, to) => {
+      const response = await supabaseAdmin
+        .from("dialer_survey_responses")
+        .select(RESPONSE_COLUMNS)
+        .eq("program_id", programId)
+        .in("call_log_id", chunk)
+        .order("id", { ascending: true })
+        .range(from, to)
+
+      return { data: response.data, error: response.error }
+    }, SURVEY_READ_FAILURES)
+
+    for (const row of rows) {
+      const list = responses.get(row.call_log_id) ?? []
+      list.push({ questionId: row.question_id, answer: row.answer, answerValues: row.answer_values })
+      responses.set(row.call_log_id, list)
+    }
+  }
+
+  return responses
+}
+
 function normalizeProfile(row: ProfileRow | undefined): CallerContactProfile {
   const clean = (value: string | null | undefined): string | null => {
     if (typeof value !== "string") {
@@ -602,49 +631,147 @@ function compareLogsDescending(left: CallLogRow, right: CallLogRow): number {
   )
 }
 
-function latestLog(logs: CallLogRow[]): CallLogRow | null {
-  if (logs.length === 0) {
-    return null
+function outcomeOf(log: CallLogRow): CallOutcome {
+  return {
+    dispositionStatus: log.disposition_status,
+    statusGroup: log.status_group,
+    notes: log.follow_up_notes,
+    calledAt: log.called_at,
+  }
+}
+
+/** The caller's assignments with every call their people have had, in any campaign. */
+interface CallerCalls {
+  contactAssignmentById: Map<string, AssignmentRow>
+  /** Newest first, for each assignment. */
+  logsByAssignment: Map<string, CallLogRow[]>
+  /** The latest thing each person said, in any campaign, when that was "do not call again". */
+  refusalByContact: Map<string, { campaignId: string; saidAt: string }>
+}
+
+async function readCallerCalls(
+  programId: StaffContext["programId"],
+  assignments: AssignmentRow[],
+): Promise<CallerCalls> {
+  const contactAssignments = await readAssignmentsForContacts(
+    programId,
+    assignments.map((assignment) => assignment.contact_id),
+  )
+  const contactAssignmentById = new Map(contactAssignments.map((row) => [row.id, row] as const))
+  const logs = await readCallLogs(programId, [...contactAssignmentById.keys()])
+  const logsByAssignment = new Map<string, CallLogRow[]>()
+  const refusalByContact: CallerCalls["refusalByContact"] = new Map()
+  const answered = new Set<string>()
+
+  for (const log of logs.sort(compareLogsDescending)) {
+    logsByAssignment.set(log.assignment_id, [...(logsByAssignment.get(log.assignment_id) ?? []), log])
+
+    const assignment = contactAssignmentById.get(log.assignment_id)
+
+    if (!assignment || answered.has(assignment.contact_id) || !isReachedGroup(log.status_group)) {
+      continue
+    }
+
+    answered.add(assignment.contact_id)
+
+    if (log.status_group === "NOT_INTERESTED") {
+      refusalByContact.set(assignment.contact_id, { campaignId: assignment.campaign_id, saidAt: log.called_at })
+    }
   }
 
-  return [...logs].sort(compareLogsDescending)[0]
+  return { contactAssignmentById, logsByAssignment, refusalByContact }
+}
+
+/** Where an assignment stands: the calls it has had, and what they add up to. */
+function standingFor(assignment: AssignmentRow, calls: CallerCalls, phone: string | null) {
+  const logs = calls.logsByAssignment.get(assignment.id) ?? []
+  const lastAnswer = logs.find((log) => log.status_group !== "NOT_REACHABLE")
+
+  return {
+    ...logs.reduceRight((standing, log) => standingAfter(standing, outcomeOf(log)), NOT_CALLED),
+    isNumberCorrected:
+      lastAnswer?.status_group === "WRONG_NUMBER" && phone !== null && lastAnswer.dial_phone.trim() !== phone.trim(),
+  }
+}
+
+/**
+ * Whether a caller is still offered this person.
+ *
+ * The limit counts calls missed since they last answered. Someone who has asked
+ * not to be called is not called again; a person nobody has rung here yet stays
+ * only if they were assigned after saying so, which an admin did knowing it.
+ */
+function isOffered(assignment: AssignmentRow, campaign: CampaignRow | undefined, calls: CallerCalls): boolean {
+  if (!campaign || campaign.status !== "ACTIVE" || assignment.status !== "PENDING") {
+    return false
+  }
+
+  const standing = standingFor(assignment, calls, null)
+  const refusal = calls.refusalByContact.get(assignment.contact_id)
+  const isRefused =
+    refusal !== undefined &&
+    (standing.calls > 0 || Date.parse(refusal.saidAt) > Date.parse(assignment.assigned_at ?? ""))
+
+  return !isRefused && standing.missedInARow < campaign.max_attempts
+}
+
+/**
+ * This round's WhatsApp mark. One from before their latest call belongs to an
+ * earlier round, so a person being called again can be sent the message again.
+ */
+function messageSentAt(assignment: AssignmentRow, logs: CallLogRow[]): string | null {
+  const sentAt = assignment.whatsapp_sent_at
+  const isEarlierRound =
+    sentAt !== null &&
+    assignment.status === "PENDING" &&
+    logs.some((log) => Date.parse(log.called_at) > Date.parse(sentAt))
+
+  return isEarlierRound ? null : sentAt
 }
 
 function historyTime(entry: CallerContactHistoryEntry): string {
   return entry.kind === "call" ? entry.calledAt : entry.sentAt
 }
 
-function historyForContact(
-  contactLogs: CallLogRow[],
-  assignmentById: Map<string, AssignmentRow>,
-  current: AssignmentRow,
-): CallerContactHistoryEntry[] {
-  const history = contactLogs
-    .filter((log) => assignmentById.get(log.assignment_id)?.contact_id === current.contact_id)
-    .sort(compareLogsDescending)
-    .map(
-      (log): CallerContactHistoryEntry => ({
-        kind: "call",
-        callLogId: log.id,
-        calledAt: log.called_at,
-        dispositionStatus: log.disposition_status,
-        statusGroup: log.status_group,
-        followUpNotes: log.follow_up_notes,
-        attempt: log.attempt,
-      }),
+function historyForContact(calls: CallerCalls, current: AssignmentRow): CallerContactHistoryEntry[] {
+  const history: CallerContactHistoryEntry[] = []
+
+  for (const row of calls.contactAssignmentById.values()) {
+    if (row.contact_id !== current.contact_id) {
+      continue
+    }
+
+    const logs = calls.logsByAssignment.get(row.id) ?? []
+
+    history.push(
+      ...logs.map(
+        (log): CallerContactHistoryEntry => ({
+          kind: "call",
+          callLogId: log.id,
+          calledAt: log.called_at,
+          dispositionStatus: log.disposition_status,
+          statusGroup: log.status_group,
+          followUpNotes: log.follow_up_notes,
+          attempt: log.attempt,
+        }),
+      ),
     )
 
-  // This campaign's own mark shows beside its WhatsApp button, so only the
-  // contact's other campaigns have a message to list.
-  for (const row of assignmentById.values()) {
-    if (row.contact_id === current.contact_id && row.id !== current.id && row.whatsapp_sent_at) {
+    // This round's own mark shows beside its WhatsApp button, so only another
+    // campaign's message, or an earlier round's, is there to list.
+    if (row.whatsapp_sent_at && (row.id !== current.id || !messageSentAt(row, logs))) {
       history.push({ kind: "message", assignmentId: row.id, sentAt: row.whatsapp_sent_at })
     }
   }
 
-  return history
-    .sort((left, right) => historyTime(right).localeCompare(historyTime(left)))
-    .slice(0, HISTORY_LIMIT)
+  history.sort((left, right) => historyTime(right).localeCompare(historyTime(left)))
+
+  // What they last said stays in view, however many calls they have missed since.
+  const spoken = history.findIndex((entry) => entry.kind === "call" && isReachedGroup(entry.statusGroup))
+
+  return spoken < HISTORY_LIMIT
+    ? history.slice(0, HISTORY_LIMIT)
+    : [...history.slice(0, HISTORY_LIMIT - 1), history[spoken]]
 }
 
 interface EntryContext {
@@ -652,14 +779,19 @@ interface EntryContext {
   contact: ContactRow
   profile: ProfileRow | undefined
   callerAssignments: AssignmentRow[]
-  logsByAssignment: Map<string, CallLogRow[]>
-  contactLogs: CallLogRow[]
-  contactAssignmentById: Map<string, AssignmentRow>
+  calls: CallerCalls
+  responsesByLog: Map<string, DispositionResponseInput[]>
+}
+
+/** The call whose survey answers the next result starts from. */
+function lastSpokenLog(assignment: AssignmentRow, calls: CallerCalls): CallLogRow | undefined {
+  return calls.logsByAssignment.get(assignment.id)?.find((log) => isReachedGroup(log.status_group))
 }
 
 function buildEntry(assignment: AssignmentRow, context: EntryContext): CallerQueueEntry {
-  const callerLogs = context.logsByAssignment.get(assignment.id) ?? []
-  const attempts = callerLogs.length
+  const attempts = context.calls.logsByAssignment.get(assignment.id)?.length ?? 0
+  const lastSpoken = lastSpokenLog(assignment, context.calls)
+  const responses = lastSpoken ? context.responsesByLog.get(lastSpoken.id) : undefined
 
   return {
     assignmentId: assignment.id,
@@ -674,9 +806,10 @@ function buildEntry(assignment: AssignmentRow, context: EntryContext): CallerQue
     sortOrder: assignment.sort_order,
     attempt: attempts + 1,
     maxAttempts: context.campaign.max_attempts,
-    history: historyForContact(context.contactLogs, context.contactAssignmentById, assignment),
+    history: historyForContact(context.calls, assignment),
     profile: normalizeProfile(context.profile),
-    campaignProgress: campaignProgressFor(context.callerAssignments, context.logsByAssignment, context.campaign.id),
+    campaignProgress: campaignProgressFor(context.callerAssignments, context.calls.logsByAssignment, context.campaign.id),
+    previousAnswers: lastSpoken && responses ? { answeredAt: lastSpoken.called_at, responses } : null,
   }
 }
 
@@ -704,8 +837,14 @@ function compareQueueOrder(
   )
 }
 
+/** In each campaign, the people being called again come before those nobody has called yet. */
 function compareQueueEntries(left: CallerQueueEntry, right: CallerQueueEntry): number {
-  return compareQueueOrder(left, right)
+  return (
+    left.campaignDate.localeCompare(right.campaignDate) ||
+    left.campaignName.localeCompare(right.campaignName) ||
+    Number(right.attempt > 1) - Number(left.attempt > 1) ||
+    compareQueueOrder(left, right)
+  )
 }
 
 /**
@@ -713,9 +852,8 @@ function compareQueueEntries(left: CallerQueueEntry, right: CallerQueueEntry): n
  *
  * Every read is keyed by `caller.id` from `requireDialerCaller` and
  * `staff.programId`; the payload carries no other caller's assignment. A
- * PENDING assignment at the attempt cap stops being offered in `entries`,
- * because a recall that would exceed the cap is closed instead, but it stays
- * on `roster` so the queue remains a stable call list.
+ * PENDING assignment that `isOffered` refuses is left out of `entries` but stays
+ * on `roster`, so the queue remains a stable call list.
  */
 export async function listCallerQueue(staff: StaffContext): Promise<CallerQueuePayload> {
   const caller = await requireDialerCaller(staff)
@@ -726,39 +864,36 @@ export async function listCallerQueue(staff: StaffContext): Promise<CallerQueueP
   )
 
   const contactIds = [...new Set(assignments.map((assignment) => assignment.contact_id))]
-  const [contactsById, profilesById, contactAssignments] = await Promise.all([
+  const [contactsById, profilesById, calls] = await Promise.all([
     readContacts(staff.programId, contactIds),
     readProfiles(staff.programId, contactIds),
-    readAssignmentsForContacts(staff.programId, contactIds),
+    readCallerCalls(staff.programId, assignments),
   ])
+  const { logsByAssignment } = calls
 
-  const contactAssignmentById = new Map(
-    contactAssignments.map((assignment) => [assignment.id, assignment] as const),
+  const offered = assignments.filter((assignment) =>
+    isOffered(assignment, campaignsById.get(assignment.campaign_id), calls),
   )
-  const contactLogs = await readCallLogs(
-    staff.programId,
-    contactAssignments.map((assignment) => assignment.id),
-  )
-  const logsByAssignment = new Map<string, CallLogRow[]>()
-
-  for (const log of contactLogs) {
-    const list = logsByAssignment.get(log.assignment_id) ?? []
-    list.push(log)
-    logsByAssignment.set(log.assignment_id, list)
-  }
+  const [responsesByLog, refusalCampaigns] = await Promise.all([
+    readResponses(
+      staff.programId,
+      offered.flatMap((assignment) => lastSpokenLog(assignment, calls)?.id ?? []),
+    ),
+    readCampaigns(
+      staff.programId,
+      [...calls.refusalByContact.values()]
+        .map((refusal) => refusal.campaignId)
+        .filter((campaignId) => !campaignsById.has(campaignId)),
+    ),
+  ])
 
   const entries: CallerQueueEntry[] = []
 
-  for (const assignment of assignments) {
+  for (const assignment of offered) {
     const campaign = campaignsById.get(assignment.campaign_id)
     const contact = contactsById.get(assignment.contact_id)
 
-    if (!campaign || !contact || campaign.status !== "ACTIVE" || assignment.status !== "PENDING") {
-      continue
-    }
-
-    const attempts = logsByAssignment.get(assignment.id)?.length ?? 0
-    if (attempts >= campaign.max_attempts) {
+    if (!campaign || !contact) {
       continue
     }
 
@@ -768,9 +903,8 @@ export async function listCallerQueue(staff: StaffContext): Promise<CallerQueueP
         contact,
         profile: profilesById.get(assignment.contact_id),
         callerAssignments: assignments,
-        logsByAssignment,
-        contactLogs,
-        contactAssignmentById,
+        calls,
+        responsesByLog,
       }),
     )
   }
@@ -792,9 +926,14 @@ export async function listCallerQueue(staff: StaffContext): Promise<CallerQueueP
       continue
     }
 
-    const latest = latestLog(logsByAssignment.get(assignment.id) ?? [])
+    const refusal = calls.refusalByContact.get(contact.id)
+    const refusalCampaign =
+      refusal && refusal.campaignId !== campaign.id
+        ? (campaignsById.get(refusal.campaignId) ?? refusalCampaigns.get(refusal.campaignId))
+        : undefined
 
     roster.push({
+      ...standingFor(assignment, calls, contact.phone),
       assignmentId: assignment.id,
       campaignId: campaign.id,
       campaignName: campaign.name,
@@ -803,9 +942,8 @@ export async function listCallerQueue(staff: StaffContext): Promise<CallerQueueP
       contactName: contact.name,
       sortOrder: assignment.sort_order,
       status: assignment.status as CallerQueueRosterItem["status"],
-      latestDispositionStatus: latest?.disposition_status ?? null,
-      latestStatusGroup: latest?.status_group ?? null,
-      messageSentAt: assignment.whatsapp_sent_at,
+      messageSentAt: messageSentAt(assignment, logsByAssignment.get(assignment.id) ?? []),
+      refusedIn: refusal ? { campaignName: refusalCampaign?.name ?? null } : null,
       actionable: actionableIds.has(assignment.id),
     })
   }
@@ -827,12 +965,14 @@ export async function listCallerQueue(staff: StaffContext): Promise<CallerQueueP
       reached += 1
     }
 
-    if (latestLog(logs)?.status_group === "NOT_REACHABLE") {
+    if (logs[0].status_group === "NOT_REACHABLE") {
       noAnswer += 1
     }
   }
 
-  const campaignIds = [...new Set(entries.map((entry) => entry.campaignId))]
+  // Every live campaign, not only those with a call left: one that is done is
+  // where its people are called again from.
+  const campaignIds = [...new Set(roster.map((row) => row.campaignId))]
   const campaigns: CallerQueueCampaign[] = campaignIds
     .map((campaignId) => {
       const campaign = campaignsById.get(campaignId)
@@ -859,10 +999,7 @@ export async function listCallerQueue(staff: StaffContext): Promise<CallerQueueP
         left.campaignDate.localeCompare(right.campaignDate) || left.name.localeCompare(right.name),
     )
 
-  const surveysByCampaign = await readSurveys(
-    staff.programId,
-    entries.map((entry) => entry.campaignId),
-  )
+  const surveysByCampaign = await readSurveys(staff.programId, campaignIds)
 
   return {
     caller: { id: caller.id, displayName: caller.displayName },
@@ -877,8 +1014,8 @@ export async function listCallerQueue(staff: StaffContext): Promise<CallerQueueP
 /**
  * The number of calls still actionable in the caller's queue.
  *
- * This is the same predicate `listCallerQueue` applies to build `entries`, with
- * none of the contact, profile, history or survey reads the badge does not
+ * This is the same `isOffered` that `listCallerQueue` builds `entries` with, and
+ * none of the contact, profile or survey reads the badge does not
  * need. It exists for the phone menu's Assignments badge, which is fetched on
  * campaign pages that never load the queue itself.
  */
@@ -889,33 +1026,14 @@ export async function countCallerPendingCalls(staff: StaffContext): Promise<numb
     staff.programId,
     assignments.map((assignment) => assignment.campaign_id),
   )
-  const logs = await readCallLogs(
+  const calls = await readCallerCalls(
     staff.programId,
-    assignments.map((assignment) => assignment.id),
+    assignments.filter((assignment) => campaignsById.get(assignment.campaign_id)?.status === "ACTIVE"),
   )
-  const attemptsByAssignment = new Map<string, number>()
 
-  for (const log of logs) {
-    attemptsByAssignment.set(log.assignment_id, (attemptsByAssignment.get(log.assignment_id) ?? 0) + 1)
-  }
-
-  let pending = 0
-
-  for (const assignment of assignments) {
-    const campaign = campaignsById.get(assignment.campaign_id)
-
-    if (!campaign || campaign.status !== "ACTIVE" || assignment.status !== "PENDING") {
-      continue
-    }
-
-    if ((attemptsByAssignment.get(assignment.id) ?? 0) >= campaign.max_attempts) {
-      continue
-    }
-
-    pending += 1
-  }
-
-  return pending
+  return assignments.filter((assignment) =>
+    isOffered(assignment, campaignsById.get(assignment.campaign_id), calls),
+  ).length
 }
 
 /**
@@ -944,11 +1062,11 @@ export async function getCallerAssignment(
     )
   }
 
-  const [contactsById, profilesById, callerAssignments, contactAssignments] = await Promise.all([
+  const [contactsById, profilesById, callerAssignments, ownCalls] = await Promise.all([
     readContacts(staff.programId, [assignment.contact_id]),
     readProfiles(staff.programId, [assignment.contact_id]),
     readAssignments(staff.programId, caller.id, campaign.id),
-    readAssignmentsForContacts(staff.programId, [assignment.contact_id]),
+    readCallerCalls(staff.programId, [assignment]),
   ])
 
   const contact = contactsById.get(assignment.contact_id)
@@ -956,30 +1074,16 @@ export async function getCallerAssignment(
     throw new CallerAssignmentNotFoundError()
   }
 
-  const contactAssignmentById = new Map(
-    contactAssignments.map((row) => [row.id, row] as const),
-  )
-  const contactLogs = await readCallLogs(
-    staff.programId,
-    contactAssignments.map((row) => row.id),
-  )
-  const logsByAssignment = new Map<string, CallLogRow[]>()
-
-  for (const log of contactLogs) {
-    const list = logsByAssignment.get(log.assignment_id) ?? []
-    list.push(log)
-    logsByAssignment.set(log.assignment_id, list)
-  }
-
-  const attempts = logsByAssignment.get(assignment.id)?.length ?? 0
-  if (attempts >= campaign.max_attempts) {
+  if (standingFor(assignment, ownCalls, contact.phone).missedInARow >= campaign.max_attempts) {
     throw new AuthzError(
       409,
       "assignment_attempt_cap",
-      `This contact has reached the campaign's ${campaign.max_attempts}-attempt cap.`,
+      `This contact has missed ${campaign.max_attempts} calls in a row, the campaign's limit.`,
     )
   }
 
+  const lastSpoken = lastSpokenLog(assignment, ownCalls)
+  const responsesByLog = await readResponses(staff.programId, lastSpoken ? [lastSpoken.id] : [])
   const surveys = await readSurveys(staff.programId, [campaign.id])
 
   return {
@@ -988,9 +1092,8 @@ export async function getCallerAssignment(
       contact,
       profile: profilesById.get(assignment.contact_id),
       callerAssignments,
-      logsByAssignment,
-      contactLogs,
-      contactAssignmentById,
+      calls: ownCalls,
+      responsesByLog,
     }),
     survey: surveys[campaign.id] ?? [],
   }
@@ -1297,75 +1400,6 @@ export async function recordCallDisposition(
   }
 }
 
-function summarize(
-  assignments: AssignmentRow[],
-  logsByAssignment: Map<string, CallLogRow[]>,
-  maxAttempts: number,
-): CallerSessionCounts {
-  let called = 0
-  let reached = 0
-  let noAnswer = 0
-  let wrongNumber = 0
-  let skipped = 0
-  let pending = 0
-  let closedAfterCap = 0
-  let recallable = 0
-
-  for (const assignment of assignments) {
-    const logs = logsByAssignment.get(assignment.id) ?? []
-    const latest = latestLog(logs)
-    const attempts = logs.length
-
-    if (logs.length > 0) {
-      called += 1
-    }
-
-    if (logs.some((log) => isReachedGroup(log.status_group))) {
-      reached += 1
-    }
-
-    if (latest?.status_group === "NOT_REACHABLE") {
-      noAnswer += 1
-    }
-
-    if (latest?.status_group === "WRONG_NUMBER") {
-      wrongNumber += 1
-    }
-
-    if (assignment.status === "SKIPPED") {
-      skipped += 1
-    }
-
-    if (assignment.status === "PENDING") {
-      pending += 1
-    }
-
-    if (assignment.status === "COMPLETED" && attempts >= maxAttempts) {
-      closedAfterCap += 1
-    }
-
-    if (
-      assignment.status === "COMPLETED" &&
-      latest?.status_group === "NOT_REACHABLE" &&
-      attempts < maxAttempts
-    ) {
-      recallable += 1
-    }
-  }
-
-  return {
-    total: assignments.length,
-    called,
-    reached,
-    noAnswer,
-    wrongNumber,
-    skipped,
-    pending,
-    closedAfterCap,
-    recallable,
-  }
-}
-
 async function readCallerCampaign(
   staff: StaffContext,
   caller: DialerCaller,
@@ -1389,48 +1423,20 @@ async function readCallerCampaign(
   return campaign
 }
 
-/** The caller's own counts for one campaign; campaign-grain numbers never enter this read. */
-export async function getCallerSessionSummary(
-  staff: StaffContext,
-  campaignId: string,
-): Promise<CallerSessionSummary> {
-  assertCampaignIdShape(campaignId)
-  const caller = await requireDialerCaller(staff)
-  const campaign = await readCallerCampaign(staff, caller, campaignId)
-  const assignments = await readAssignments(staff.programId, caller.id, campaignId)
-  const logs = await readCallLogs(
-    staff.programId,
-    assignments.map((assignment) => assignment.id),
-  )
-  const logsByAssignment = new Map<string, CallLogRow[]>()
-
-  for (const log of logs) {
-    const list = logsByAssignment.get(log.assignment_id) ?? []
-    list.push(log)
-    logsByAssignment.set(log.assignment_id, list)
+function assertCallAgainIds(assignmentIds: unknown): string[] {
+  if (
+    !Array.isArray(assignmentIds) ||
+    assignmentIds.length > CALL_AGAIN_LIMIT ||
+    assignmentIds.some((id) => typeof id !== "string" || !UUID_PATTERN.test(id))
+  ) {
+    throw new AuthzError(400, "invalid_assignment_ids", "Choose the people by a list of assignment ids.")
   }
 
-  return {
-    campaign: {
-      id: campaign.id,
-      name: campaign.name,
-      campaignDate: campaign.campaign_date,
-      status: campaign.status as CampaignStatus,
-      maxAttempts: campaign.max_attempts,
-    },
-    counts: summarize(assignments, logsByAssignment, campaign.max_attempts),
-  }
+  return assignmentIds as string[]
 }
 
-/**
- * Recall is bounded: only the caller's own NOT_REACHABLE COMPLETED rows under
- * the attempt cap return to PENDING. `attempt` is not touched — the next call
- * log is the next attempt. A reached contact and a wrong number never return.
- */
-export async function recallCallerNotReachable(
-  staff: StaffContext,
-  campaignId: string,
-): Promise<RecallResult> {
+/** The live campaign, and the caller's own people in it. */
+async function readCallAgainRound(staff: StaffContext, campaignId: string) {
   assertCampaignIdShape(campaignId)
   const caller = await requireDialerCaller(staff)
   const campaign = await readCallerCampaign(staff, caller, campaignId)
@@ -1439,50 +1445,116 @@ export async function recallCallerNotReachable(
     throw new AuthzError(
       409,
       "campaign_not_active",
-      `This campaign is ${campaign.status} and cannot re-queue contacts.`,
+      "This campaign is no longer active, so nobody can be called again.",
     )
   }
 
-  const assignments = await readAssignments(staff.programId, caller.id, campaignId)
-  const logs = await readCallLogs(
-    staff.programId,
-    assignments.map((assignment) => assignment.id),
-  )
-  const logsByAssignment = new Map<string, CallLogRow[]>()
+  return { caller, campaign, assignments: await readAssignments(staff.programId, caller.id, campaignId) }
+}
 
-  for (const log of logs) {
-    const list = logsByAssignment.get(log.assignment_id) ?? []
-    list.push(log)
-    logsByAssignment.set(log.assignment_id, list)
-  }
-
-  const eligible = assignments
-    .filter((assignment) => assignment.status === "COMPLETED")
-    .filter((assignment) => {
-      const assignmentLogs = logsByAssignment.get(assignment.id) ?? []
-      const latest = latestLog(assignmentLogs)
-      return latest?.status_group === "NOT_REACHABLE" && assignmentLogs.length < campaign.max_attempts
-    })
-    .map((assignment) => assignment.id)
-
-  if (eligible.length === 0) {
-    return { requeued: 0 }
-  }
-
+/** Moves the caller's own assignments, and only those still in the state they were read in. */
+async function moveAssignments(
+  staff: StaffContext,
+  caller: DialerCaller,
+  assignmentIds: string[],
+  from: Array<AssignmentRow["status"]>,
+  to: "PENDING" | "COMPLETED",
+): Promise<CallAgainResult> {
   const supabaseAdmin = createSupabaseAdminClient()
-  const { data, error } = await supabaseAdmin
-    .from("dialer_assignments")
-    .update({ status: "PENDING" })
-    .eq("program_id", staff.programId)
-    .eq("caller_id", caller.id)
-    .eq("campaign_id", campaignId)
-    .eq("status", "COMPLETED")
-    .in("id", eligible)
-    .select("id")
+  const moved: string[] = []
 
-  if (error) {
-    throw new AuthzError(500, "recall_write_failed", "The re-queue could not be stored.")
+  for (const chunk of chunksOf(assignmentIds, READ_CHUNK_SIZE)) {
+    const { data, error } = await supabaseAdmin
+      .from("dialer_assignments")
+      .update({ status: to })
+      .eq("program_id", staff.programId)
+      .eq("caller_id", caller.id)
+      .in("status", from)
+      .in("id", chunk)
+      .select("id")
+
+    if (error) {
+      throw new AuthzError(500, "recall_write_failed", "The queue could not be changed.")
+    }
+
+    moved.push(...(data ?? []).map((row) => row.id))
   }
 
-  return { requeued: Array.isArray(data) ? data.length : 0 }
+  return { assignmentIds: moved, queue: await listCallerQueue(staff) }
+}
+
+/**
+ * Puts people the caller has finished with back in their queue.
+ *
+ * Only a status moves: every earlier call, note and answer stays, and `attempt`
+ * runs on, so the next call log is the next attempt. `callAgainStop` decides who
+ * may return, here as on the screen. Without a list it takes everyone whose
+ * latest call was missed, which is what a tab opened before the list sends.
+ */
+export async function callPeopleAgain(
+  staff: StaffContext,
+  campaignId: string,
+  assignmentIds?: unknown,
+): Promise<CallAgainResult> {
+  const chosen = assignmentIds === undefined ? null : new Set(assertCallAgainIds(assignmentIds))
+  const { caller, campaign, assignments } = await readCallAgainRound(staff, campaignId)
+  const finished = assignments.filter(
+    (assignment) => assignment.status !== "PENDING" && (!chosen || chosen.has(assignment.id)),
+  )
+  const [calls, contactsById] = await Promise.all([
+    readCallerCalls(staff.programId, finished),
+    readContacts(
+      staff.programId,
+      finished.map((assignment) => assignment.contact_id),
+    ),
+  ])
+
+  const eligible = finished.filter((assignment) => {
+    const standing = standingFor(assignment, calls, contactsById.get(assignment.contact_id)?.phone ?? null)
+    const refusedIn = calls.refusalByContact.has(assignment.contact_id) ? { campaignName: null } : null
+
+    return (
+      queueStatus(standing) !== null &&
+      (chosen !== null || standing.missedInARow > 0) &&
+      !callAgainStop({ ...standing, refusedIn }, campaign.max_attempts)
+    )
+  })
+
+  return moveAssignments(
+    staff,
+    caller,
+    eligible.map((assignment) => assignment.id),
+    ["COMPLETED", "SKIPPED"],
+    "PENDING",
+  )
+}
+
+/**
+ * Takes people who were to be called again back out, as they were before.
+ * Someone nobody has called yet still needs their first call, so they stay.
+ */
+export async function undoCallAgain(
+  staff: StaffContext,
+  campaignId: string,
+  assignmentIds: unknown,
+): Promise<CallAgainResult> {
+  const chosen = new Set(assertCallAgainIds(assignmentIds))
+  const { caller, assignments } = await readCallAgainRound(staff, campaignId)
+  const waiting = assignments.filter((assignment) => assignment.status === "PENDING" && chosen.has(assignment.id))
+  const called = new Set(
+    (
+      await readCallLogs(
+        staff.programId,
+        waiting.map((assignment) => assignment.id),
+      )
+    ).map((log) => log.assignment_id),
+  )
+
+  return moveAssignments(
+    staff,
+    caller,
+    waiting.map((assignment) => assignment.id).filter((id) => called.has(id)),
+    ["PENDING"],
+    "COMPLETED",
+  )
 }

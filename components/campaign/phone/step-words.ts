@@ -75,16 +75,18 @@ export function listCountText(shown: number, doNotCall: number): string {
   return doNotCall > 0 ? `${sayContacts(shown)} · ${formatCount(doNotCall)} do not call` : sayContacts(shown)
 }
 
-/** Where the contact is and how the last call went. */
+/** Where the contact is, what they last said, and whether they missed a call since. */
 export function contactLine(contact: AssignableContactView, locationNames: LocationNames, today: string): string {
   const status = contact.recentStatus
   const parts = [contactLocationNames(contact, locationNames).join(", ")]
 
   if (status) {
     const day = dayOfInstant(status.calledAt)
+    const missedDay = status.missedAt ? dayOfInstant(status.missedAt) : null
 
     parts.push(
       [isDoNotCall(contact) ? "Do not call again" : status.label, ...(day ? [sayPastDay(day, today)] : [])].join(", "),
+      missedDay ? `Didn’t pick up ${sayPastDay(missedDay, today)}` : "",
     )
   } else {
     parts.push("No calls yet")

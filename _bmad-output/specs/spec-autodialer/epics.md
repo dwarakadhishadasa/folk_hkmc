@@ -66,7 +66,7 @@ The contract is spec-shaped, and the mapping is:
 
 | # | Decision | Consequence carried into stories |
 |---|---|---|
-| D1 | The session summary and recall are **caller-grain**, not campaign-grain. | A scoped caller-summary read (or a caller-scoped block in the queue payload) is required; recall touches only the caller's own `NOT_REACHABLE` assignments. `campaign_progress` stays campaign-grain and is not repurposed. |
+| D1 | The session summary and recall are **caller-grain**, not campaign-grain. | A scoped caller-summary read (or a caller-scoped block in the queue payload) is required; recall touches only the caller's own assignments. `campaign_progress` stays campaign-grain and is not repurposed. |
 | D2 | `dialer_contact_profiles` is **data-only in v1**: no editor, no `/manage` fields. | Facets derive from existing rows and degrade to an empty option list. Populating the four fields is deferred and explicitly not a story. |
 | D3 | Mobile reports **add Confirmed** and state that they are a reduced view. | Frame 1968 gains the Confirmed stat; mix and recent activity remain desktop detail with a visible reduced-view statement. |
 | D4 | Four epics, as presented. | The full suite executes at two points only: Story 1.3 (shared header) and the Epic 4 release gate. The release gate's determinism run is two back-to-back full executions, so the feature pays four full-suite executions in total — never one per story. |
@@ -166,8 +166,8 @@ new UI to build. They are deliberately not linked per story.
 - **FR26** — The call action opens `tel:` and copies the number to the clipboard; an empty phone number produces a visible failure, never silence.
 - **FR27** — The queue shows the whole queue with the current row marked, the next row below it, and jump-to-row; it is a virtualised window with an honest `Showing X of Y` count.
 - **FR28** — Gap duration is per campaign (5–300 s; presets 5/10/20/30/60; default 20), admin-settable, derived from `Date.now()` against a target timestamp, gates the call button rather than navigation, and renders a visible countdown.
-- **FR29** — Pause, Skip and the campaign-switch notice are reachable from every live state; Pause reads as a normal state; Skip writes `SKIPPED` and is bounded; the notice is awaited, pauses the gap and blocks the next call until dismissed.
-- **FR30** — The session summary reports what the session achieved and offers to re-queue the caller's own `NOT_REACHABLE` assignments within `max_attempts`; a reached contact and `WRONG_NUMBER` are never re-queued; at the cap the contact shows closed after N attempts.
+- **FR29** — Pause and Skip are reachable from every live state; Pause reads as a normal state; Skip writes `SKIPPED` and is bounded; another campaign opens only when the caller taps it.
+- **FR30** — A finished campaign says so and offers to call those who did not pick up again. From the queue a caller can put back their own finished contacts by status, one or all, and take them out again. Anyone who asked not to be called in any campaign, an uncorrected wrong number, and anyone who missed `max_attempts` calls in a row are refused, and shown with the reason.
 - **FR31** — A second tab on the same queue is refused loudly; `unique (assignment_id, attempt)` is the database guarantee.
 - **FR32** — Session position and the in-flight draft survive a reload or tab loss: same contact, same answers, resumed from the URL plus a re-fetch.
 - **FR33** — The call card shows the contact's last N prior calls across campaigns in the program, read-only and contact-scoped, directly above the call button.
@@ -239,8 +239,8 @@ new UI to build. They are deliberately not linked per story.
 - **UX-DR4** — Skip and Pause live in the call-card header, are always present and bounded, and Skip writes `SKIPPED`; Paused reads as a normal state, not an error (`ux-flows.md` §3/§4).
 - **UX-DR5** — The call action copies the number before the `tel:` handoff, the call button pins above the phone's bottom chrome, and an empty number is a visible failure (`ux-flows.md` §3; `calling-mechanism.md`).
 - **UX-DR6** — The history panel shows the last N prior calls for this contact across campaigns, read-only, contact-scoped, directly above the call button (`ux-flows.md` §3).
-- **UX-DR7** — The summary screen reports session counts and offers `Re-queue those N and continue` plus `Done — back to my queue`; only `NOT_REACHABLE` is eligible; the attempt cap is explicit (`ux-flows.md` §3a).
-- **UX-DR8** — A campaign-switch notice names the incoming campaign and date, is awaited, pauses the gap and blocks the next call until dismissed (`ux-flows.md` §5).
+- **UX-DR7** — The finished campaign offers `Call those N again` and `Open queue`; the queue has a button for each status, with `Call again`, `Remove` and `Undo`; the missed-call limit is explicit (`ux-flows.md` §3a).
+- **UX-DR8** — The session never moves to another campaign by itself; a finished campaign names the next one and the caller taps it (`ux-flows.md` §5).
 - **UX-DR9** — Assignment conflicts are a readable list the admin acts on; the primary button's count is the count that will actually be assigned; the admin chooses skip or move (`ux-flows.md` §6).
 - **UX-DR10** — Pagination-aware bulk selection shows `Showing X–Y of N`, a hidden-selected indicator, and facets derived from the whole set, not the current page (`ux-flows.md` §7).
 - **UX-DR11** — Every empty state names the next action; no screen of zeroes and no silent failure (`ux-flows.md` §11).
@@ -1007,7 +1007,7 @@ the visible gap countdown (UX-DR20), the awaited campaign-switch notice
 **And** skipping never drops the contact without a written state.
 
 **Given** the next assignment belongs to another campaign
-**Then** a notice names the incoming campaign and date, is awaited, pauses the gap, and blocks the next call until dismissed.
+**Then** the finished campaign's page names it, and it opens only when the caller taps it.
 
 **Given** a second tab on the same queue
 **Then** a `BroadcastChannel` lock with a `localStorage` fallback refuses it loudly
@@ -1186,7 +1186,7 @@ depend on each other's shape; define the draft key first.
 ### Story 2.6: Session summary and caller-grain recall
 
 As a caller,
-I want to see what my session achieved and put unreachable contacts back in my queue within the cap,
+I want to see what my session achieved and put people back in my queue by what they last said,
 So that a busy contact is not lost and an infinite recall loop cannot start.
 
 **Requirements:** FR30, FR44 (empty queue) · AD-5, AD-12 · UX-DR7, UX-DR23
@@ -1196,16 +1196,19 @@ build it from `ux-flows.md` §3a and the decided caller-grain rule (D1).
 
 **Acceptance Criteria:**
 
-**Given** the queue empties
-**Then** `Session complete` shows the counts: called, reached, no answer, wrong number, skipped early
+**Given** a campaign has nobody left to call
+**Then** it says `All N calls are done`, who did not pick up, and which campaign is next
 **And** the counts are the caller's own work, not campaign-wide.
 
-**Given** `NOT_REACHABLE` assignments under `max_attempts`
-**Then** `Re-queue those N and continue` returns only those to `PENDING`
-**And** reached and `WRONG_NUMBER` assignments are never re-queued.
+**Given** people with a status in the queue
+**Then** `Call again` returns the chosen assignments to `PENDING`, and every earlier call, note and answer stays
+**And** anyone who asked not to be called in any campaign, and an uncorrected wrong number, are refused with the reason shown.
 
-**Given** an assignment at the cap
-**Then** the summary reports it as `closed after N attempts` and it is not offered again.
+**Given** `Undo` or `Remove`
+**Then** the person leaves the queue with their earlier result as it was.
+
+**Given** an assignment with `max_attempts` calls missed in a row
+**Then** it is listed as `closed after N missed calls in a row` and is not offered again; an answer starts the count again.
 
 **Given** a recall
 **Then** `attempt` is not bumped; the next call log is the next attempt.
@@ -1213,14 +1216,14 @@ build it from `ux-flows.md` §3a and the decided caller-grain rule (D1).
 **Given** a non-`ACTIVE` campaign
 **Then** recall returns a terminal `409`.
 
-**Given** `Done — back to my queue`
-**Then** the session returns to the updated queue.
+**Given** an unsaved or unsent result
+**Then** nobody's place in the queue changes until it is saved or sent.
 
-**Given** another caller's `NOT_REACHABLE` row
-**Then** it is absent from the count and cannot be recalled (404).
+**Given** another caller's row
+**Then** it is absent from the list, and asking for it moves nobody.
 
-**Given** the phone summary
-**Then** the recall is the primary action and Done is secondary.
+**Given** the finished campaign on a phone
+**Then** `Call those N again` is the primary action and `Open queue` is secondary.
 
 **Test scope:** `pnpm test:static`; `pnpm test:e2e campaign-summary`. Do **not**
 re-run `campaign-reports`; the campaign-grain funnel is a different surface and
@@ -1348,7 +1351,7 @@ them.
 **Then** it shows Assigned, Attempted, Reached, Confirmed and Never attempted, plus Export CSV.
 
 **Given** the desktop-only parts
-**Then** the screen says `Outcome mix and recent activity are available on desktop` rather than omitting them without explanation.
+**Then** the screen says `Calls by outcome and recent activity are available on desktop` rather than omitting them without explanation.
 
 **Given** the leaderboard
 **Then** it matches frame 1968 and is scoped to the viewer.

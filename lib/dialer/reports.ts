@@ -124,7 +124,7 @@ export function buildCampaignReportCsv(
   }
   lines.push("")
 
-  lines.push("Outcome mix")
+  lines.push("Calls by outcome")
   lines.push(csvLine(["Outcome", "Count"]))
   const outcomesByGroup = new Map(progress.outcomes.map((outcome) => [outcome.statusGroup, outcome.count]))
   for (const group of REPORT_STATUS_GROUPS) {

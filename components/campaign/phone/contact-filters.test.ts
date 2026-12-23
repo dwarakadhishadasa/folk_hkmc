@@ -49,7 +49,7 @@ function contact(id: string, values: Partial<AssignableContactView> = {}): Assig
 }
 
 function status(label: string, group = "DEFERRED"): AssignableContactView["recentStatus"] {
-  return { status: label.toUpperCase(), group, label, calledAt: "2026-12-20T06:00:00.000Z" }
+  return { status: label.toUpperCase(), group, label, calledAt: "2026-12-20T06:00:00.000Z", missedAt: null }
 }
 
 function filters(values: Partial<ContactFilters>): ContactFilters {

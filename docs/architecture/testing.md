@@ -367,6 +367,18 @@ keyboard, the Back gesture and the safe areas need a real phone.
 The unit tests make the caller's own database access throw, so the details
 cannot come to depend on it: a volunteer's reaches no contacts.
 
+### Calling people again — `pnpm test:e2e:campaign`
+
+| Source | Spec | Tests |
+|---|---|---|
+| `lib/dialer/call-again.ts`, `components/campaign/caller/queue-words.ts` | the `.test.ts` beside each (unit) | 29 |
+| `lib/dialer/caller.ts` (`callPeopleAgain`, `undoCallAgain`) | `lib/dialer/caller.test.ts` ("calling people again", unit) | 8 |
+| `components/campaign/caller/queue-drawer.tsx`, `campaign-done.tsx`, `caller-session.tsx` | `e2e/specs/campaign-summary.spec.ts`, `campaign-queue.spec.ts`, `campaign-session.spec.ts` | 11 |
+| `POST` and `DELETE /api/dialer/caller/session/recall` | `e2e/specs/dialer-route-sweep.spec.ts` | 6 |
+
+`lib/dialer/call-again.ts` is shared: the queue draws from it and the server
+refuses by it, so a change there moves both.
+
 ### Campaign WhatsApp message — `pnpm test:e2e:campaign`
 
 | Source | Spec | Tests |

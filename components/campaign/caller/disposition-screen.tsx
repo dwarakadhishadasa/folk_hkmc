@@ -176,6 +176,7 @@ export function DispositionScreen({
   status,
   notes,
   answers,
+  filledInFrom,
   receipt,
   failure,
   saving,
@@ -191,6 +192,8 @@ export function DispositionScreen({
   status: DispositionStatus | null
   notes: string
   answers: DispositionAnswers
+  /** The day their earlier answers were filled in from; null when the survey starts blank. */
+  filledInFrom: string | null
   receipt: SaveReceipt | null
   failure: string | null
   saving: boolean
@@ -269,6 +272,11 @@ export function DispositionScreen({
 
         {showSurvey && survey.length > 0 ? (
           <section className="mt-5 flex flex-col gap-4" aria-label="Campaign survey">
+            {filledInFrom ? (
+              <p className="text-[12px] leading-4 text-[var(--muted-foreground)]">
+                Filled in from {filledInFrom}. Change it if needed.
+              </p>
+            ) : null}
             {survey.map((question) => (
               <div key={question.id} className="flex flex-col gap-2">
                 <div className="flex items-center gap-2">
