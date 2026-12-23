@@ -51,14 +51,28 @@ const db = vi.hoisted(() => {
     return builder
   }
 
-  return { tables, client: { from: query, rpc: query } }
+  const storage = {
+    from: () => ({
+      createSignedUrl: async (path: string) => ({ data: { signedUrl: `https://signed.test/${path}` }, error: null }),
+    }),
+  }
+
+  return { tables, client: { from: query, rpc: query, storage } }
 })
 
 vi.mock("@/lib/supabase/admin", () => ({
   createSupabaseAdminClient: () => db.client,
 }))
 
+// A volunteer's own access reaches no contacts, so nothing here may depend on it.
+vi.mock("@/lib/supabase/server", () => ({
+  createSupabaseServerClient: async () => {
+    throw new Error("read with the caller's own access")
+  },
+}))
+
 import { listCallerQueue, setCallerMessageSent } from "@/lib/dialer/caller"
+import { loadCallerContactRecord } from "@/lib/dialer/caller-contact"
 
 const staff = staffContext()
 const program = { program_id: staff.programId }
@@ -198,5 +212,71 @@ describe("setCallerMessageSent", () => {
       status: 404,
     })
     expect(db.tables.dialer_assignments).toEqual(before)
+  })
+})
+
+describe("loadCallerContactRecord", () => {
+  beforeEach(() => {
+    Object.assign(db.tables.contacts[0], {
+      college: "Anna University",
+      notes: "Prefers evenings",
+      location_ids: ["adyar"],
+      collected_by_id: "collector",
+      photo_path: "folk/priya.png",
+      attachments: [{ kind: "payment_screenshot", path: "folk/priya/receipt.png" }],
+    })
+    Object.assign(db.tables, {
+      locations: [
+        { ...program, id: "adyar", name: "Adyar", status: "Active" },
+        { ...program, id: "guindy", name: "Guindy", status: "Active" },
+      ],
+      users: [
+        { ...program, id: "collector", name: "Meena" },
+        { ...program, id: "someone-else", name: "Ravi" },
+      ],
+      contact_attendance_counts: [
+        { contact_id: "priya", total_attendance_count: 7, past_60_day_attendance_count: 2 },
+      ],
+      contact_comment_counts: [{ contact_id: "priya", comment_count: 3 }],
+      attendance: [],
+    })
+  })
+
+  it("gives a volunteer the details of the person they are calling, to look at", async () => {
+    const record = await loadCallerContactRecord({ ...staff, role: "Volunteer" }, NOW_ASSIGNMENT)
+
+    expect(record).toMatchObject({
+      contact: { id: "priya", name: "S. Priya", college: "Anna University", totalAttendanceCount: 7 },
+      history: { photoUrl: "https://signed.test/folk/priya.png" },
+      capabilities: { canEdit: false, canComment: false },
+    })
+  })
+
+  it("leaves out comments, payment files, and names that are not this contact's", async () => {
+    const record = await loadCallerContactRecord(staff, NOW_ASSIGNMENT)
+
+    expect(record.comments).toBeNull()
+    expect(record.contact).toMatchObject({ attachments: [], commentCount: 0 })
+    expect(record.locations.map((location) => location.name)).toEqual(["Adyar"])
+    expect(record.staffNames).toEqual({ collector: "Meena" })
+    expect(JSON.stringify(record)).not.toContain("receipt")
+  })
+
+  it("answers another caller's contact as if it did not exist", async () => {
+    db.tables.dialer_assignments[1].status = "PENDING"
+
+    await expect(loadCallerContactRecord(staff, EARLIER_ASSIGNMENT)).rejects.toMatchObject({ status: 404 })
+  })
+
+  it.each(["COMPLETED", "SKIPPED"])("stops once the call is %s", async (status) => {
+    db.tables.dialer_assignments[0].status = status
+
+    await expect(loadCallerContactRecord(staff, NOW_ASSIGNMENT)).rejects.toMatchObject({ status: 404 })
+  })
+
+  it.each(["DRAFT", "COMPLETED", "CANCELLED"])("stops while the campaign is %s", async (status) => {
+    db.tables.dialer_campaigns[0].status = status
+
+    await expect(loadCallerContactRecord(staff, NOW_ASSIGNMENT)).rejects.toMatchObject({ status: 404 })
   })
 })

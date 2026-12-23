@@ -2,6 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { useVirtualizer } from "@tanstack/react-virtual"
+import { ChevronRight } from "lucide-react"
 
 import type { LocationNames } from "@/components/campaign/assign-contacts-columns"
 import type { AssignableContactView } from "@/components/campaign/assign-contacts-types"
@@ -14,6 +15,7 @@ import {
   hasNotesFilter,
   isDoNotCall,
 } from "@/components/campaign/phone/step-words"
+import { preloadContactRecordFrames } from "@/components/contacts/contact-record-provider"
 import { cn } from "@/lib/utils"
 
 /** The height of a contact with nothing extra to say; the real one is measured once it is drawn. */
@@ -23,12 +25,14 @@ const ROW_HEIGHT = 64
  * The contacts to tick, a screenful at a time.
  *
  * A programme has more contacts than a phone can draw at once without stuttering,
- * so only the ones in sight exist. Each row is one large tick box.
+ * so only the ones in sight exist. The tick box at the start of a row picks the
+ * contact; the rest of the row opens their details.
  */
 export function ContactList({
   contacts,
   picked,
   onToggle,
+  onOpen,
   filterFields,
   locationNames,
   today,
@@ -41,6 +45,7 @@ export function ContactList({
   contacts: readonly AssignableContactView[]
   picked: ReadonlySet<string>
   onToggle: (contactId: string) => void
+  onOpen: (contactId: string, trigger: HTMLElement) => void
   /** The filters in use: a row says what it holds in them. */
   filterFields: readonly ContactFilterField[]
   locationNames: LocationNames
@@ -106,36 +111,50 @@ export function ContactList({
           const note = showsNotes ? contactNote(contact) : null
 
           return (
-            <button
+            <div
               key={row.key}
               ref={virtualizer.measureElement}
               data-index={row.index}
-              type="button"
-              role="checkbox"
-              aria-checked={isPicked}
-              onClick={() => onToggle(contact.contactId)}
               className={cn(
-                "absolute top-0 left-0 flex min-h-16 w-full items-center gap-3.5 border-b border-border px-4 py-2.5 text-left",
+                "absolute top-0 left-0 flex min-h-16 w-full items-stretch border-b border-border",
                 isPicked && "bg-[var(--grid-selected)]",
-                FOCUS_RING,
               )}
               style={{ transform: `translateY(${row.start}px)` }}
             >
-              <TickMark on={isPicked} />
-              <span className="flex min-w-0 flex-1 flex-col text-[13px] leading-[18px]">
-                <span className="line-clamp-2 text-base leading-[22px] font-medium">{contact.name}</span>
-                <span className={cn("truncate", isDoNotCall(contact) ? "text-destructive" : "text-muted-foreground")}>
-                  {contactLine(contact, locationNames, today)}
+              <button
+                type="button"
+                role="checkbox"
+                aria-checked={isPicked}
+                aria-label={contact.name}
+                onClick={() => onToggle(contact.contactId)}
+                className={cn("flex w-14 shrink-0 items-center justify-center", FOCUS_RING)}
+              >
+                <TickMark on={isPicked} />
+              </button>
+              <button
+                type="button"
+                aria-haspopup="dialog"
+                onPointerEnter={preloadContactRecordFrames}
+                onFocus={preloadContactRecordFrames}
+                onClick={(event) => onOpen(contact.contactId, event.currentTarget)}
+                className={cn("flex min-w-0 flex-1 items-center gap-2 py-2.5 pr-3 text-left", FOCUS_RING)}
+              >
+                <span className="flex min-w-0 flex-1 flex-col text-[13px] leading-[18px]">
+                  <span className="line-clamp-2 text-base leading-[22px] font-medium">{contact.name}</span>
+                  <span className={cn("truncate", isDoNotCall(contact) ? "text-destructive" : "text-muted-foreground")}>
+                    {contactLine(contact, locationNames, today)}
+                  </span>
+                  {extra ? <span className="truncate text-muted-foreground">{extra}</span> : null}
+                  {note ? <span className="truncate">Note: {note}</span> : null}
                 </span>
-                {extra ? <span className="truncate text-muted-foreground">{extra}</span> : null}
-                {note ? <span className="truncate">Note: {note}</span> : null}
-              </span>
-              {contact.assignedCallerName ? (
-                <span className="max-w-[38%] shrink-0 truncate rounded-full bg-[var(--grid-linked-bg)] px-2.5 py-1 text-xs leading-4 text-[var(--grid-linked-fg)]">
-                  With {contact.assignedCallerName}
-                </span>
-              ) : null}
-            </button>
+                {contact.assignedCallerName ? (
+                  <span className="max-w-[38%] shrink-0 truncate rounded-full bg-[var(--grid-linked-bg)] px-2.5 py-1 text-xs leading-4 text-[var(--grid-linked-fg)]">
+                    With {contact.assignedCallerName}
+                  </span>
+                ) : null}
+                <ChevronRight aria-hidden="true" className="size-[18px] shrink-0 text-muted-foreground" />
+              </button>
+            </div>
           )
         })}
       </div>

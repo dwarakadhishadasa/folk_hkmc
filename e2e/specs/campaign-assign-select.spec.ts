@@ -614,7 +614,17 @@ test.describe("the assign-contacts surface — a phone", () => {
       await expect(page.getByRole("heading", { name: "Who to call" })).toBeVisible()
       await expect(contactGrid(page)).toHaveCount(0)
       await page.getByLabel("Search contacts by name or phone").fill(contact.phone)
-      await page.getByRole("checkbox", { name: contact.name }).tap()
+
+      // The name opens the person's details; only the box chooses them.
+      const box = page.getByRole("checkbox", { name: contact.name })
+      await page.getByRole("button", { name: contact.name }).tap()
+      const record = page.locator("[data-contact-record-phone]")
+      await expect(record.getByText(`Showing record for ${contact.name}`)).toBeAttached()
+      await record.getByRole("button", { name: "Close" }).tap()
+      await expect(record).toHaveCount(0)
+      await expect(box).not.toBeChecked()
+
+      await box.tap()
       await page.getByRole("button", { name: "Choose callers" }).tap()
 
       await expect(page.getByRole("heading", { name: "Who will call" })).toBeVisible()

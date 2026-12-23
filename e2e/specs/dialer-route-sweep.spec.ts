@@ -657,6 +657,16 @@ sweepRoute({
 })
 
 sweepRoute({
+  route: "/api/dialer/caller/assignments/[assignmentId]/contact",
+  url: () => `/api/dialer/caller/assignments/${callerAssignmentId}/contact`,
+  method: "GET",
+  kind: "caller",
+  owningCallerRole: "admin",
+  nonOwningCallerRole: "preacher",
+  ownerStatuses: [200],
+})
+
+sweepRoute({
   route: "/api/dialer/caller/session/summary",
   url: () => `/api/dialer/caller/session/summary?campaignId=${callerCampaignId}`,
   method: "GET",

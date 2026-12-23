@@ -4,6 +4,7 @@ import { Copy, Phone } from "lucide-react"
 
 import { dispositionLabel, isReachedGroup } from "@/lib/dialer/disposition"
 
+import { CallCardContact } from "./call-card-contact"
 import type { CallerContactHistoryEntry, CallerQueueEntry } from "./caller-types"
 
 function formatHistoryDate(value: string): string {
@@ -81,22 +82,20 @@ export function CallCard({
         </p>
       ) : null}
 
-      <h2 className="font-[family-name:var(--font-poppins)] text-[26px] leading-[1.15] font-semibold tracking-tight text-[var(--program-text)]">
-        {entry.contactName}
-      </h2>
-
-      <div className="mt-2 flex items-center gap-2">
-        <p className="text-[15px] leading-6 text-[var(--program-text)]">{entry.phone || "No phone number"}</p>
-        <span className="flex-1" />
-        <button
-          type="button"
-          onClick={onCopy}
-          className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-[#E2E8F0] bg-card px-3 text-[12px] font-semibold text-[var(--muted-foreground)] dark:border-[var(--border)] transition-colors hover:bg-[var(--secondary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--program-primary)]"
-        >
-          <Copy className="size-3" strokeWidth={1.2} aria-hidden="true" />
-          {copyState === "copied" ? "Copied" : "Copy"}
-        </button>
-      </div>
+      <CallCardContact
+        key={entry.assignmentId}
+        entry={entry}
+        copy={
+          <button
+            type="button"
+            onClick={onCopy}
+            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-[#E2E8F0] bg-card px-3 text-[12px] font-semibold text-[var(--muted-foreground)] dark:border-[var(--border)] transition-colors hover:bg-[var(--secondary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--program-primary)]"
+          >
+            <Copy className="size-3" strokeWidth={1.2} aria-hidden="true" />
+            {copyState === "copied" ? "Copied" : "Copy"}
+          </button>
+        }
+      />
 
       <div className="mt-3 h-px w-full bg-[#E2E8F0] dark:bg-[var(--border)]" />
 

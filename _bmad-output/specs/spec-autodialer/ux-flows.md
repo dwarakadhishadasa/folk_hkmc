@@ -172,7 +172,7 @@ The final design's Callers copy says “All roles can be callers”. That is con
 
 **Source.** The calling dashboard shows a name, a big call button and an outcome dropdown, with ~10 profile fields in an accordion.
 
-**Survives unchanged.** The caller needs the phone number, the name, and the outcome control. Everything else is one tap away. Putting 30 profile fields above the outcome dropdown would bury the one thing the caller is there to do. The final call card shows the number, Copy, history and the call button; the extra profile fields stay out of the way.
+**Survives unchanged.** The caller needs the phone number, the name, and the outcome control. Everything else is one tap away. Putting 30 profile fields above the outcome dropdown would bury the one thing the caller is there to do. The final call card shows the number, Copy, history and the call button; the extra profile fields stay out of the way. On a phone, tapping the name or the number opens them over the card, to look at.
 
 ## 10. Conditional fields — the survey only when there was a conversation
 

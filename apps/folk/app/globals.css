@@ -437,12 +437,13 @@
   /*
    * Choosing contacts for a campaign takes the phone's whole screen: with the
    * header and the bottom bar in place, a small one has room for four contacts.
+   * A dialog opened from there keeps a header of its own.
    */
   :root:has([data-phone-flow]) {
     --mobile-app-nav-inset: 0px;
   }
 
-  body:has([data-phone-flow]) header:not([data-phone-flow] *) {
+  body:has([data-phone-flow]) header:not([data-phone-flow] *, [role="dialog"] *) {
     display: none;
   }
 
