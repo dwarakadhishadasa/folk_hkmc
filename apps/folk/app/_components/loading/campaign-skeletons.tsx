@@ -79,6 +79,9 @@ export function CampaignReportsSkeleton() {
           <RankedListSkeleton rows={4} />
         </PanelSkeleton>
       </div>
+      <PanelSkeleton>
+        <ListSkeleton />
+      </PanelSkeleton>
     </LoadingRegion>
   )
 }

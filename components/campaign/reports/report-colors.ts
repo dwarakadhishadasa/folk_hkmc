@@ -1,9 +1,9 @@
 /**
  * The reports surfaces' series colours, in one place.
  *
- * The outcome mix's donut slices, its legend dots and the activity pills are
- * three views of the same status group, so they have to name the same palette;
- * a second map is how a "Confirmed" slice and a "Confirmed" pill drift apart.
+ * The outcome mix's donut slices and its legend dots are two views of the same
+ * status group, so they have to name the same palette; a second map is how a
+ * "Confirmed" slice and a "Confirmed" dot drift apart.
  */
 export const REPORT_GROUP_COLORS: Record<string, string> = {
   CONFIRMED: "var(--chart-2)",

@@ -2,7 +2,7 @@
 
 import { Copy, Phone } from "lucide-react"
 
-import { dispositionLabel, isReachedGroup } from "@/lib/dialer/disposition"
+import { isReachedGroup, shortDispositionLabel } from "@/lib/dialer/disposition"
 
 import { CallCardContact } from "./call-card-contact"
 import type { CallerContactHistoryEntry, CallerQueueEntry } from "./caller-types"
@@ -34,8 +34,7 @@ function historyDetail(entry: CallerContactHistoryEntry): string {
   }
 
   if (isReachedGroup(entry.statusGroup)) {
-    const label = dispositionLabel(entry.dispositionStatus).split(" — ")[0]
-    return [label, entry.followUpNotes].filter(Boolean).join(" · ")
+    return [shortDispositionLabel(entry.dispositionStatus), entry.followUpNotes].filter(Boolean).join(" · ")
   }
 
   const attempts = entry.attempt > 1 ? `tried ${entry.attempt === 2 ? "twice" : `${entry.attempt} times`}` : "first call"

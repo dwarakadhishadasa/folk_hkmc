@@ -139,6 +139,8 @@ A silent campaign change mid-queue is how a volunteer ends up pitching the wrong
 
 Conflicts are presented as a readable list the admin acts on, not a raw uniqueness violation. The design's `5 selected contacts are already assigned and will be skipped` warning is the right shape; the button count is the count that will actually be assigned. The fine-grained grid is desktop-only; the phone admin surface does not reproduce it. Since 2026-12-23 a phone assigns in steps of its own: who to call (search, simple filters, saved views, one list to tick), then who will call (tap the callers, evenly or a few more for someone). It asks about conflicts and writes through the same routes, and everyone who asked not to be called again is left out of "Select all".
 
+The tick box only chooses a person. A click anywhere else in their row, or on the expand button beside the box, opens their record, where every campaign lists each call with its result, note and survey answers, newest first. Dragging across cells still selects them to copy.
+
 ## 7. Pagination-aware bulk selection
 
 **Source.** `Showing X–Y of N`, `Select Page`, `Clear All (n)`, and a **"+ N hidden selected"** indicator when a selection spans pages. Page size 50.

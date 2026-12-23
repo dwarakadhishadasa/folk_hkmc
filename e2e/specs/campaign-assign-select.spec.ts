@@ -341,16 +341,21 @@ test.describe("the assign-contacts surface — an Admin", () => {
       await page.goto(`/campaigns/${campaignId}/assign-contacts`)
       await showContact(page, contact.phone)
 
+      // Closing the record gives the focus back to the cell that opened it.
+      const dialog = page.locator("[data-contact-record-dialog]")
+      const nameCell = contactRow(page, contact.phone).getByRole("cell", { name: contact.name, exact: true })
+      await nameCell.click()
+      await expect(dialog).toBeVisible()
+      await page.keyboard.press("Escape")
+      await expect(dialog).toBeHidden()
+      await expect(nameCell).toBeFocused()
+
       // The in-cell expand control is pointer-only; Shift+F10 is the required
       // keyboard route to the same record.
-      await contactRow(page, contact.phone)
-        .getByRole("cell", { name: contact.name, exact: true })
-        .click()
       await page.keyboard.press("Shift+F10")
 
       await page.getByRole("menuitem", { name: "Expand record" }).click()
 
-      const dialog = page.locator("[data-contact-record-dialog]")
       await expect(dialog).toBeVisible()
       await expect(dialog.getByLabel("Phone")).toHaveValue(contact.phone)
 
@@ -361,7 +366,7 @@ test.describe("the assign-contacts surface — an Admin", () => {
     }
   })
 
-  test("shows the latest call status across campaigns, not just this one", async ({ page }) => {
+  test("shows the latest call status across campaigns, and opens every call from the row", async ({ page }) => {
     const campaignId = await createDisposableCampaign(page.request, "assign select recent status")
     const otherCampaignId = await createDisposableCampaign(page.request, "assign select other campaign")
     const caller = await ensureActiveCaller(fixtureEmail("volunteer"))
@@ -386,6 +391,7 @@ test.describe("the assign-contacts surface — an Admin", () => {
         phone: contact.phone,
         attempt: 1,
         dispositionStatus: "MAY_COME",
+        notes: "After her exams",
         calledAt: "2026-11-02T10:00:00.000Z",
       })
 
@@ -393,8 +399,19 @@ test.describe("the assign-contacts surface — an Admin", () => {
       await showContact(page, contact.phone)
 
       const row = contactRow(page, contact.phone)
-      await expect(row.getByRole("cell", { name: "May come", exact: true })).toBeVisible()
+      const status = row.getByRole("cell", { name: "May come", exact: true })
+      await expect(status).toBeVisible()
       await expect(row.getByText("Confirmed", { exact: true })).toHaveCount(0)
+
+      // The tick box only chooses the person. Anywhere else in the row opens them.
+      const record = page.locator("[data-contact-record-dialog]")
+      await selectContactRow(page, contact.phone)
+      await expect(record).toHaveCount(0)
+      await status.click()
+
+      const calls = record.locator('[data-contact-campaign-event="call"]')
+      await expect(calls.filter({ hasText: "2 Nov, 15:30" })).toContainText("After her exams")
+      await expect(calls.filter({ hasText: "1 Nov, 15:30" })).toContainText("Confirmed")
     } finally {
       await cleanupCampaign(campaignId)
       await cleanupCampaign(otherCampaignId)

@@ -121,6 +121,28 @@ export interface ManageContactAttendanceEntry {
   recordedAt: string | null
 }
 
+/** One of the campaign's own survey questions and what the person answered, as text to show. */
+export interface ManageContactSurveyAnswer {
+  questionId: string
+  question: string
+  answer: string
+}
+
+/** Something that happened in a campaign: a call, or its WhatsApp message being marked as sent. */
+export type ManageContactCampaignEvent =
+  | {
+      kind: "call"
+      id: string
+      at: string
+      dispositionStatus: string
+      statusGroup: string
+      /** What the caller typed after the call. */
+      notes: string | null
+      /** Always empty in a caller's own copy of the record, where they are not read. */
+      answers: ManageContactSurveyAnswer[]
+    }
+  | { kind: "message"; id: string; at: string }
+
 /**
  * One campaign this contact was assigned to, as the record view lists it.
  *
@@ -138,7 +160,8 @@ export interface ManageContactCampaignEntry {
   assignmentStatus: string
   startDate: string | null
   callerName: string | null
-  notes: string | null
+  /** Newest first. */
+  events: ManageContactCampaignEvent[]
 }
 
 /** The record view's two activity lists, plus the contact's photo URL. */

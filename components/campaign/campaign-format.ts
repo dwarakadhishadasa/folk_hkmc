@@ -43,14 +43,14 @@ export function formatCampaignTimestamp(value: string): string {
   return Number.isNaN(parsed.getTime()) ? value : CAMPAIGN_TIMESTAMP_FORMATTER.format(parsed)
 }
 
-const MESSAGE_TIME_FORMATTER = new Intl.DateTimeFormat("en-GB", {
+const TIME_FORMATTER = new Intl.DateTimeFormat("en-GB", {
   hour: "2-digit",
   minute: "2-digit",
   hour12: false,
   timeZone: PROGRAM_TIME_ZONE,
 })
 
-const MESSAGE_DAY_FORMATTER = new Intl.DateTimeFormat("en-GB", {
+const DAY_FORMATTER = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",
   month: "short",
   timeZone: PROGRAM_TIME_ZONE,
@@ -61,8 +61,18 @@ export function formatMessageSentAt(value: string, now: Date = new Date()): stri
   const sent = new Date(value)
 
   return programDay(sent) === programDay(now)
-    ? MESSAGE_TIME_FORMATTER.format(sent)
-    : MESSAGE_DAY_FORMATTER.format(sent)
+    ? TIME_FORMATTER.format(sent)
+    : DAY_FORMATTER.format(sent)
+}
+
+/** The day of a call: `22 Dec`. */
+export function formatCallDay(value: string): string {
+  return DAY_FORMATTER.format(new Date(value))
+}
+
+/** When a call was made: `22 Dec, 18:40`. */
+export function formatCallTime(value: string): string {
+  return `${formatCallDay(value)}, ${TIME_FORMATTER.format(new Date(value))}`
 }
 
 export function formatGapDuration(seconds: number): string {

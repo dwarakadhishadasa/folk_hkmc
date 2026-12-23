@@ -43,7 +43,7 @@ export async function loadContactRecord(params: {
   const alongside = Promise.all([
     loadProgramLocations(staff.programId),
     loadScopedBooksReadOptions(staff),
-    loadManageContactHistory({ staff, contactId }),
+    loadManageContactHistory({ staff, contactId, withSurveyAnswers: true }),
   ])
   // A refused contact leaves this unawaited, and its own failure must not
   // surface as an unhandled rejection. An accepted one awaits it below.

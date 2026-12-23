@@ -21,6 +21,21 @@ const db = vi.hoisted(() => {
     return name === "in" ? (args[1] as unknown[]).includes(row[args[0] as string]) : true
   }
 
+  /** Another table's rows come nested in a row only when the read asks for that table. */
+  function asked(value: unknown, columns: string): unknown {
+    if (Array.isArray(value)) {
+      return value.map((item) => asked(item, columns))
+    }
+
+    return typeof value === "object" && value !== null
+      ? Object.fromEntries(
+          Object.entries(value)
+            .filter(([key]) => !key.startsWith("dialer_") || columns.includes(`${key}(`))
+            .map(([key, nested]) => [key, asked(nested, columns)]),
+        )
+      : value
+  }
+
   function query(table: string): unknown {
     const steps: Step[] = []
     const answer = () => {
@@ -29,8 +44,11 @@ const db = vi.hoisted(() => {
 
       rows.forEach((row) => Object.assign(row, change))
 
+      const columns = String(steps.find((step) => step.name === "select")?.args[0])
+      const data = rows.map((row) => asked(row, columns))
+
       return {
-        data: steps.some((step) => step.name === "maybeSingle") ? (rows[0] ?? null) : rows,
+        data: steps.some((step) => step.name === "maybeSingle") ? (data[0] ?? null) : data,
         error: null,
       }
     }
@@ -129,6 +147,7 @@ beforeEach(() => {
         status: "PENDING",
         sort_order: 0,
         whatsapp_sent_at: "2026-12-23T06:34:00+00:00",
+        dialer_call_logs: [],
       },
       {
         ...program,
@@ -139,6 +158,7 @@ beforeEach(() => {
         status: "COMPLETED",
         sort_order: 0,
         whatsapp_sent_at: "2026-12-15T09:30:00+00:00",
+        dialer_call_logs: [],
       },
     ],
     dialer_call_logs: [],
@@ -416,6 +436,38 @@ describe("loadCallerContactRecord", () => {
       history: { photoUrl: "https://signed.test/folk/priya.png" },
       capabilities: { canEdit: false, canComment: false },
     })
+  })
+
+  it("lists other callers' calls and notes, but not what the person answered in their surveys", async () => {
+    db.tables.dialer_assignments[1].dialer_call_logs = [
+      {
+        id: "earlier-call",
+        disposition_status: "MAY_COME",
+        status_group: "MAY_COME",
+        follow_up_notes: "After her exams",
+        called_at: "2026-12-15T09:10:00+00:00",
+        dialer_survey_responses: [
+          {
+            question_id: "question",
+            answer: "Yes",
+            answer_values: null,
+            dialer_survey_questions: {
+              question_title: "Coming by bus?",
+              question_type: "TEXT",
+              sort_order: 0,
+              dialer_survey_options: [],
+            },
+          },
+        ],
+      },
+    ]
+
+    const { history } = await loadCallerContactRecord(staff, NOW_ASSIGNMENT)
+
+    expect(history.campaigns[1].events).toEqual([
+      { kind: "message", id: EARLIER_ASSIGNMENT, at: "2026-12-15T09:30:00+00:00" },
+      expect.objectContaining({ kind: "call", id: "earlier-call", notes: "After her exams", answers: [] }),
+    ])
   })
 
   it("leaves out comments, payment files, and names that are not this contact's", async () => {
