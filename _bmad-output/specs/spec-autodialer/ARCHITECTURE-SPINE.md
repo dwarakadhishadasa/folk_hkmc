@@ -300,7 +300,7 @@ No new infrastructure, provider or scheduled job is introduced. The only network
 - **Telephony provider (option B)** — possible without reshaping the session; adds cost, webhooks, a scheduler and `call_duration`.
 - **App-shell offline** — the queue covers a dropped save, not a cold load with no network.
 - **Import roster** — out of v1 and removed from the design; callers are existing staff users promoted on assignment, and adding a person is the core staff invite path.
-- **Phone admin contact grid** — assignment stays desktop-only.
+- **Phone admin contact grid** — frame 324's grid stays on the desktop. A phone creates, fills and starts a campaign in steps of its own, through the same routes.
 - **Audit trail for campaign and survey edits** — not required for v1; the call log is append-only.
 - **SMS, WhatsApp or email reminders** — out of scope; recall is a session action. A campaign's WhatsApp message is not a reminder the app sends: `wa.me` opens it in the caller's own WhatsApp and the caller presses Send.
 - **Dialer in gita-life** — route absence is the v1 answer; adding it later is a route-plus-seed change.

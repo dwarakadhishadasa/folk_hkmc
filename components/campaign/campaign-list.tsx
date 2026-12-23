@@ -42,7 +42,7 @@ export function CampaignList({ entries }: { entries: CampaignOverviewEntry[] }) 
                 <DestinationLink
                   href={`/campaigns/${campaign.id}/assign-contacts`}
                   recordName={campaign.name}
-                  completed={campaign.status === "COMPLETED"}
+                  campaignStatus={campaign.status}
                   className="text-[14px] font-medium text-[var(--program-text)] underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--program-accent)]"
                 >
                   {campaign.name}
@@ -73,7 +73,7 @@ export function CampaignList({ entries }: { entries: CampaignOverviewEntry[] }) 
                 <CampaignListActions
                   campaignId={campaign.id}
                   campaignName={campaign.name}
-                  completed={campaign.status === "COMPLETED"}
+                  campaignStatus={campaign.status}
                 />
               </TableCell>
             </TableRow>

@@ -52,6 +52,17 @@ export interface AssignableContactView {
   profile: AssignableContactProfileView
 }
 
+/** The campaign the contacts are being chosen for. */
+export interface AssigningCampaignView {
+  id: string
+  name: string
+  description: string | null
+  /** `YYYY-MM-DD`, the last day callers can call. */
+  campaignDate: string
+  status: string
+  whatsAppMessage: string | null
+}
+
 /** One page of the scoped contact set, with whole-set facets and filtered total. */
 export interface AssignableContactPageView {
   rows: AssignableContactView[]

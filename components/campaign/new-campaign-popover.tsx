@@ -2,12 +2,12 @@
 
 import { useState, useTransition } from "react"
 import { useRouter } from "next/navigation"
+import { Plus } from "lucide-react"
 
-import {
-  AssignContactsLoading,
-  AssignHeaderSkeleton,
-} from "@/apps/folk/app/_components/loading/assign-contacts-loading"
+import { AssignPageLoading } from "@/apps/folk/app/_components/loading/assign-contacts-loading"
 import { CampaignDateField } from "@/components/campaign/campaign-date-field"
+import { createCampaignRequest } from "@/components/campaign/campaign-requests"
+import { CampaignDetailsSheet } from "@/components/campaign/phone/campaign-details-sheet"
 import {
   WhatsAppMessageBox,
   WhatsAppMessagePreview,
@@ -18,16 +18,14 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
-
-interface CreateCampaignResponse {
-  campaign?: { id?: string }
-  error?: string
-}
+import { useIsMobile } from "@/hooks/use-mobile"
+import { programDay } from "@/lib/program-day"
 
 /**
- * Frame 212's first step, in a popover: name the campaign, choose when it ends
- * and, if callers should have one, write its WhatsApp message. Everything else
- * about the campaign is edited on its own screen once it exists.
+ * Frame 212's first step, in a popover, or on a phone in a sheet: name the
+ * campaign, choose when it ends and, if callers should have one, write its
+ * WhatsApp message. Everything else about the campaign is edited on its own
+ * screen once it exists.
  *
  * Both Overview entry points (`New campaign` and the empty state's `Create
  * campaign`) render this same control, so the two paths cannot drift.
@@ -55,8 +53,38 @@ export function NewCampaignPopover({
   const [isSaving, setIsSaving] = useState(false)
   const [isOpening, startOpening] = useTransition()
   const busy = isSaving || isOpening
+  const isPhone = useIsMobile()
 
-  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+  const create = async () => {
+    // The sheet can still be tapped while it slides away.
+    if (busy) {
+      return
+    }
+
+    setError(null)
+    setIsSaving(true)
+
+    const result = await createCampaignRequest({
+      name: name.trim(),
+      description: null,
+      campaignDate,
+      whatsAppMessage: message,
+    })
+
+    if (result.ok) {
+      startOpening(() => router.push(`/campaigns/${result.data.campaign.id}/assign-contacts`))
+    } else {
+      setError(
+        result.unreachable
+          ? "Unable to reach the server. Check the campaign list before you try again."
+          : (result.error ?? "Unable to create the campaign."),
+      )
+    }
+
+    setIsSaving(false)
+  }
+
+  const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     setError(null)
 
@@ -80,52 +108,42 @@ export function NewCampaignPopover({
       return
     }
 
-    setIsSaving(true)
-
-    try {
-      const response = await fetch("/api/dialer/admin/campaigns", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: name.trim(),
-          description: null,
-          campaignDate,
-          whatsAppMessage: message,
-        }),
-      })
-      const payload = (await response.json().catch(() => null)) as CreateCampaignResponse | null
-
-      if (!response.ok) {
-        setError(payload?.error ?? "Unable to create the campaign.")
-        setIsSaving(false)
-        return
-      }
-
-      const campaignId = payload?.campaign?.id
-      if (!campaignId) {
-        setError("The campaign was created but the server returned no id. Reload the campaign list.")
-        setIsSaving(false)
-        return
-      }
-
-      startOpening(() => router.push(`/campaigns/${campaignId}/assign-contacts`))
-      setIsSaving(false)
-    } catch {
-      setError("Unable to reach the server. Your campaign was not created.")
-      setIsSaving(false)
-    }
+    void create()
   }
 
   return (
     <>
       {busy ? (
         <DestinationLoading>
-          <AssignHeaderSkeleton name={name.trim()} />
-          <AssignContactsLoading />
+          <AssignPageLoading name={name.trim()} endDay={campaignDate} />
         </DestinationLoading>
       ) : null}
+      {isPhone ? (
+        <CampaignDetailsSheet
+          open={open && !busy}
+          onClose={() => {
+            setOpen(false)
+            setError(null)
+          }}
+          title="New campaign"
+          name={name}
+          onNameChange={setName}
+          endDay={campaignDate}
+          onEndDayChange={setCampaignDate}
+          // Asked again here: the page may have been open since yesterday.
+          today={programDay()}
+          message={message}
+          onMessageChange={setMessage}
+          messageHelp="Opens in each caller's own WhatsApp, ready to send."
+          callerName={callerName}
+          submitLabel="Next: choose who to call"
+          note="Saved as a draft, so you can finish it later."
+          problem={error}
+          onSubmit={() => void create()}
+        />
+      ) : null}
       <Popover
-        open={open && !busy}
+        open={open && !busy && !isPhone}
         onOpenChange={(next) => {
           if (busy) {
             return
@@ -138,7 +156,11 @@ export function NewCampaignPopover({
         }}
       >
         <PopoverTrigger asChild>
-          <Button size="lg" className="h-10 rounded-lg px-4">
+          <Button
+            size="lg"
+            className="h-12 rounded-xl text-[15px] font-semibold md:h-10 md:rounded-lg md:text-sm md:font-medium"
+          >
+            <Plus aria-hidden="true" className="size-5 md:hidden" />
             {label}
           </Button>
         </PopoverTrigger>

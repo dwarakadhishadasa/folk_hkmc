@@ -35,11 +35,14 @@ export function WhatsAppMessageBox({
   id,
   value,
   onChange,
+  className,
   ...props
 }: {
   id: string
   value: string
   onChange: (value: string) => void
+  /** For the box itself, not the buttons below it. */
+  className?: string
   "aria-label"?: string
   "aria-describedby"?: string
 }) {
@@ -86,7 +89,10 @@ export function WhatsAppMessageBox({
         }}
         maxLength={WHATSAPP_MESSAGE_MAX_LENGTH}
         placeholder={`Hare Krishna ${CONTACT_NAME_TOKEN}, this is ${CALLER_NAME_TOKEN} from FOLK Chennai…`}
-        className="max-h-[280px] min-h-[154px] resize-y rounded-lg py-2.5 text-[var(--program-text)] md:leading-[21px]"
+        className={cn(
+          "max-h-[280px] min-h-[154px] resize-y rounded-lg py-2.5 text-[var(--program-text)] md:leading-[21px]",
+          className,
+        )}
       />
 
       <div className="flex flex-wrap gap-2">
@@ -97,7 +103,7 @@ export function WhatsAppMessageBox({
             variant="outline"
             size="sm"
             onClick={() => insert(token)}
-            className="rounded-full text-[13px] text-[var(--program-text)] shadow-none"
+            className="rounded-full text-[13px] text-[var(--program-text)] shadow-none max-md:h-11 max-md:px-4 max-md:text-sm"
           >
             <Plus className="size-3.5" aria-hidden="true" />
             {label}

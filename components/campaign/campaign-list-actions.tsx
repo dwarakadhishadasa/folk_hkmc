@@ -24,13 +24,13 @@ import {
 export function CampaignListActions({
   campaignId,
   campaignName,
-  completed,
+  campaignStatus,
 }: {
   campaignId: string
   campaignName: string
-  completed: boolean
+  campaignStatus: string
 }) {
-  const { openDestination, openingDestination } = useDestination({ recordName: campaignName, completed })
+  const { openDestination, openingDestination } = useDestination({ recordName: campaignName, campaignStatus })
   const assignHref = `/campaigns/${campaignId}/assign-contacts`
   const progressHref = `/campaigns/reports?campaign=${campaignId}`
 

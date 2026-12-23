@@ -14,9 +14,9 @@
  * counts (`written`, `skipped`, per-caller `split`) and the conflict list are
  * read back from the routes and the table, never recomputed here.
  *
- * The UI paths run at a desktop viewport because the assign-contacts surface is
- * desktop-only (UX-DR9/UX-DR10); `campaign-assign-select.spec.ts` owns that gate
- * and the zero-selection guard, and neither is duplicated here.
+ * The UI paths run at a desktop viewport, where the contact grid is
+ * (UX-DR9/UX-DR10); `campaign-assign-select.spec.ts` owns the phone's steps and
+ * the zero-selection guard, and neither is duplicated here.
  */
 
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test"

@@ -1,5 +1,5 @@
 export { AuthFormSkeleton, LoginPageSkeleton, RegisterPageSkeleton } from "./auth-skeletons"
-export { AssignContactsLoading } from "./assign-contacts-loading"
+export { AssignContactsLoading, AssignContactsPhoneLoading } from "./assign-contacts-loading"
 export {
   CallQueueSkeleton,
   CampaignCallersSkeleton,

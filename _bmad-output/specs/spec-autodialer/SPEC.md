@@ -115,7 +115,7 @@ An admin creates a campaign on the desktop, uses 30 existing contacts, assigns t
 - Auto-promotion on first assignment is the only caller-creation path; there is no separate promote UI.
 - The roster is scoped by the same set as assignment: a Preacher sees their assigned staff plus themselves; an Assistant their preacher's assignees plus themselves.
 - Reached means "at least one call log outside `NOT_REACHABLE`/`WRONG_NUMBER`"; Confirmed means the latest reached log is `CONFIRMED`.
-- A tablet uses the phone layout; the design defines only a desktop admin surface and a phone caller surface.
+- A tablet uses the phone layout; the design defines only a desktop admin surface and a phone caller surface. The phone's steps for creating, filling and starting a campaign came later (2026-12-23) and are not in it.
 
 ## Open Questions
 
