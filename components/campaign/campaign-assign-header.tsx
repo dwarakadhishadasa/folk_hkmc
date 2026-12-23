@@ -5,17 +5,21 @@ import { useRouter } from "next/navigation"
 import { ArrowLeft } from "lucide-react"
 
 import { CampaignDateField } from "@/components/campaign/campaign-date-field"
+import { CampaignMessagePopover } from "@/components/campaign/campaign-message-popover"
 import { DestinationLink } from "@/components/destination-link"
 
 /**
  * The assign-contacts header: the campaign's own name, editable in place, and
  * its end date at the right corner. Both save on their own — the name when the
  * field loses focus, the date as soon as a day is picked — because this header
- * is a property sheet, not a second form with a Save button. A COMPLETED
- * campaign has no end date to edit: its header is only its identity.
+ * is a property sheet, not a second form with a Save button. The WhatsApp
+ * message beside them is the exception, with its own form and button. A
+ * COMPLETED campaign has no end date or message to edit: its header is only its
+ * identity.
  */
 export function CampaignAssignHeader({
   campaign,
+  callerName,
 }: {
   campaign: {
     id: string
@@ -23,7 +27,10 @@ export function CampaignAssignHeader({
     description: string | null
     campaignDate: string
     status: string
+    whatsAppMessage: string | null
   }
+  /** Stands in for the caller in the message preview. */
+  callerName: string
 }) {
   const router = useRouter()
   const [name, setName] = useState(campaign.name)
@@ -78,7 +85,7 @@ export function CampaignAssignHeader({
       </DestinationLink>
 
       <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <div className="flex h-10 items-center gap-3">
+        <div className="flex min-h-10 flex-wrap items-center gap-x-4 gap-y-2">
           <input
             aria-label="Campaign name"
             value={name}
@@ -93,22 +100,29 @@ export function CampaignAssignHeader({
             }}
             maxLength={120}
             autoComplete="off"
-            className="-ml-1 min-w-0 flex-1 truncate rounded-md bg-transparent px-1 py-0.5 font-[family-name:var(--font-poppins)] text-[22px] font-semibold leading-tight tracking-tight text-[var(--program-text)] transition-colors hover:bg-foreground/5 focus:bg-foreground/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+            className="-ml-1 min-w-0 flex-1 basis-full truncate rounded-md bg-transparent px-1 py-0.5 font-[family-name:var(--font-poppins)] text-[22px] font-semibold leading-tight tracking-tight text-[var(--program-text)] transition-colors hover:bg-foreground/5 focus:bg-foreground/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] lg:basis-0"
           />
 
           {campaign.status === "COMPLETED" ? null : (
-            <div className="ml-auto flex shrink-0 items-center gap-2">
-              <span className="text-[12px] font-semibold tracking-[0.04em] text-[var(--muted-foreground)] uppercase">
-                Ends
-              </span>
-              <CampaignDateField
-                compact
-                value={campaignDate}
-                onChange={(next) => {
-                  setCampaignDate(next)
-                  void save(name, next)
-                }}
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <CampaignMessagePopover
+                campaignId={campaign.id}
+                message={campaign.whatsAppMessage}
+                callerName={callerName}
               />
+              <div className="flex items-center gap-2">
+                <span className="text-[12px] font-semibold tracking-[0.04em] text-[var(--muted-foreground)] uppercase">
+                  Ends
+                </span>
+                <CampaignDateField
+                  compact
+                  value={campaignDate}
+                  onChange={(next) => {
+                    setCampaignDate(next)
+                    void save(name, next)
+                  }}
+                />
+              </div>
             </div>
           )}
         </div>

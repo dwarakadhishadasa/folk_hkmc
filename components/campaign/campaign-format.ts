@@ -1,3 +1,5 @@
+import { PROGRAM_TIME_ZONE, programDay } from "@/lib/program-day"
+
 /**
  * The campaign surfaces' date and duration formatting.
  *
@@ -39,6 +41,28 @@ export function formatCampaignTimestamp(value: string): string {
   const parsed = new Date(value)
 
   return Number.isNaN(parsed.getTime()) ? value : CAMPAIGN_TIMESTAMP_FORMATTER.format(parsed)
+}
+
+const MESSAGE_TIME_FORMATTER = new Intl.DateTimeFormat("en-GB", {
+  hour: "2-digit",
+  minute: "2-digit",
+  hour12: false,
+  timeZone: PROGRAM_TIME_ZONE,
+})
+
+const MESSAGE_DAY_FORMATTER = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "short",
+  timeZone: PROGRAM_TIME_ZONE,
+})
+
+/** When a WhatsApp message was marked as sent: its time today, its day before that. */
+export function formatMessageSentAt(value: string, now: Date = new Date()): string {
+  const sent = new Date(value)
+
+  return programDay(sent) === programDay(now)
+    ? MESSAGE_TIME_FORMATTER.format(sent)
+    : MESSAGE_DAY_FORMATTER.format(sent)
 }
 
 export function formatGapDuration(seconds: number): string {

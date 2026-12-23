@@ -21,7 +21,7 @@ export async function GET(_request: Request, context: CampaignRouteContext) {
   }
 }
 
-/** The edit page's Save: name, description and end date, never the status. */
+/** The campaign page's saves: name, description, end date and message, never the status. */
 export async function PATCH(request: Request, context: CampaignRouteContext) {
   try {
     const staff = await getStaffContext()
@@ -32,6 +32,7 @@ export async function PATCH(request: Request, context: CampaignRouteContext) {
       name: body.name,
       description: body.description,
       campaignDate: body.campaignDate,
+      whatsAppMessage: body.whatsAppMessage,
     })
 
     return Response.json({ campaign })

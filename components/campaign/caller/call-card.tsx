@@ -16,6 +16,10 @@ function formatHistoryDate(value: string): string {
 }
 
 function historyOutcome(entry: CallerContactHistoryEntry): string {
+  if (entry.kind === "message") {
+    return "WhatsApp"
+  }
+
   if (isReachedGroup(entry.statusGroup)) {
     return "Answered"
   }
@@ -24,6 +28,10 @@ function historyOutcome(entry: CallerContactHistoryEntry): string {
 }
 
 function historyDetail(entry: CallerContactHistoryEntry): string {
+  if (entry.kind === "message") {
+    return "Message sent"
+  }
+
   if (isReachedGroup(entry.statusGroup)) {
     const label = dispositionLabel(entry.dispositionStatus).split(" — ")[0]
     return [label, entry.followUpNotes].filter(Boolean).join(" · ")
@@ -36,7 +44,8 @@ function historyDetail(entry: CallerContactHistoryEntry): string {
 /**
  * The call card — frame 2263.
  *
- * The design's card is name, phone with Copy, a divider and the last N calls.
+ * The design's card is name, phone with Copy, a divider and the last N calls,
+ * with the messages other campaigns sent in their place among them.
  * The card carries no session controls: a call is started from the footer, and
  * the outcome is recorded on the disposition screen that follows it.
  */
@@ -98,9 +107,12 @@ export function CallCard({
       ) : (
         <div className="mt-1.5 flex flex-col gap-1.5">
           {entry.history.map((history) => (
-            <div key={history.callLogId} className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+            <div
+              key={history.kind === "message" ? history.assignmentId : history.callLogId}
+              className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5"
+            >
               <span className="w-[38px] shrink-0 text-[11px] text-[var(--muted-foreground)]">
-                {formatHistoryDate(history.calledAt)}
+                {formatHistoryDate(history.kind === "message" ? history.sentAt : history.calledAt)}
               </span>
               <span className="text-[12px] font-semibold text-[var(--program-text)]">{historyOutcome(history)}</span>
               <span className="min-w-0 flex-1 text-[11px] leading-4 text-[var(--muted-foreground)]">

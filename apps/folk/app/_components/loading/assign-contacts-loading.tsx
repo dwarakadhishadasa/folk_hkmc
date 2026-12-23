@@ -15,15 +15,20 @@ export function AssignHeaderSkeleton({
   return (
     <div className="flex items-start gap-4">
       <Skeleton className="size-10 shrink-0 rounded-full" />
-      <div className="flex h-10 min-w-0 flex-1 items-center gap-3">
+      <div className="flex min-h-10 min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-2">
         {name ? (
-          <p className={cn(SECTION_TITLE_CLASS, "min-w-0 flex-1 truncate")}>{name}</p>
+          <p className={cn(SECTION_TITLE_CLASS, "min-w-0 flex-1 basis-full truncate py-0.5 lg:basis-0")}>{name}</p>
         ) : (
-          <div className="flex-1">
+          <div className="flex-1 basis-full py-1 lg:basis-0">
             <Skeleton className="h-6 w-56 max-w-full" />
           </div>
         )}
-        {hasEndDate ? <Skeleton className="h-9 w-36 shrink-0 rounded-lg" /> : null}
+        {hasEndDate ? (
+          <>
+            <Skeleton className="h-9 w-48 shrink-0 rounded-lg" />
+            <Skeleton className="h-9 w-36 shrink-0 rounded-lg" />
+          </>
+        ) : null}
       </div>
     </div>
   )

@@ -31,7 +31,7 @@ Carrying the feature set into `folk_hkmc` collapses that split: one contacts tab
   - **success:** A caller who has never used the tool lands on a working call list without an admin creating anything extra; opening another caller's assignment returns `404` with no data.
 
 - **CAP-2 — Campaigns with a call-outcome survey**
-  - **intent:** An admin, preacher or assistant creates a campaign with a name, date and per-campaign gap timing, attaches a survey that shapes what every caller records, and explicitly starts it when it is ready to be called. The target audience is chosen at assignment time from the contact facets, not stored on the campaign.
+  - **intent:** An admin, preacher or assistant creates a campaign with a name, date, per-campaign gap timing and, optionally, a WhatsApp message for its callers to send, attaches a survey that shapes what every caller records, and explicitly starts it when it is ready to be called. The target audience is chosen at assignment time from the contact facets, not stored on the campaign.
   - **success:** A new campaign is fully configured, assigned and started without engineering help; before it is started no caller sees it, and after it is active its survey fields appear in every caller's disposition form for that campaign only.
 
 - **CAP-3 — Contact universe**
@@ -96,7 +96,7 @@ Carrying the feature set into `folk_hkmc` collapses that split: one contacts tab
 - Building, deploying, modifying or retiring the Flutter autodialer or its Supabase project.
 - IVR menus, voice bots, AI-placed calls, or any automated outbound dialing.
 - Call recording, call transcription, or importing recordings from the carrier.
-- Outbound SMS, WhatsApp Business messaging, or bulk email campaigns.
+- Outbound SMS, WhatsApp Business messaging, or bulk email campaigns. A campaign may carry one WhatsApp message, but the caller sends it to one contact at a time from their own WhatsApp; the app sends nothing.
 - Replacing the Supabase Auth email-OTP login.
 - Native mobile clients. The application is a browser app and a PWA.
 - Payments, billing, or cost-per-minute accounting.

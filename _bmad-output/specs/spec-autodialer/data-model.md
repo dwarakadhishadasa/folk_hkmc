@@ -57,6 +57,7 @@ The `event` table from the source app, renamed to avoid collision with any futur
 | `status` | text | not null default `'DRAFT'`, check in `DRAFT, ACTIVE, COMPLETED, CANCELLED` — **`CANCELLED`, never `DELETE`.** `dialer_assignments.campaign_id` is `on delete restrict` and no role holds `DELETE`, so a campaign can neither be deleted by an endpoint nor cascade-destroyed. Cancelling preserves the queue, dispositions and answers and removes the campaign from new queues. |
 | `max_attempts` | integer | not null default 3, check between 1 and 10 — how many times a contact may be re-queued before the campaign closes them out |
 | `gap_duration` | integer | not null default 20, check between 5 and 300 — the pace between calls |
+| `whatsapp_message` | text | optional, 1 to 1,000 characters. Kept as written: `{name}` and `{caller}` are filled in for each contact on the caller's phone, and any other name in braces is refused at save. |
 | `created_by` | uuid | FK to `public.users(id)` |
 | `created_at`, `updated_at` | timestamptz | |
 
@@ -104,6 +105,7 @@ A contact assigned to a caller for a campaign.
 | `status` | text | not null default `'PENDING'`, check in `PENDING, COMPLETED, SKIPPED`. A saved disposition sets `COMPLETED`; Skip sets `SKIPPED`; recall returns `NOT_REACHABLE` rows to `PENDING`. Every transition is a conditional update. |
 | `sort_order` | integer | not null default 0 — **and the queue reads it.** The source wrote it and iterated in filter order, so call order was arbitrary. The rail in `ux-flows.md` §2 renders a defined order. |
 | `assigned_at` | timestamptz | |
+| `whatsapp_sent_at` | timestamptz | when the campaign's message was last marked as sent to this contact; null when it was not, or the mark was taken back. It is the caller's tap, not a delivery receipt, and never moves `status`, attempts or the call log. |
 
 **Unique on `(contact_id, campaign_id)`** — this is what makes a duplicate assignment impossible; the pre-check is what names an existing assignment before the admin decides to skip or move it. The constraint is the backstop, not the error message.
 

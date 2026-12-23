@@ -7,14 +7,17 @@
  * smaller risk than importing a server boundary into the browser bundle.
  */
 
-export interface CallerContactHistoryEntry {
-  callLogId: string
-  calledAt: string
-  dispositionStatus: string
-  statusGroup: string
-  followUpNotes: string | null
-  attempt: number
-}
+export type CallerContactHistoryEntry =
+  | {
+      kind: "call"
+      callLogId: string
+      calledAt: string
+      dispositionStatus: string
+      statusGroup: string
+      followUpNotes: string | null
+      attempt: number
+    }
+  | { kind: "message"; assignmentId: string; sentAt: string }
 
 export interface CallerSurveyOption {
   label: string
@@ -66,6 +69,7 @@ export interface CallerQueueRosterItem {
   status: "PENDING" | "COMPLETED" | "SKIPPED"
   latestDispositionStatus: string | null
   latestStatusGroup: string | null
+  messageSentAt: string | null
   actionable: boolean
 }
 
@@ -82,6 +86,7 @@ export interface CallerQueueCampaign {
   campaignDate: string
   gapDuration: number
   maxAttempts: number
+  whatsAppMessage: string | null
   total: number
   called: number
 }

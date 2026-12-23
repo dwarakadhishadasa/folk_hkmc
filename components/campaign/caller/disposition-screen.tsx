@@ -9,9 +9,11 @@ import {
   isDispositionStatus,
   isReachedGroup,
   type DispositionStatus,
+  type DispositionStatusGroup,
 } from "@/lib/dialer/disposition"
 
 import type { CallerQueueEntry, CallerSurveyQuestion } from "./caller-types"
+import { MessageSentLine, WhatsAppButton, type ContactMessage } from "./whatsapp-send"
 
 export interface DispositionAnswer {
   answer: string
@@ -23,6 +25,12 @@ export type DispositionAnswers = Record<string, DispositionAnswer>
 export interface SaveReceipt {
   kind: "saving" | "saved" | "queued" | "failed"
   text: string
+}
+
+/** The outcomes after which the campaign's message should not go out, and why. */
+const NO_MESSAGE: Partial<Record<DispositionStatusGroup, string>> = {
+  WRONG_NUMBER: "Wrong number, so there is no message to send.",
+  NOT_INTERESTED: "Not interested, so there is no message to send.",
 }
 
 function Pill({ children, tone }: { children: React.ReactNode; tone: "required" | "optional" }) {
@@ -157,6 +165,9 @@ function SurveyField({
  * survey appears only when the selected status reached a conversation. The
  * receipt is persistent on this screen: `Saving…`, `Saved HH:MM`,
  * `Queued — will send`, `Save failed — try again`.
+ *
+ * The campaign's WhatsApp message stays one tap away, and is suggested when the
+ * call did not get through: that is when it does the most good.
  */
 export function DispositionScreen({
   entry,
@@ -168,6 +179,7 @@ export function DispositionScreen({
   receipt,
   failure,
   saving,
+  message,
   onStatusChange,
   onNotesChange,
   onAnswerChange,
@@ -182,12 +194,16 @@ export function DispositionScreen({
   receipt: SaveReceipt | null
   failure: string | null
   saving: boolean
+  message: ContactMessage | null
   onStatusChange: (status: DispositionStatus) => void
   onNotesChange: (notes: string) => void
   onAnswerChange: (questionId: string, next: DispositionAnswer) => void
   onSave: () => void
 }) {
-  const showSurvey = status !== null && isReachedGroup(dispositionGroupFor(status))
+  const group = status === null ? null : dispositionGroupFor(status)
+  const showSurvey = group !== null && isReachedGroup(group)
+  const noMessage = group === null ? undefined : NO_MESSAGE[group]
+  const isMessageSuggested = group === "NOT_REACHABLE" && message !== null && !message.sentAt
   const assistantWrongNumber = status === "WRONG_NUMBER" && role === "Assistant"
 
   return (
@@ -297,15 +313,30 @@ export function DispositionScreen({
       ) : null}
 
       <div className="sticky bottom-0 z-20 mt-auto shrink-0 border-t border-[#E2E8F0] bg-card px-4 py-4 dark:border-[var(--border)]">
-        <button
-          type="button"
-          onClick={onSave}
-          disabled={saving || !isDispositionStatus(status)}
-          className="flex h-14 w-full items-center justify-center gap-2 rounded-xl bg-[var(--program-primary)] text-[16px] font-semibold text-white transition-opacity hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--program-primary)] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          <Check className="size-4" strokeWidth={2} aria-hidden="true" />
-          {saving ? "Saving…" : "Save & continue"}
-        </button>
+        {message?.sentAt ? (
+          <MessageSentLine sentAt={message.sentAt} onNotSent={message.onNotSent} />
+        ) : message && (noMessage || isMessageSuggested) ? (
+          <p
+            role="status"
+            className={`mb-2.5 text-center text-[13px] leading-[18px] ${
+              noMessage ? "text-[var(--muted-foreground)]" : "text-[var(--program-text)]"
+            }`}
+          >
+            {noMessage ?? `Couldn't reach ${message.firstName}? Send the message instead.`}
+          </p>
+        ) : null}
+        <div className="flex gap-2.5">
+          {message && !noMessage ? <WhatsAppButton message={message} isSuggested={isMessageSuggested} /> : null}
+          <button
+            type="button"
+            onClick={onSave}
+            disabled={saving || !isDispositionStatus(status)}
+            className="flex h-14 min-w-0 flex-1 items-center justify-center gap-2 rounded-xl bg-[var(--program-primary)] text-[16px] font-semibold text-white transition-opacity hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--program-primary)] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <Check className="size-4" strokeWidth={2} aria-hidden="true" />
+            {saving ? "Saving…" : "Save & continue"}
+          </button>
+        </div>
       </div>
     </div>
   )

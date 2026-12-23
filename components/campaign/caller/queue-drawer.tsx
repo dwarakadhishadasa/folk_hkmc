@@ -4,7 +4,9 @@ import { useEffect, useState } from "react"
 import { Check, Phone, X } from "lucide-react"
 import { useVirtualizer } from "@tanstack/react-virtual"
 
+import { formatMessageSentAt } from "@/components/campaign/campaign-format"
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
+import { WhatsAppIcon } from "@/components/whatsapp-icon"
 import { dispositionLabel } from "@/lib/dialer/disposition"
 
 import type { CallerQueueCounts, CallerQueueRosterItem } from "./caller-types"
@@ -196,24 +198,36 @@ export function QueueDrawer({
 
                   <span className="w-6 shrink-0 text-[12px] text-[var(--muted-foreground)]">{virtualRow.index + 1}</span>
 
-                  <span
-                    className={`min-w-0 flex-1 truncate text-[14px] ${
-                      isCurrent
-                        ? "font-semibold text-[var(--program-text)]"
-                        : isDone || row.actionable
-                          ? "font-normal text-[var(--program-text)]"
-                          : "font-normal text-[#94A3B8] dark:text-[var(--muted-foreground)]"
-                    }`}
-                  >
-                    {row.contactName}
-                  </span>
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className="flex items-center gap-4">
+                      <span
+                        className={`min-w-0 flex-1 truncate text-[14px] leading-[19px] ${
+                          isCurrent
+                            ? "font-semibold text-[var(--program-text)]"
+                            : isDone || row.actionable
+                              ? "font-normal text-[var(--program-text)]"
+                              : "font-normal text-[#94A3B8] dark:text-[var(--muted-foreground)]"
+                        }`}
+                      >
+                        {row.contactName}
+                      </span>
 
-                  <span
-                    className={`shrink-0 text-[12px] ${
-                      isCurrent ? "font-semibold text-[var(--program-text)]" : "text-[var(--muted-foreground)]"
-                    }`}
-                  >
-                    {isCurrent ? "← you" : status}
+                      <span
+                        className={`shrink-0 text-[12px] ${
+                          isCurrent ? "font-semibold text-[var(--program-text)]" : "text-[var(--muted-foreground)]"
+                        }`}
+                      >
+                        {isCurrent ? "← you" : status}
+                      </span>
+                    </span>
+
+                    {/* Under the outcome too: beside a long one it would wrap out of the row. */}
+                    {row.messageSentAt ? (
+                      <span className="flex items-center gap-[5px] text-[12px] leading-4 text-[var(--muted-foreground)]">
+                        <WhatsAppIcon className="size-3" />
+                        Message sent {formatMessageSentAt(row.messageSentAt)}
+                      </span>
+                    ) : null}
                   </span>
                 </button>
               )

@@ -342,6 +342,22 @@ path without starting the second app.
 `components/header.tsx` and the four login landing-path files are shared, so a
 change there still escalates to the full `pnpm test:e2e`.
 
+### Campaign WhatsApp message — `pnpm test:e2e:campaign`
+
+| Source | Spec | Tests |
+|---|---|---|
+| `lib/dialer/whatsapp-message.ts` | `lib/dialer/whatsapp-message.test.ts` (unit) | 68 |
+| `lib/dialer/campaigns.ts`, `lib/dialer/caller.ts` | `lib/dialer/campaigns.test.ts`, `lib/dialer/caller.test.ts` (unit) | 18 |
+| `components/campaign/caller/message-sync.ts`, `components/campaign/campaign-format.ts` | `components/campaign/caller/message-sync.test.ts`, `components/campaign/campaign-format.test.ts` (unit) | 14 |
+| `components/campaign/whatsapp-message-field.tsx`, `campaign-message-popover.tsx`, `new-campaign-popover.tsx`, `caller/whatsapp-send.tsx`, `caller/disposition-screen.tsx`, `caller/queue-drawer.tsx` | `e2e/specs/campaign-whatsapp.spec.ts` | 3 |
+
+The browser spec answers `wa.me` itself, so no run reaches WhatsApp and no
+message is ever sent. It asserts the link the tap followed, not the button's
+`href`: marking the contact takes the text out of the link, so a mark that
+renders before the browser follows the tap opens an empty chat, and only the
+followed link shows it. How a real phone hands the link to WhatsApp needs a
+real phone.
+
 ### Grid primitive — keyboard, editors, range, clipboard, chrome — `pnpm test:e2e:grid`
 
 | Source | Spec | Tests |
@@ -415,6 +431,7 @@ not a local change — run the specs named for every consumer.
 | `lib/authz.ts` | Every staff page + every authz'd API route ×2 apps | Full `pnpm test:e2e` |
 | `lib/staff-roles.ts`, `lib/staff-patch.ts`, `lib/patch-scope.ts`, `lib/staff-dto.ts`, `lib/staff-routes.ts` | Every staff page, every auth route, both invite routes and the scoped data layer ×2 apps | Full `pnpm test:e2e` |
 | `lib/supabase/data.ts` | Sessions, dashboard, contact, invite, attendance, registration ×2 apps | Full `pnpm test:e2e` |
+| `lib/dialer/whatsapp-message.ts` | The New campaign form, the campaign page and the caller's screens **and** `lib/dialer/campaigns.ts` (server) | `test:e2e:campaign` |
 | `lib/attendance-session.ts` | `/attendance` **and** `/api/registration` ×2 apps | `pnpm test:attendance-contract` |
 | `components/ui/*` primitives | Widely; `table.tsx` is attendance-view only, `button`/`checkbox` are manage-only | Match the consuming feature |
 

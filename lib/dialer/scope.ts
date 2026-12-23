@@ -35,6 +35,7 @@ export type CallerAssignment = Pick<
   | "program_id"
   | "sort_order"
   | "status"
+  | "whatsapp_sent_at"
 >
 
 /** The resolved `dialer_callers` row an active caller acts through. */
@@ -370,7 +371,7 @@ export async function assertCallerAssignmentInScope(
   const supabaseAdmin = createSupabaseAdminClient()
   const { data, error } = await supabaseAdmin
     .from("dialer_assignments")
-    .select("id,program_id,campaign_id,contact_id,caller_id,status,sort_order,assigned_at")
+    .select("id,program_id,campaign_id,contact_id,caller_id,status,sort_order,assigned_at,whatsapp_sent_at")
     .eq("id", assignmentId)
     .eq("program_id", staff.programId)
     .eq("caller_id", caller.id)
