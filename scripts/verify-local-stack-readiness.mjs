@@ -91,7 +91,7 @@ const REQUIRED_PATHS = [
 // policies, the legacy-named-column retirement, preacher session scoping, and
 // the import id map. Without the fast-forward `dev` carries only 6 and there is
 // no Supabase schema at all. The exact six are tabulated in
-// _bmad-output/specs/spec-playwright-test-foundation/branch-and-schema-baseline.md.
+// _bmad-output/initiative-folk-hkmc/tickets/epic-playwright-test-foundation/branch-and-schema-baseline.md.
 //
 // Deliberately a constant with no flag: the threshold encodes a specific
 // checkout state, and a flag would let it drift silently.
@@ -278,7 +278,7 @@ function checkBaseline() {
   beginSection("Baseline")
   const missing = REQUIRED_PATHS.filter((relative) => !existsSync(path.join(repoRoot, relative)))
   if (missing.length > 0) {
-    for (const relative of missing) recordFailure(`Baseline path is missing: ${relative}/ — the schema migration branch is not merged into this checkout. See _bmad-output/specs/spec-playwright-test-foundation/branch-and-schema-baseline.md.`)
+    for (const relative of missing) recordFailure(`Baseline path is missing: ${relative}/ — the schema migration branch is not merged into this checkout. See _bmad-output/initiative-folk-hkmc/tickets/epic-playwright-test-foundation/branch-and-schema-baseline.md.`)
     return
   }
 

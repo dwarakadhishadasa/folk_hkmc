@@ -1,7 +1,10 @@
 {
   "task": "STORY-1-6-CALLER-ROSTER-API",
   "scope_add": [
-    "_bmad-output/specs/spec-autodialer/stories/**"
+    "_bmad-output/initiative-folk-hkmc/tickets/epic-campaign-setup/tickets/**",
+    "_bmad-output/initiative-folk-hkmc/tickets/epic-campaign-caller-session/tickets/**",
+    "_bmad-output/initiative-folk-hkmc/tickets/epic-campaign-reports/tickets/**",
+    "_bmad-output/initiative-folk-hkmc/tickets/epic-campaign-release-gate/tickets/**"
   ],
   "reason": "Every layer records its story beside the code; the api layer scope omitted the stories directory, so verification rejects the record it is required to write."
 }

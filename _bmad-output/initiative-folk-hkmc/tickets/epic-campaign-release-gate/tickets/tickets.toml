@@ -1,0 +1,153 @@
+# Written by the v6 to v7 migration. Table order is build order.
+
+[[entry]]
+id = 1
+type = "story"
+title = "The denial sweep is complete, and Assistant scope is proven"
+description = """
+Audit and complete the per-route denial sweep, prove inactive-caller refusal, Assistant-with-no-preacher zero-scope, Assistant/Preacher scope isolation, and the non-caller Volunteer nav absence.
+
+As a security owner,
+I want every dialer route to prove unauth refusal, foreign 404 and owning success, including an Assistant with no preacher and a deactivated caller,
+So that the only thing between a caller and 1,030 phone numbers is a tested assertion, not a remembered one.
+
+**Requirements:** FR2, FR13, FR16, FR17, FR41, FR45, FR46 · AD-3, AD-7, AD-8, AD-14 · UX-DR27, UX-DR28 · NFR3
+
+**Design:** no screen. The nav behaviour being proved is frames 32, 1752 and
+2217; the caller boundary is frames 2263/2360.
+
+**Acceptance Criteria:**
+
+**Given** every route file under `apps/folk/app/api/dialer/**`
+**Then** the sweep has a row for it, and `pnpm guardrails` fails when one is missing.
+
+**Given** each sweep row
+**Then** it asserts unauthenticated refused, non-owner `404` with no row or id, and owner succeeds.
+
+**Given** an inactive caller
+**Then** the queue, disposition and Skip write paths refuse and write no row.
+
+**Given** an Assistant with `assigned_preacher_id = NULL`
+**Then** campaign counts and reports are refused (403) or return zero rows — never program scope.
+
+**Given** an Assistant with a preacher
+**Then** only that preacher's contacts appear in the roster and reports.
+
+**Given** a Volunteer who is not an active caller
+**Then** the Campaign nav item is absent and `/campaigns` is refused.
+
+**Given** a Preacher
+**Then** another preacher's contact, assignment and report rows are not readable.
+
+**Given** the sweep spec
+**Then** it uses per-role `storageState` and does not duplicate `smoke.spec.ts`'s sign-in assertions.
+
+**Given** a failure that is pre-existing on `dev`
+**Then** it is reported as pre-existing with evidence, not silently fixed or hidden.
+
+**Test scope:** `pnpm test:static`; `pnpm guardrails`;
+`pnpm test:e2e dialer-route`. Do **not** run the full suite here; story 4.2 is
+the one release run.
+
+---
+
+Audit and complete the per-route denial sweep, prove inactive-caller refusal, Assistant-with-no-preacher zero-scope, Assistant/Preacher scope isolation, and the non-caller Volunteer nav absence.
+
+**Dispatch notes (v6):**
+
+DESIGN LINKS (5 frames in campaign.figcraft): figcraft://node/32, figcraft://node/1752, figcraft://node/2217, figcraft://node/2263, figcraft://node/2360
+Read ARCHITECTURE-SPINE.md AD-3, AD-7, AD-8, AD-14, architecture.md §2a, docs/architecture/testing.md, and epics.md Story 4.1.
+THIS IS A GATE, NOT FEATURE WORK. Every route file under apps/folk/app/api/dialer/** must have a sweep row; pnpm guardrails fails otherwise. Each row asserts: unauthenticated refused; non-owner 404 with no row or id; owner succeeds. Add any missing row in the same commit as the route it covers — do not defer.
+PROVE THE HARD CASES: an inactive caller refused at queue/disposition/Skip with no row written; an Assistant with assigned_preacher_id = NULL gets 403 or zero rows, never program scope; an Assistant with a preacher sees only that preacher's contacts; a Preacher cannot read another preacher's contact/assignment/report; a Volunteer without an active caller profile has no Campaign item and is refused at /campaigns.
+DO NOT DUPLICATE smoke.spec.ts. It owns sign-in and role landing; the sweep owns denial. Use per-role storageState.
+A pre-existing failure is named with git stash evidence, not fixed by editing the gate. The known ones are test:airtable-removal 3/30 and the rows 17/18 + 18 grid-* failures in testing.md §6.
+Verify: pnpm test:static; pnpm guardrails; pnpm test:e2e dialer-route. Do NOT run the full suite; Story 4.2 is the release run."""
+verify = "the sweep has a row for it, and `pnpm guardrails` fails when one is missing."
+covers = ["R1", "R2", "R3", "R4", "R8", "R9", "R10"]
+after = ["21.3"]
+hitl = false
+risk = "low"
+v6_key = "4-1-the-denial-sweep-is-complete-and-assistant-scope-is-proven"
+design_frames = [32, 1752, 2217, 2263, 2360]
+
+[[entry]]
+id = 2
+type = "story"
+title = "Release gate — full suite, determinism, and the recorded visual pass"
+description = """
+The one release run: full pnpm test:e2e, determinism, the recorded visual pass across all 16 campaign frames in both themes, the four design-defect checks, and an evidence-based report with real commands and counts.
+
+As the product owner,
+I want one final proof that the whole feature is green and matches the design, with real commands and counts,
+So that the release is judged on evidence rather than on a green build.
+
+**Requirements:** FR30, FR38, FR39, FR45, FR46, FR47 · AD-8, AD-15 · UX-DR29, UX-DR30, UX-DR31, UX-DR32 · NFR11, NFR14, NFR16
+
+**Design:** all 16 campaign frames:
+[32](figcraft://node/32), [212](figcraft://node/212), [324](figcraft://node/324),
+[645](figcraft://node/645), [790](figcraft://node/790), [961](figcraft://node/961),
+[1141](figcraft://node/1141), [1752](figcraft://node/1752),
+[1968](figcraft://node/1968), [2068](figcraft://node/2068),
+[2217](figcraft://node/2217), [2263](figcraft://node/2263),
+[2360](figcraft://node/2360), [2456](figcraft://node/2456),
+[2639](figcraft://node/2639), [2737](figcraft://node/2737).
+
+**Acceptance Criteria:**
+
+**Given** the finished feature and a warm local stack
+**Then** `pnpm test:e2e` is run once, single worker, and the actual pass count is recorded.
+
+**Given** specs or fixtures changed across the feature
+**Then** `pnpm test:e2e:determinism` is run once and both consecutive runs are green with no reset.
+
+**Given** the 16 campaign frames
+**Then** a recorded visual pass at 1440×900 and 390×844, light and dark, grades layout, labels and visible states
+**And** every state implemented from the spec rather than the frame is named as a design omission that was restored.
+
+**Given** the four design defects
+**Then** 2737's call label follows the contact, mobile reports include Confirmed, frame 212 has no status question, and frame 645 has no invite/import control.
+
+**Given** `pnpm test:static`
+**Then** guardrails, typecheck and lint are green
+**And** `pnpm test:airtable-removal` and the known `grid-*` failures are reported as pre-existing if still red, with `git stash` evidence.
+
+**Given** the release
+**Then** no production deploy, production secret or production environment config was touched.
+
+**Given** the report
+**Then** it names the exact commands, pass counts, revision, `baseURL` and worker count
+**And** `pnpm test` is never reported as a test run.
+
+**Given** a failure
+**Then** it is fixed in the owning story's files and only the affected filter is re-run; the full suite is not re-run merely to "see".
+
+**Test scope:** `pnpm test:e2e` (full, recorded once); `pnpm test:e2e:determinism`
+(once — two back-to-back full runs, the second of which is also valid evidence
+for the recorded run); `pnpm test:static`; the manual visual pass. No other
+suite is added. Total full-suite executions for the whole feature: Story 1.3's
+one, plus these three.
+
+
+---
+
+The one release run: full pnpm test:e2e, determinism, the recorded visual pass across all 16 campaign frames in both themes, the four design-defect checks, and an evidence-based report with real commands and counts.
+
+**Dispatch notes (v6):**
+
+DESIGN LINKS (16 frames in campaign.figcraft): figcraft://node/32, figcraft://node/212, figcraft://node/324, figcraft://node/645, figcraft://node/790, figcraft://node/961, figcraft://node/1141, figcraft://node/1752, figcraft://node/1968, figcraft://node/2068, figcraft://node/2217, figcraft://node/2263, figcraft://node/2360, figcraft://node/2456, figcraft://node/2639, figcraft://node/2737
+Read AGENTS.md, docs/architecture/testing.md, matrix-coverage-map.md, docs/claiming-a-matrix-row.md, design-coverage.md, and epics.md Story 4.2.
+DESIGN LINKS: all 16 campaign frames, nodes 32, 212, 324, 645, 790, 961,
+1141, 1752, 1968, 2068, 2217, 2263, 2360, 2456, 2639, 2737 in _bmad-output/E-Assets/page-designs/campaign.figcraft. Grade at 1440×900 and 390×844, light and dark. Every state implemented from the spec rather than the frame is a restored design omission; name it in the story file.
+THE FOUR DESIGN DEFECTS: 2737's call label follows the contact; mobile reports include Confirmed; frame 212 has no status question; frame 645 has no invite/import control.
+EXACTLY TWO FULL RUNS IN THE WHOLE FEATURE: Story 1.3 (header) and this gate. Determinism runs once at Story 1.2 (harness change) and once here. If you are running the full suite again "to see", stop and run the affected filter instead.
+REPORT REALITY: exact commands, pass counts, revision, baseURL, worker count (1). Never report pnpm test — it runs zero tests and exits 0. Name pre-existing failures (test:airtable-removal 3/30; rows 17/18 and 18 grid-* tests) with git stash evidence. Do not weaken package.json or playwright.config.ts assertions.
+NO PRODUCTION ACTION. Never run deploy:prod, deploy:folk:prod or deploy:gita-life:prod, and never read or modify production secrets or environment config.
+Verify: pnpm test:e2e (the one recorded full run); pnpm test:e2e:determinism (two back-to-back full runs; the second is valid evidence for the recorded run); pnpm test:static; the manual visual pass. Nothing else. Total full-suite executions for the feature: Story 1.3's one, plus these three."""
+verify = "`pnpm test:e2e` is run once, single worker, and the actual pass count is recorded."
+covers = ["R5", "R6", "R7", "R9", "R10", "R11"]
+after = [1]
+hitl = false
+risk = "low"
+v6_key = "4-2-release-gate-full-suite-determinism-and-the-recorded-visual-pass"
+done_checkpoint = true
+design_frames = [32, 212, 324, 645, 790, 961, 1141, 1752, 1968, 2068, 2217, 2263, 2360, 2456, 2639, 2737]

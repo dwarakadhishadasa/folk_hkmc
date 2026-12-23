@@ -12,7 +12,7 @@
  * depending on the wall clock.
  *
  * The definitions themselves are in
- * `_bmad-output/specs/spec-contacts-section/metrics.md`.
+ * `_bmad-output/initiative-folk-hkmc/spec-contacts-section/metrics.md`.
  */
 
 export interface MetricContact {

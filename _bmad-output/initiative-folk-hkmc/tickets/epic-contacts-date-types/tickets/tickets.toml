@@ -1,0 +1,39 @@
+# Written by the v6 to v7 migration. Table order is build order.
+
+[[entry]]
+id = 1
+type = "story"
+title = "Data audit of the three contacts date columns"
+description = "Quantify what is actually stored in date_of_birth, initial_contact and last_contacted_on before anything is altered — total, nulls, exact ISO, valid prefix with trailing content, and values that are not dates at all. Read-only; this is CAP-1 and the gate on the migration."
+verify = "A query reports, per column, the total, the null count, the count matching `YYYY-MM-DD` exactly, the count with a valid prefix but trailing content, and the count that is neither; the report is read and the unconvertible rows are listed by id **before** any `ALTER` runs."
+covers = ["R1"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "1-data-audit-of-the-three-contacts-date-columns"
+done_checkpoint = true
+
+[[entry]]
+id = 2
+type = "story"
+title = "Park last_contacted_on as empty DATE for future use"
+description = "CAP-2, DECIDED 2026-10-10 by Dwaraka: park, not fix. Remove the insert-time write so new rows store NULL, null existing values only after reporting every id (they record creation while the label claims contact), keep the column as DATE for a future feature, and show `never` in manage-favorites-view.tsx:559 until that feature defines the interaction."
+verify = "The insert-time write is either removed and the column updated on each contact interaction, or the column is renamed to record creation; `manage-favorites-view.tsx:559` displays the corrected meaning; the audit and the migration both reflect the decision."
+covers = ["R2"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "2-park-last-contacted-on-as-empty-date-for-future-use"
+
+[[entry]]
+id = 3
+type = "story"
+title = "Migrate the four date columns to DATE and tighten the validator"
+description = "CAP-3, CAP-4 and CAP-5. Convert the columns to DATE in one reversible migration and bring the write paths into agreement with the new type, so what the API accepts is exactly what the column can store. Covers contacts date_of_birth, initial_contact, last_contacted_on AND sessions session_date (Dwaraka 2026-10-11 scope addition). DECIDED 2026-10-10: last_contacted_on ends EMPTY (Dwaraka park decision) — its existing values are nulled after reporting, alongside any other unconvertible values."
+verify = "`date_of_birth`, `initial_contact`, `last_contacted_on` and `session_date` are `DATE`; the cast truncates a valid prefix with trailing content to ten characters; unconvertible values become `NULL` **only after being reported**; the change is one reversible file following the repo's naming convention; `scripts/apply-migrations.mjs` applies it cleanly against the local stack."
+covers = ["R3", "R4", "R5"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "3-migrate-the-four-date-columns-to-date-and-tighten-the-validator"
+plan_checkpoint = true

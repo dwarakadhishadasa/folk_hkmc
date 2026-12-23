@@ -1,0 +1,37 @@
+# Written by the v6 to v7 migration. Table order is build order.
+
+[[entry]]
+id = 1
+type = "story"
+title = "Resolve Airtable Schema Gate DD-1"
+description = "Exact Airtable Base, table, field, linked-record, and interface mappings for Gita Life and FOLK, so that Program Capability Profiles and Airtable adapters can be implemented without guesswork."
+verify = "Base IDs, table IDs, writable fields, read-only lookup fields, linked-record fields, and interface page IDs are documented for both Programs"
+covers = ["R1"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "0-1-resolve-airtable-schema-gate-dd-1"
+
+[[entry]]
+id = 2
+type = "story"
+title = "Resolve Access And Auth Gates DD-3, DD-6, DD-10"
+description = "Revocation threshold, login method, and launch domain decisions recorded, so that auth, stale-sync, redirects, and deployment configuration can be accepted cleanly."
+verify = "the approved revocation stale-sync threshold is recorded in product or architecture configuration guidance"
+covers = ["R1"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "0-2-resolve-access-and-auth-gates-dd-3-dd-6-dd-10"
+
+[[entry]]
+id = 3
+type = "story"
+title = "Resolve Contact Privacy And Retention Gates DD-8, DD-9"
+description = "Staff visibility and retention rules for contact comments, profile details, attendance, invite logs, and staff profile mirrors, so that sensitive data behavior is not invented during implementation."
+verify = "Admin, Preacher, and Volunteer visibility rules are documented for contact comments and profile details"
+covers = ["R1"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "0-3-resolve-contact-privacy-and-retention-gates-dd-8-dd-9"

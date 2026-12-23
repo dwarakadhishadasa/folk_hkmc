@@ -1,0 +1,263 @@
+# Written by the v6 to v7 migration. Table order is build order.
+
+[[entry]]
+id = 1
+type = "story"
+title = "Double-click edit model, blur-commit, and retiring the keyboard openers"
+description = "CAP-10, and the foundation for CAP-7 and CAP-16. A double-click opens a cell editor, a second double-click commits, blur commits, Escape discards, and the `e` / type-to-edit / Space-seeding openers are removed."
+verify = "an editor opens,"
+covers = ["R16", "R7", "R15"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "1-double-click-edit-model-blur-commit-and-retiring-the-keyboard-openers"
+plan_checkpoint = true
+
+[[entry]]
+id = 2
+type = "story"
+title = "Column drag-and-drop, a clean column menu, and a contextual header affordance"
+description = "CAP-13, and CAP-14's structure and affordance. Reordering moves to drag via @dnd-kit/core and the menu control is revealed on hover and focus without ever hiding from touch."
+verify = "it moves to a new position using `@dnd-kit/core`, which supplies pointer, touch AND keyboard sensors,"
+covers = ["R10", "R11", "R19"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "2-column-drag-and-drop-a-clean-column-menu-and-a-contextual-header-affordance"
+plan_checkpoint = true
+
+[[entry]]
+id = 3
+type = "story"
+title = "Type-keyed cell renderers, linked-record labels, and blank-not-dash"
+description = "CAP-3 and CAP-4. Reusable renderers keyed by field type, relationships rendered as labels with a visible unresolved marker, and the em-dash placeholder removed."
+verify = "reusable renderers keyed by field type cover text, select, multiselect, date, number, boolean and linked record, and an operator can tell a column's type from the cell alone,"
+covers = ["R3", "R4"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "3-type-keyed-cell-renderers-linked-record-labels-and-blank-not-dash"
+
+[[entry]]
+id = 4
+type = "story"
+title = "Active-cell state and the cell-metrics contract"
+description = "CAP-11 and CAP-15. Makes the already-shipped active-cell state and the existing 32px/13px metrics an explicit contract, and fixes the density control so its label cannot disagree with what the grid renders."
+verify = "it becomes the active cell, held in React state rather than CSS `:hover`, outlined with a clear but restrained ring of consistent colour and thickness — `inset 0 0 0 1px` royal blue (UX-DR6),"
+covers = ["R8", "R14"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "4-active-cell-state-and-the-cell-metrics-contract"
+
+[[entry]]
+id = 5
+type = "story"
+title = "One scroll container, and a surface that does not clip"
+description = "CAP-2. The grid fills the space it is given instead of asserting max-h-[70vh], which is the cause of the clipped final column and the nested scrollbar."
+verify = "it fills the space it is given rather than asserting `max-h-[70vh]`, which `grid.tsx:849` applies and which is the cause of BOTH symptoms FR2 names — the clipped final column and the nested scrollbar,"
+covers = ["R2"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "5-one-scroll-container-and-a-surface-that-does-not-clip"
+plan_checkpoint = true
+
+[[entry]]
+id = 6
+type = "story"
+title = "The filter conditions popover with per-field-type operators"
+description = "CAP-12, and CAP-14's fourth menu item. A POPOVER anchored under the toolbar's filter control holds a list of Field/operator/value conditions joined by one all-or-nothing connective, where the operator list and value control both depend on the field's type. Replaces the per-column filter popover."
+verify = "a POPOVER anchored BELOW the toolbar holds the conditions — not an inline bar and not a modal. OQ-18 was reversed three times and this is the accepted answer,"
+covers = ["R9", "R11"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "6-the-filter-conditions-popover-with-per-field-type-operators"
+
+[[entry]]
+id = 7
+type = "story"
+title = "Toolbar compaction, Hide fields, contextual bulk actions, and the Sort control"
+description = "CAP-6, CAP-17 and CAP-18. One compact band carrying search, a filter control that is also the active-state indicator, a Hide fields control, a global Sort control, record creation, and visible result and selection counts — with the bulk bar appearing only on selection. There is NO view label and NO view dropdown (OQ-1, resolved twice)."
+verify = "it is ONE band carrying, in order: scoped search, the filter control, Sort, Hide fields, the visible/total count, and New contact,"
+covers = ["R6", "R17", "R18"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "7-toolbar-compaction-hide-fields-contextual-bulk-actions-and-the-sort-control"
+
+[[entry]]
+id = 8
+type = "story"
+title = "Page header, navigation, and scope"
+description = """
+CAP-1. Title and metadata form one unit, the scope indicator aligns to that unit, the active tab is unmistakable, and the header loses vertical height without cramping the tab row.
+
+**FRs:** FR1 — Page header, navigation, and scope
+
+As a program coordinator,
+I want to know at a glance which section I am in and whose records I am looking at,
+So that I never act on the wrong scope.
+
+**Acceptance Criteria:**
+
+**Given** `/manage`,
+**When** the page header renders,
+**Then** the title and its metadata — staff name, contact count, location count — form ONE optical
+unit, the scope indicator aligning to that unit's baseline rather than to the bottom of a separate
+column.
+
+**Given** the tab strip,
+**When** it renders,
+**Then** all five tabs are preserved in order as `MANAGE_VIEWS`, and the active one is unmistakable
+via weight plus the existing `--program-primary` token — never a new colour,
+**And** the header block loses vertical height without cramping the tab row.
+
+**Given** the scope toggle links,
+**When** they are hovered,
+**Then** `hover:bg-black/5` at `manage-portal.tsx:84` and `:92` is replaced with
+`hover:bg-foreground/5`, because black/5 is invisible on the dark surface,
+**And** `--program-primary` headers are left alone: `text-white` on a fixed dark brand colour is
+correct in both themes.
+
+CAP-1. Title and metadata form one unit, the scope indicator aligns to that unit, the active tab is unmistakable, and the header loses vertical height without cramping the tab row.
+
+**Dispatch notes (v6):**
+
+Read SPEC.md CAP-1, surface-and-toolbar.md section CAP-1, existing-state.md, and epics.md Story 3.4. This story is NEW in this reconciliation: CAP-1 had ZERO mentions across all eight stories of the previous breakdown, so the whole page-header redesign had no owner.
+manage-portal.tsx:58-141 is the whole header. The problems are spatial, not aesthetic: space-y-6 between header, scope notice, tab list and content; text-2xl sm:text-3xl bold Poppins for the title; a metadata line in plain text-sm; and the scope indicator in a separate `flex-col sm:items-end` block that lands in a different optical row from the title.
+TITLE AND METADATA ARE ONE UNIT. Title, then the scope line — staff name, contact count, location count — tight beneath it. The count is metadata about the PAGE, so it belongs with the page's name, not floating in the body. The scope indicator aligns to that unit's baseline, not to the bottom of a separate column. One block, one alignment.
+THE ACTIVE TAB MUST BE UNMISTAKABLE. Today TabsTrigger inherits shadcn's default active state, which is a subtle background. A tab strip where the active item must be inferred is a navigation failure. Use weight plus the existing --program-primary brand token — never a new colour.
+TIGHTEN space-y-6 without cramping. The tab list has `h-auto … flex-wrap` and the content follows at gap-4; the slack is in the header block above it. Five tabs are preserved in order, as MANAGE_VIEWS.
+ONE TOKEN FIX: the hover:bg-black/5 on the scope toggle links (manage-portal.tsx:84, :92) is invisible on a dark surface. hover:bg- foreground/5 resolves in both. It is a one-token fix inside a file this story already touches.
+LEAVE --program-primary HEADERS ALONE: text-white on a fixed dark brand colour is correct in both themes.
+Verify: pnpm typecheck:workspace, pnpm lint, pnpm guardrails, pnpm test:e2e.
+APPROVED COMPOSITION: Visual-Design/contacts-toolbar-stitch-v1-corrected.html Page header, tab row and scope indicator. Read visual-design.md (a companion, and the binding) plus the Visual Design section of SPEC.md for the artifact index."""
+verify = "the title and its metadata — staff name, contact count, location count — form ONE optical unit, the scope indicator aligning to that unit's baseline rather than to the bottom of a separate column."
+covers = ["R1"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "8-page-header-navigation-and-scope"
+
+[[entry]]
+id = 10
+type = "story"
+title = "Interaction boundaries, accessibility, and the recorded visual pass"
+description = """
+CAP-16, CAP-8 and CAP-9. Verifies the seven interaction boundaries hold together, that every control is labelled and keyboard-reachable, and that scope preservation still passes after all nine stories.
+
+**FRs:** FR16, FR17, FR18 — Interaction boundaries, accessibility, and the recorded visual pass
+
+As a program coordinator,
+I want every control labelled, reachable without a mouse, and every gesture to do exactly one thing,
+So that the grid is trustworthy whatever I use to drive it.
+
+**Acceptance Criteria:**
+
+**Given** the seven interaction boundaries,
+**When** each is exercised,
+**Then** a checkbox click activates no edit; a read-only field never enters edit mode; a single cell
+click preserves row navigation; and keyboard propagation is stopped only where a specific key would
+otherwise be swallowed (`isGuardedTarget`),
+**And** a dropdown or popover interaction never triggers a double-click edit — the NEW risk, because
+with double-click as the only opener a double-click landing on a select editor's popover could open
+the editor AND fire the cell's handler, so the cell's handler must check the event target is not
+inside `[data-grid-editor]`.
+
+**Given** this story's boundary list,
+**When** it is read,
+**Then** it asserts nothing about a record panel, a per-row open affordance, or prev/next navigation —
+CAP-5 was withdrawn on 2026-10-12 and no such surface exists,
+**And** no boundary is reinstated to satisfy a clause from an older version of this story.
+
+**Given** the whole grid,
+**When** it is operated with a keyboard alone,
+**Then** every interactive element has an accessible name, focus is visible throughout, contrast and
+hit targets are adequate, and it remains usable at 1024px (NFR16).
+
+**Given** the drag affordance built in Epic 3,
+**When** the recorded visual pass runs,
+**Then** its `ring-1 ring-inset ring-ring/50` focus ring is explicitly accepted or corrected against
+the 2px in UX-DR7, and the decision is written down (UX-DR22).
+
+**Given** appearance cannot be asserted by the suite,
+**When** the manual pass runs,
+**Then** hover, active, editing and selected are graded **by eye** at 1440×900 and 1024×768, in light
+and in whatever theme exists, and the result is recorded in this story file (UX-DR23),
+**And** `ThemeProvider` is NOT mounted — it is installed and unmounted, owned by story 6 of
+`spec-grid-keyboard-editors-and-theme` (AR13).
+
+**Given** the preservation greps,
+**When** they run,
+**Then** `grep -rn "dark:" components/grid/` returns 0, the raw-hex / `rgb(` / `white` / `black` grep
+returns 0, and there is no `Manage*` or `/api/manage` vocabulary under `components/grid/` (NFR3, NFR8),
+**And** every `data-grid-*` attribute documented at `e2e/fixtures/manage-grid.ts` still exists and
+still means what that file says — including `data-grid-delete-row` and `data-grid-delete-report`
+(NFR14).
+
+**Given** FR16 — delete stays and is only an icon,
+**When** this audit runs,
+**Then** it confirms `GridRowDeleteControl` is still nothing but a 24px ghost button carrying `Trash2`
+at 14px in `--destructive`, with `aria-label="Delete <name>"`, disabled while deleting, behind a
+confirmation — and that nobody has "improved" it with a label or a text button,
+**And** it confirms `GridRowAddControl` and `data-grid-add-record` remain separate and unaffected.
+
+**Given** the authorization model,
+**When** every write path is audited,
+**Then** each still goes through `lib/manage/api-handlers.ts` with `getStaffContext` + `requireRole`,
+validated against `MANAGE_CONTACT_PATCH_KEYS`, with no component talking to Supabase directly and no
+new authorization logic (NFR5).
+
+**Given** the palette,
+**When** the grid renders,
+**Then** there are NO per-option coloured pills — no eleven pastel hues, no stable-hash palette.
+Revisiting them requires an explicit `data-*` assertion surface and a decision on whether tone belongs
+to the option (a payload change across four files) or to the field.
+
+**Given** the retired keyboard openers,
+**When** the suite is green,
+**Then** `e`, type-to-edit and Space-seeding are STILL GONE. If any has been quietly restored, that is
+reported rather than shipped as a passing suite testing something nobody intended to keep.
+
+**Given** the 19-row matrix,
+**When** the full suite runs,
+**Then** every row is still `Covered`, or a retired row's reason is recorded in
+`matrix-coverage-map.md` in the same commit (NFR13),
+**And** `apps/folk` and `apps/gita-life` are mirrored, verified with `md5sum` on the files meant to
+match (NFR6).
+
+**Given** verification is run,
+**When** the full suite executes,
+**Then** `pnpm test:static` and the FULL `pnpm test:e2e` are green — one runner at a time, 5–7
+minutes, because a shared component changed and this is the pre-PR gate (NFR2, AR10),
+**And** `pnpm test` is never reported as a passing run,
+**And** the known pre-existing `pnpm test:airtable-removal` failure of 3 of 30 checks is confirmed with
+`git stash` and reported as pre-existing rather than suppressed by editing the gate (AR14),
+**And** no deliberately broken spec is left in `e2e/specs/` — failures are generated into a temp dir
+and removed in a `finally` (AR15).
+
+CAP-16, CAP-8 and CAP-9. Verifies the seven interaction boundaries hold together, that every control is labelled and keyboard-reachable, and that scope preservation still passes after all nine stories.
+
+**Dispatch notes (v6):**
+
+Read SPEC.md CAP-8, CAP-9 and CAP-16, surface-and-toolbar.md, the "What must survive this work" list at the end of that file, and epics.md Story 4.1. This is the closing gate, not new feature work.
+THE BOUNDARIES TO PROVE, each with the mechanism already in the source: a checkbox click activates no edit (stopPropagation); a dropdown or popover interaction never triggers a double-click edit — THE NEW RISK, because with double-click as the only opener a double-click landing on a select editor's popover could open the editor AND fire the cell's handler, so the cell's handler must check the event target is not inside [data-grid-editor]; a read-only field never enters edit mode (openEditor's editable guard); a single cell click preserves row navigation; keyboard propagation is stopped only where a key would be swallowed (isGuardedTarget). NOTE ON WHAT IS NOT HERE: there is no record panel, no per-row open affordance and no prev/next. CAP-5 was withdrawn on 2026-10-12, so no boundary is asserted against a panel and there is no row-level handler to guard. Do not reinstate one to satisfy a clause in an older version of this story.
+THE THIRTEEN-ITEM TEST LIST from the brief maps across these stories. Everything is asserted except item 9, visual distinctness of hover / active / editing / selected, which the suite CANNOT check: banning shadows and stripes is exactly the CSS a spec would have to hardcode, and hardcoded values fail the first time someone tunes a token for dark-mode legibility. Record a manual pass at 1440x900 and 1024x768, in light and in whatever theme exists, in this story file.
+PRESERVATION GATES, all of which must still hold: grep -rn "dark:" components/grid/ is 0; the raw-hex / rgb( / white / black grep is 0; no Manage* or /api/manage vocabulary under components/grid/; every data-grid-* attribute in e2e/fixtures/manage-grid.ts still present and still meaning what that file documents; all 19 matrix rows still Covered, or each retired row's reason recorded in matrix-coverage-map.md in the same commit; apps/ folk and apps/gita-life mirrored with md5sum on the files meant to match; pnpm typecheck:workspace, pnpm lint, pnpm guardrails and pnpm test:e2e green.
+ALSO AUDIT, because no story owns them on its own: every write still goes through lib/manage/api-handlers.ts with getStaffContext + requireRole, validated against MANAGE_CONTACT_PATCH_KEYS, with no component talking to Supabase directly and no new authorization logic; and there are NO per- option coloured pills — no eleven pastel hues, no stable-hash palette. Revisiting pills requires an explicit data-* assertion surface and a decision on whether tone belongs to the option or the field.
+Also confirm the non-regression rule: `e`, type-to-edit and Space-seeding STAY GONE. If story 1's behaviour has been quietly restored, say so rather than shipping a green suite that tests something nobody intended to keep.
+Do NOT mount ThemeProvider — story 6 of spec-grid-keyboard-editors-and- theme owns the theme and is unstarted. Never commit a deliberately broken spec to e2e/specs/; generate failures into a temp dir and remove them in a finally. One e2e runner at a time: every spec shares one seeded database and concurrent runs corrupt each other's fixtures. Read SPEC.md's "Visual Design" section for the artifact index. APPROVED COMPOSITION: Visual-Design/contacts-toolbar-stitch-v1-corrected.html The surfaces to grade during the recorded visual pass at 1440x900 and 1024x768. Read visual-design.md (a companion, and the binding) plus the Visual Design section of SPEC.md for the artifact index.
+APPROVED COMPOSITION (grid states): Visual-Design/contacts-grid-states-v1.html
+  The six panels ARE the state distinctions CAP-16 names, which no assertion
+  can check. They are graded by eye at 1440x900 and 1024x768.
+  Read visual-design.md (a companion, and the binding) plus the Visual
+Design section of SPEC.md for the artifact index."""
+verify = "a checkbox click activates no edit; a read-only field never enters edit mode; a single cell click preserves row navigation; and keyboard propagation is stopped only where a specific key would otherwise be swallowed (`isGuardedTarget`),"
+covers = ["R15", "R12", "R13"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "10-interaction-boundaries-accessibility-and-the-recorded-visual-pass"
+done_checkpoint = true

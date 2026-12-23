@@ -1,0 +1,40 @@
+# Written by the v6 to v7 migration. Table order is build order.
+
+[[entry]]
+id = 1
+type = "story"
+title = "Desktop reports — funnel, outcome mix, leaderboard, activity"
+description = "The desktop reports screen rendering campaign_progress: four-bucket funnel plus Confirmed, Never attempted distinct, outcome mix by status_group, leaderboard with the no-quality disclaimer, recent activity, and scoped numbers."
+verify = "the funnel shows Assigned, Attempted, Reached, Confirmed and Never attempted, with Never attempted visually distinct as designed."
+covers = ["R1", "R2", "R3", "R4", "R5"]
+after = ["19.9", "20.6"]
+hitl = false
+risk = "low"
+v6_key = "3-1-desktop-reports-funnel-outcome-mix-leaderboard-activity"
+design_frames = [790, 1141]
+
+[[entry]]
+id = 2
+type = "story"
+title = "CSV export of the same numbers"
+description = "A scoped CSV export that reads campaign_progress with the same arguments as the screen, includes no unfillable column, pages at 1,000+ rows and fails loudly, and is reachable from phone and desktop."
+verify = "the file contains the funnel, outcome mix, caller rollup and activity rows shown on screen"
+covers = ["R2", "R3", "R4"]
+after = [1]
+hitl = false
+risk = "low"
+v6_key = "3-2-csv-export-of-the-same-numbers"
+design_frames = [790, 1968]
+
+[[entry]]
+id = 3
+type = "story"
+title = "Mobile reports — funnel with Confirmed, reduced-view statement"
+description = "The phone reports screen adds Confirmed to the funnel and states that outcome mix and recent activity are desktop detail; scoped leaderboard; no clipping; token-driven dark parity."
+verify = "it shows Assigned, Attempted, Reached, Confirmed and Never attempted, plus Export CSV."
+covers = ["R3", "R5", "R6"]
+after = [1]
+hitl = false
+risk = "low"
+v6_key = "3-3-mobile-reports-funnel-with-confirmed-reduced-view-statement"
+design_frames = [1968, 2068]

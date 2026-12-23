@@ -1,0 +1,451 @@
+# Written by the v6 to v7 migration. Table order is build order.
+
+[[entry]]
+id = 1
+type = "story"
+title = "The caller queue, the call card, and contact history"
+description = """
+The caller-scoped queue payload, deterministic order, the call card with campaign context, progress, phone + Copy, the Queue drawer with current/next and jump, and the last-N cross-campaign contact history.
+
+As a caller,
+I want my own queue and a call card that keeps the current contact and their history on screen,
+So that I always know who I am calling and what was said last time.
+
+**Requirements:** FR1, FR2, FR3, FR4, FR25, FR26, FR27, FR33, FR44 (caller) · AD-1, AD-7, AD-9, AD-16 · UX-DR2, UX-DR3, UX-DR5, UX-DR6, UX-DR11, UX-DR14, UX-DR15, UX-DR31 · NFR7
+
+**Design:** [`figcraft://node/2263`](figcraft://node/2263) (call card: campaign
+context, progress, Queue entry, phone + Copy, Previous history, `Call Priya`),
+[`figcraft://node/2737`](figcraft://node/2737) (second card state; **known
+defect:** the button label must follow the current contact),
+[`figcraft://node/2360`](figcraft://node/2360) (queue list, `showing 12 of 487`,
+session counts, `← you`, tap-to-jump).
+**Design contract:** phone-first; a wide viewport gets the same session or an
+explicit open-on-phone state, never a desktop rail (UX-DR15, UX-DR31).
+
+**Acceptance Criteria:**
+
+**Given** an active caller with `PENDING` assignments on `ACTIVE` campaigns
+**When** they open `/campaigns/assignments`
+**Then** the queue contains only their own assignments, program-scoped, ordered deterministically by campaign date, campaign, `sort_order`, then assignment id.
+
+**Given** no assignments
+**Then** an actionable empty state explains that no contacts are assigned and what to ask for — not a screen of zeroes.
+
+**Given** the call card
+**Then** it shows the campaign context, progress, contact name, phone, `Copy`, a `Queue` entry and one primary `Call <name>` action
+**And** the label follows the current contact, not frame 2737's stuck `Call Priya`.
+
+**Given** the call action
+**Then** the number is copied to the clipboard before `tel:` opens
+**And** an empty phone number produces a visible failure and does not advance the session.
+
+**Given** the history panel
+**Then** it shows the last N prior calls for this contact across campaigns in the program, read-only, directly above the call button
+**And** the payload contains no other contact's history and no general contacts read.
+
+**Given** the `Queue` entry
+**Then** the queue opens over the card, marks the current row `← you`, shows the next row immediately below, allows any row to be tapped to jump, and reports an honest `Showing X of Y` from a virtualised window.
+
+**Given** another caller's assignment id
+**Then** the response is `404` with no payload (denial-sweep row).
+
+**Test scope:** `pnpm test:static`; `pnpm test:e2e campaign-queue`. Do **not**
+re-test `tel:`/clipboard behaviour in a second spec; story 2.2 owns pacing and
+controls.
+
+---
+
+The caller-scoped queue payload, deterministic order, the call card with campaign context, progress, phone + Copy, the Queue drawer with current/next and jump, and the last-N cross-campaign contact history.
+
+**Dispatch notes (v6):**
+
+DESIGN LINKS (3 frames in campaign.figcraft): figcraft://node/2263, figcraft://node/2360, figcraft://node/2737
+Read SPEC.md CAP-1/CAP-6, ARCHITECTURE-SPINE.md AD-1, AD-7, AD-9, AD-16, calling-mechanism.md, ux-flows.md §2, §3 and §9, and epics.md Story 2.1.
+DESIGN: frame 2263 is the call card, frame 2360 is the queue, frame 2737 is a second card state. Frame 2737 HAS A KNOWN DEFECT: the primary button still says "Call Priya" while showing Sanjay K. The label must follow the current contact (UX-DR31). Do not copy the defect.
+THE QUEUE IS CALLER-GRAIN. Only PENDING assignments on ACTIVE campaigns, program-scoped, resolved through dialer_assignments → dialer_callers by caller_id, user_id and program_id. Order deterministically by campaign date, campaign, sort_order, assignment id. Another caller's id is 404 with no payload — add the denial-sweep row in this commit.
+PHONE-FIRST. The card is full width; the Queue opens over it as a full-screen drawer/list with the current row marked "← you", the next row directly below, and every row tappable. It is a virtualised window with an honest "Showing X of Y"; a 300–500 row queue must not jank. A wide viewport gets the same phone-first session or an explicit open-on-phone state — no desktop rail.
+CALL: copy the number first, then tel:. An empty phone number is a visible failure, never silence. The history panel is read-only, contact-scoped across campaigns, last N, directly above the call button. Never ship a general contacts read to the browser.
+Verify: pnpm test:static; pnpm test:e2e campaign-queue. Do NOT re-test the pacing controls; Story 2.2 owns them."""
+verify = "the queue contains only their own assignments, program-scoped, ordered deterministically by campaign date, campaign, `sort_order`, then assignment id."
+covers = ["R1", "R2", "R3", "R4", "R6", "R7", "R8", "R14", "R22"]
+after = ["19.9"]
+hitl = false
+risk = "low"
+v6_key = "2-1-the-caller-queue-the-call-card-and-contact-history"
+design_frames = [2263, 2360, 2737]
+
+[[entry]]
+id = 2
+type = "story"
+title = "Pacing, Skip, Pause, campaign switch, single tab, and resume"
+description = """
+Date.now-derived gap countdown gating the call button, Skip writing SKIPPED, Pause as a normal state, the awaited campaign-switch notice, the BroadcastChannel/localStorage second-tab lock, and reload recovery.
+
+As a caller,
+I want a gap that cannot drift, controls that cannot wedge the session, and my place restored after a reload,
+So that a call never starts late, skips never lose a contact, and a lost tab does not lose my place.
+
+**Requirements:** FR28, FR29, FR31, FR32, FR39 (base) · AD-9, AD-12 · UX-DR3, UX-DR4, UX-DR8, UX-DR19, UX-DR20, UX-DR25, UX-DR27
+
+**Design:** [`figcraft://node/2263`](figcraft://node/2263) and
+[`figcraft://node/2360`](figcraft://node/2360) are the base card and queue.
+**Design omissions to implement:** Skip and Pause in the card header (UX-DR19),
+the visible gap countdown (UX-DR20), the awaited campaign-switch notice
+(UX-DR8), resume after tab loss (UX-DR25), and the cross-tab refusal (UX-DR27).
+
+**Acceptance Criteria:**
+
+**Given** a campaign gap of 5–300 seconds
+**Then** the countdown is derived from `Date.now()` against a target timestamp, not a decrementing counter
+**And** it survives a backgrounded tab, gates the call button rather than navigation, and is visible
+**And** a value outside the presets still renders as the current value.
+
+**Given** `Pause`
+**Then** the session reads as paused without error colouring, the call button is unavailable, and `Resume` restores the same card and the in-flight draft.
+
+**Given** `Skip`
+**Then** the assignment is written as `SKIPPED`, the last-row case is bounded and does not crash, and the next card opens
+**And** skipping never drops the contact without a written state.
+
+**Given** the next assignment belongs to another campaign
+**Then** the finished campaign's page names it, and it opens only when the caller taps it.
+
+**Given** a second tab on the same queue
+**Then** a `BroadcastChannel` lock with a `localStorage` fallback refuses it loudly
+**And** `unique (assignment_id, attempt)` remains the database guarantee.
+
+**Given** a reload or tab loss
+**Then** `/campaigns/assignments?campaign=<id>` plus a re-fetch restores the same contact and the in-flight draft.
+
+**Given** a 300–500 contact queue
+**Then** advancing renders a bounded window with no measurable jank.
+
+**Given** a campaign that is not `ACTIVE`
+**Then** Skip returns a terminal `409` and no state changes.
+
+**Test scope:** `pnpm test:static`; `pnpm test:e2e campaign-session`. Do **not**
+run `theme-switch` or `grid-*`; nothing shared changed.
+
+---
+
+Date.now-derived gap countdown gating the call button, Skip writing SKIPPED, Pause as a normal state, the awaited campaign-switch notice, the BroadcastChannel/localStorage second-tab lock, and reload recovery.
+
+**Dispatch notes (v6):**
+
+DESIGN LINKS (2 frames in campaign.figcraft): figcraft://node/2263, figcraft://node/2360
+Read SPEC.md CAP-6, ARCHITECTURE-SPINE.md AD-9, AD-12, calling-mechanism.md §The gap timer, ux-flows.md §3, §4, §5, and epics.md Story 2.2.
+THE FRAMES SHOW NEITHER CONTROL. Frames 2263/2360 have no Skip, no Pause, no countdown and no switch notice. They are required design omissions (UX-DR4, UX-DR8, UX-DR19, UX-DR20), not optional polish.
+THE GAP MUST NOT DRIFT. Derive it from Date.now() against a target timestamp, never a decrementing counter. The tab is backgrounded for the whole call, so throttling is the normal case. The gap gates the CALL BUTTON, not navigation: the next card is readable immediately. Presets 5/10/20/30/60, default 20, range 5–300; an off-preset value still renders as current.
+SKIP WRITES. SKIPPED is a real assignment state here. Bound the last row; the source app crashed there. Skip must never drop a contact silently. Pause is a normal state and must not look like an error (no red error dot).
+SUPERSEDED 2026-12-23 by ux-flows.md §5: no notice, the caller opens the next campaign. THE SWITCH NOTICE IS AWAITED. It names the incoming campaign and date, pauses the gap, and blocks the next call until dismissed. The source fired it without await and dialled mid-fade.
+ONE SESSION: unique (assignment_id, attempt) is the database guarantee; a BroadcastChannel lock with a localStorage fallback is the courtesy. Refuse the second tab loudly.
+RESUME: /campaigns/assignments?campaign=<id> plus a re-fetch restores the same contact and in-flight draft. Do not keep the queue only in memory.
+Verify: pnpm test:static; pnpm test:e2e campaign-session. Do NOT run theme-switch or grid-*."""
+verify = "the countdown is derived from `Date.now()` against a target timestamp, not a decrementing counter"
+covers = ["R9", "R10", "R12", "R13", "R20"]
+after = [1]
+hitl = false
+risk = "low"
+v6_key = "2-2-pacing-skip-pause-campaign-switch-single-tab-and-resume"
+design_frames = [2263, 2360]
+
+[[entry]]
+id = 3
+type = "story"
+title = "The disposition screen and the one-transaction save"
+description = """
+The 13-chip disposition screen with notes always and the campaign survey only when reached; the second migration adding dialer_survey_responses; the service-role-only, SECURITY INVOKER, idempotent record_call_disposition.
+
+As a caller,
+I want to record one status, notes, and — only when we talked — the campaign survey, and commit with one action,
+So that every outcome is stored whole and a retry can never half-save it.
+
+**Requirements:** FR8 (enforcement), FR34, FR35 · AD-4, AD-6, AD-12 · UX-DR1, UX-DR12, UX-DR16, UX-DR21 · NFR8, NFR12
+
+**Design:** [`figcraft://node/2456`](figcraft://node/2456) (`How did it go?`,
+required Status chips, Notes, `Save & continue`).
+**Design omission:** the campaign survey below Status, conditional on a reached
+call (UX-DR21). The 13 chips are the stored model (UX-DR16).
+
+**Acceptance Criteria:**
+
+**Given** the disposition screen
+**Then** it is a dedicated screen with the 13 chips exactly as frame 2456 (including `Not interested — do not call again`), Notes always rendered, and one `Save & continue`.
+
+**Given** the selected status groups to `NOT_REACHABLE` or `WRONG_NUMBER`
+**Then** the campaign survey is hidden and notes remain
+**And** for any other group the survey renders.
+
+**Given** an `is_required` question with no answer
+**When** save is attempted
+**Then** the RPC rejects with a named validation error and no row is written.
+
+**Given** a choice question with zero options
+**Then** the RPC rejects it.
+
+**Given** `Save & continue`
+**Then** `record_call_disposition` writes the call log (with `dial_phone` snapshotted from the contact at save time), the survey responses and the assignment status in one transaction.
+
+**Given** a replay of the same `(assignment_id, attempt)` with the same payload
+**Then** it returns `200` and the stored row
+**And** a different payload for that attempt returns `409` and changes nothing
+**And** neither path returns `500`.
+
+**Given** `attempt`
+**Then** it is supplied by the queue payload and accepted only as the next attempt or an existing attempt owned by the same caller; the RPC never invents it.
+
+**Given** the caller id appears in the request body
+**Then** it is ignored; `getStaffContext()` is the only source.
+
+**Given** an inactive caller
+**Then** the transaction refuses and writes no row.
+
+**Given** this story's migration
+**Then** `dialer_survey_responses` exists with `unique (call_log_id, question_id)`, its RLS row is added to the matrix, and `lib/supabase/types.ts` is regenerated.
+
+**Test scope:** `pnpm test:static`; `pnpm test:e2e campaign-disposition`. The
+spec may use `page.route` to hold the PATCH open; release it before `unroute`,
+per `matrix-coverage-map.md`'s teardown lesson.
+
+**Split point if this exceeds one context:** (a) the screen and conditional
+survey, then (b) the migration, RPC and idempotency. The screen can render
+against a stub handler; do not split the RPC across stories.
+
+---
+
+The 13-chip disposition screen with notes always and the campaign survey only when reached; the second migration adding dialer_survey_responses; the service-role-only, SECURITY INVOKER, idempotent record_call_disposition.
+
+**Dispatch notes (v6):**
+
+DESIGN LINKS (1 frame in campaign.figcraft): figcraft://node/2456
+Read SPEC.md CAP-7 and the disposition constraints, ARCHITECTURE-SPINE.md AD-4, AD-6, AD-12, data-model.md record_call_disposition and dialer_survey_responses, ux-flows.md §1, §3, §10, and epics.md Story 2.3.
+DESIGN: frame 2456 is "How did it go?" with the 13 Status chips, Notes and "Save & continue". The survey below Status is a required omission (UX-DR21). The chips ARE the stored model (UX-DR16): copy the labels exactly, including "Not interested — do not call again".
+SURVEY IS CONDITIONAL. It renders only when the selected group is not NOT_REACHABLE and not WRONG_NUMBER. Notes always render. An is_required answer is enforced by the RPC, or the marker is not rendered.
+ONE TRANSACTION, OR NOTHING. record_call_disposition is SECURITY INVOKER, search_path pinned, EXECUTE revoked from PUBLIC/anon/authenticated and granted to service_role only. It re-reads the assignment, refuses an inactive caller, snapshots dial_phone from contacts, writes the call log, its responses and the assignment status together. Idempotent on (assignment_id, attempt): same payload 200 with the stored row, different payload 409 changing nothing, never 500.
+ATTEMPT IS SUPPLIED, NOT INVENTED. Accept only the next attempt or an existing attempt owned by the same caller. called_at is insert-only. The caller id is getStaffContext(), never the payload.
+THIS IS THE SECOND MIGRATION: dialer_survey_responses with unique (call_log_id, question_id), its RLS matrix row, regenerated types.
+Verify: pnpm test:static; pnpm test:e2e campaign-disposition. If a spec holds the PATCH open with page.route, await the release before unroute — unrouting a parked request resumes it and the later continue throws "Route is already handled!" inside the finally."""
+verify = "it is a dedicated screen with the 13 chips exactly as frame 2456 (including `Not interested — do not call again`), Notes always rendered, and one `Save & continue`."
+covers = ["R5", "R15", "R16"]
+after = [2]
+hitl = false
+risk = "low"
+v6_key = "2-3-the-disposition-screen-and-the-one-transaction-save"
+plan_checkpoint = true
+design_frames = [2456]
+
+[[entry]]
+id = 4
+type = "story"
+title = "Save receipts, failure states, and named refusals"
+description = """
+Persistent Saving/Saved/Queued/Save failed receipt, answers kept on failure, and named blocking states for deactivated caller, reassigned assignment, cancelled campaign, second tab, and the Assistant wrong-number help.
+
+As a caller,
+I want to see exactly what happened to my save and why a save was refused,
+So that I never believe an answer was stored when it was not, and never lose it when it was refused.
+
+**Requirements:** FR36, FR37, FR39, FR46, FR47 · AD-7, AD-10 · UX-DR22, UX-DR27, UX-DR28 · NFR14
+
+**Design:** [`figcraft://node/2456`](figcraft://node/2456) is the base screen;
+the receipt and refusal states are **design omissions** (UX-DR22, UX-DR27,
+UX-DR28).
+**Design contract:** the receipt is persistent on the screen; it is not a toast.
+
+**Acceptance Criteria:**
+
+**Given** a save in flight
+**Then** `Saving…` is visible; on success `Saved HH:MM` persists on the screen.
+
+**Given** a network gap
+**Then** the receipt reads `Queued — will send` and it is treated as a success state, never `Save failed`.
+
+**Given** a rejected or failed write
+**Then** `Save failed — session paused` is loud, the session pauses, and every answer remains editable and retryable.
+
+**Given** a deactivated caller
+**Then** the refusal is named (`Caller deactivated`), the session pauses, and answers are kept.
+
+**Given** a reassigned assignment
+**Then** the refusal is named (`Assignment reassigned`), the session pauses, and answers are kept.
+
+**Given** a cancelled campaign
+**Then** the refusal is named and the session pauses.
+
+**Given** a second tab
+**Then** the refusal is named, not a generic save failure.
+
+**Given** an Assistant who cannot correct a wrong number
+**Then** the screen says `Ask an Admin or Preacher` and offers no `/manage` link that would fail.
+
+**Given** any refusal
+**Then** no answer is discarded.
+
+**Test scope:** `pnpm test:static`; `pnpm test:e2e campaign-receipts`. Do **not**
+re-test the offline queue; story 2.5 owns it.
+
+---
+
+Persistent Saving/Saved/Queued/Save failed receipt, answers kept on failure, and named blocking states for deactivated caller, reassigned assignment, cancelled campaign, second tab, and the Assistant wrong-number help.
+
+**Dispatch notes (v6):**
+
+DESIGN LINKS (1 frame in campaign.figcraft): figcraft://node/2456
+Read SPEC.md CAP-7/CAP-9, ARCHITECTURE-SPINE.md AD-7, AD-10, architecture.md §5, ux-flows.md §1, §8, §11, and epics.md Story 2.4.
+THE RECEIPT IS NOT A TOAST. It is persistent on the disposition screen: Saving…, Saved 12:04, Queued — will send, Save failed — session paused. A disappearing toast is not a guarantee a caller can trust mid-conversation.
+QUEUED IS SUCCESS. A network gap must never render Save failed. A rejected or failed write is loud, pauses the session, and keeps every answer editable/retryable.
+REFUSALS ARE NAMED, NOT GENERIC. Cross-tab, deactivated caller, reassigned assignment and cancelled campaign each get their own blocking message. The session pauses and answers are kept. The denial sweep needs the inactive caller row in Story 4.1; make the state reachable here.
+WRONG-NUMBER HELP: an Assistant who cannot edit a contact sees "Ask an Admin or Preacher", not a /manage link that fails. That is UX-DR28/FR46.
+Frames 2456 is the only design for this screen; the receipt and refusal states are required omissions, not a descope.
+Verify: pnpm test:static; pnpm test:e2e campaign-receipts. Do NOT re-test the offline queue; Story 2.5 owns it."""
+verify = "`Saving…` is visible; on success `Saved HH:MM` persists on the screen."
+covers = ["R17", "R18", "R20", "R23", "R24"]
+after = [3]
+hitl = false
+risk = "low"
+v6_key = "2-4-save-receipts-failure-states-and-named-refusals"
+design_frames = [2456]
+
+[[entry]]
+id = 5
+type = "story"
+title = "Offline disposition queue and draft recovery"
+description = """
+The disposition path in sw.js Background Sync, the 202 queued contract, drain on ok||409, the localStorage draft keyed by assignment/attempt, and surfacing an unsaved draft next session.
+
+As a caller,
+I want a disposition saved offline to survive a killed tab and replay exactly once, and a permanently refused replay to drain,
+So that a dead zone or a closed tab does not lose the call I just made.
+
+**Requirements:** FR37 (queued), FR38, FR43 (queued not counted) · AD-10 · UX-DR25, UX-DR26 · NFR10
+
+**Design:** [`figcraft://node/2456`](figcraft://node/2456) is the base screen;
+`Queued — will send` and the unsaved-draft recovery are **design omissions**
+(UX-DR26, UX-DR25).
+
+**Acceptance Criteria:**
+
+**Given** a network gap during save
+**Then** `/api/dialer/caller/disposition` returns the existing `202 {success:false, queued:true, message}` contract and the receipt says `Queued — will send`.
+
+**Given** the root `public/sw.js`
+**Then** the disposition path is in `QUEUED_POST_PATHS` and `/campaigns` is in `NETWORK_ONLY_PATH_PREFIXES`
+**And** no other dialer path is queued.
+
+**Given** reconnect
+**Then** the queue drains on `ok || 409`, and a `200` replay does not duplicate the call log.
+
+**Given** a permanent refusal on replay (reassigned, deactivated, cancelled)
+**Then** the replay returns `409`, the queue entry drains, and the localStorage draft remains keyed `dialer:disposition:<assignmentId>:<attempt>`.
+
+**Given** the next session
+**Then** the unsaved draft is surfaced as a call that could not be saved, with its answers intact.
+
+**Given** a draft whose assignment or attempt changed
+**Then** it is discarded rather than replayed against the wrong row.
+
+**Given** a cold load with no network
+**Then** no app-shell offline promise is made; the tab must already be open.
+
+**Given** `pnpm test:offline-queue`
+**Then** the existing 19 rows still pass and the dialer path is covered by a new row.
+
+**Test scope:** `pnpm test:static`; `pnpm test:offline-queue` (existing contract
+gate, needs the stack); `pnpm test:e2e campaign-offline`;
+`pnpm test:e2e:guards` (21 s) because `sw.js` is a shared contract. Do **not**
+run the full suite for a `sw.js`-only change; no §5 shared component changed.
+
+**Split point if this exceeds one context:** (a) the `sw.js` queue join and the
+202 receipt, then (b) the localStorage draft and recovery surface. The two
+depend on each other's shape; define the draft key first.
+
+---
+
+The disposition path in sw.js Background Sync, the 202 queued contract, drain on ok||409, the localStorage draft keyed by assignment/attempt, and surfacing an unsaved draft next session.
+
+**Dispatch notes (v6):**
+
+DESIGN LINKS (1 frame in campaign.figcraft): figcraft://node/2456
+Read SPEC.md the offline constraint, ARCHITECTURE-SPINE.md AD-10, architecture.md §5, public/sw.js (the one root file), AGENTS.md's sw.js contract note, and epics.md Story 2.5.
+ONE SERVICE WORKER. apps/folk/public and apps/gita-life/public are symlinks to ../../public. Add /api/dialer/caller/disposition to QUEUED_POST_PATHS and /campaigns to NETWORK_ONLY_PATH_PREFIXES in the root public/sw.js. Do not add any other dialer path; the queue must not capture attendance, registration or contact traffic.
+THE 202 CONTRACT IS SHARED. A queued response is { success: false, queued: true, message } and four existing files depend on it. Do not change its shape. The receipt reads "Queued — will send".
+DRAIN: ok || 409. A 200 replay must not duplicate the call log (the RPC is idempotent). A permanent refusal returns 409 so the frozen queue drains; the localStorage draft remains the recovery record, keyed dialer:disposition:<assignmentId>:<attempt>, and is surfaced next session as a call that could not be saved. Discard it when assignment or attempt changes, or when the write is confirmed.
+NO APP-SHELL OFFLINE PROMISE. The tab must already be open. Say so in the story file rather than implying more.
+Verify: pnpm test:static; pnpm test:offline-queue (existing 19-row contract gate, stack up); pnpm test:e2e campaign-offline; pnpm test:e2e:guards (21 s). Do NOT run the full suite for a sw.js-only change — no §5 shared component changed."""
+verify = "`/api/dialer/caller/disposition` returns the existing `202 {success:false, queued:true, message}` contract and the receipt says `Queued — will send`."
+covers = ["R18", "R19", "R21"]
+after = [4]
+hitl = false
+risk = "low"
+v6_key = "2-5-offline-disposition-queue-and-draft-recovery"
+plan_checkpoint = true
+design_frames = [2456]
+
+[[entry]]
+id = 6
+type = "story"
+title = "Session summary and caller-grain recall"
+description = """
+The session-complete summary with the caller's own counts, recall of only their NOT_REACHABLE rows within max_attempts, closed-after-N reporting, attempt not bumped, and terminal 409 on a non-ACTIVE campaign.
+
+As a caller,
+I want to see what my session achieved and put people back in my queue by what they last said,
+So that a busy contact is not lost and an infinite recall loop cannot start.
+
+**Requirements:** FR30, FR44 (empty queue) · AD-5, AD-12 · UX-DR7, UX-DR23
+
+**Design:** no frame. The summary is a **design omission** (UX-DR7, UX-DR23);
+build it from `ux-flows.md` §3a and the decided caller-grain rule (D1).
+
+**Acceptance Criteria:**
+
+**Given** a campaign has nobody left to call
+**Then** it says `All N calls are done`, who did not pick up, and which campaign is next
+**And** the counts are the caller's own work, not campaign-wide.
+
+**Given** people with a status in the queue
+**Then** `Call again` returns the chosen assignments to `PENDING`, and every earlier call, note and answer stays
+**And** anyone who asked not to be called in any campaign, and an uncorrected wrong number, are refused with the reason shown.
+
+**Given** `Undo` or `Remove`
+**Then** the person leaves the queue with their earlier result as it was.
+
+**Given** an assignment with `max_attempts` calls missed in a row
+**Then** it is listed as `closed after N missed calls in a row` and is not offered again; an answer starts the count again.
+
+**Given** a recall
+**Then** `attempt` is not bumped; the next call log is the next attempt.
+
+**Given** a non-`ACTIVE` campaign
+**Then** recall returns a terminal `409`.
+
+**Given** an unsaved or unsent result
+**Then** nobody's place in the queue changes until it is saved or sent.
+
+**Given** another caller's row
+**Then** it is absent from the list, and asking for it moves nobody.
+
+**Given** the finished campaign on a phone
+**Then** `Call those N again` is the primary action and `Open queue` is secondary.
+
+**Test scope:** `pnpm test:static`; `pnpm test:e2e campaign-summary`. Do **not**
+re-run `campaign-reports`; the campaign-grain funnel is a different surface and
+story 3.1 owns it.
+
+The session-complete summary with the caller's own counts, recall of only their NOT_REACHABLE rows within max_attempts, closed-after-N reporting, attempt not bumped, and terminal 409 on a non-ACTIVE campaign.
+
+**Dispatch notes (v6):**
+
+DESIGN LINKS: none — no frame exists for this story; any required state is a design omission recorded in epics.md.
+Read SPEC.md CAP-6, ARCHITECTURE-SPINE.md AD-5, AD-12, data-model.md attempt cap and recall, ux-flows.md §3a, and epics.md Story 2.6.
+SUPERSEDED 2026-12-23: people are called again by status from the queue, and the limit counts calls missed in a row. ux-flows.md §3a and epics.md Story 2.6 hold the current rules; the paragraphs below record the first version.
+THERE IS NO FRAME. The summary and recall are a required design omission (UX-DR7, UX-DR23). Build from ux-flows §3a: counts, "Re-queue those N and continue", "Done — back to my queue".
+CALLER-GRAIN, DECIDED (D1). The counts are this caller's own work for the campaign, not campaign_progress's campaign-wide numbers. Do not repurpose campaign_progress; use the caller-scoped read the queue already proves. Another caller's NOT_REACHABLE row is absent from the count and cannot be recalled (404).
+RECALL IS BOUNDED. Only NOT_REACHABLE (CALL_DID_NOT_CONNECT, SWITCHED_OFF) returns to PENDING. Reached and WRONG_NUMBER are never re-queued. attempt is not bumped; the next call log is the next attempt. max_attempts (default 3) counts logs; at the cap report "closed after N attempts" rather than vanishing. A non-ACTIVE campaign returns terminal 409.
+Verify: pnpm test:static; pnpm test:e2e campaign-summary. Do NOT re-run campaign-reports; that is campaign-grain and Story 3.1 owns it."""
+verify = "it says `All N calls are done`, who did not pick up, and which campaign is next"
+covers = ["R11", "R22"]
+after = [5]
+hitl = false
+risk = "low"
+v6_key = "2-6-session-summary-and-caller-grain-recall"

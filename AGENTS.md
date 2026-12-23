@@ -3,7 +3,7 @@
 
 ## folk_hkmc
 
-HKMC program-operations monorepo for the FOLK Chennai and Gita Life web apps. Next.js 16 App Router with `proxy.ts`, pnpm + Turborepo, Supabase-backed staff auth. Planning specs in `_bmad-output/specs/<spec>/`; documentation index at `docs/index.md`.
+HKMC program-operations monorepo for the FOLK Chennai and Gita Life web apps. Next.js 16 App Router with `proxy.ts`, pnpm + Turborepo, Supabase-backed staff auth. Planning in `_bmad-output/initiative-folk-hkmc/`; documentation index at `docs/index.md`.
 
 ## Policy
 
@@ -14,10 +14,10 @@ HKMC program-operations monorepo for the FOLK Chennai and Gita Life web apps. Ne
 
 ## Where things are
 
-- Planning and per-story specs: `_bmad-output/specs/<spec>/`
+- Planning: `_bmad-output/initiative-folk-hkmc/` — epics and their stories in `tickets/epic-<slug>/`, build records in `tickets/epic-<slug>/tickets/*-plan.md`, spec and design documents beside `tickets/`. Files from before BMAD v7 are in `archive-v6/`
 - Staff authorization boundary: `lib/authz.ts` — `getStaffContext()`, `requireRole()`
 - E2E suite: specs in `e2e/specs/`, config `playwright.config.ts`. Claiming a matrix row is Covered? `docs/claiming-a-matrix-row.md`
-- Story 2's 19-row coverage map: `_bmad-output/specs/spec-playwright-test-foundation/matrix-coverage-map.md`
+- Story 2's 19-row coverage map: `_bmad-output/initiative-folk-hkmc/tickets/epic-playwright-test-foundation/matrix-coverage-map.md`
 
 ## Running and verifying
 
@@ -51,6 +51,10 @@ HKMC program-operations monorepo for the FOLK Chennai and Gita Life web apps. Ne
 - `StaffContext.lastSyncedAt` is set to `new Date().toISOString()` in `lib/authz.ts` — nothing reads it from a column. Do not treat it as a sync timestamp.
 
 <!-- /bmad:context -->
+
+## Checkouts from before BMAD v7
+
+If `_bmad-output/specs/` still holds story files in your branch, `uv` is missing, or your local Hedgehog tasks point at `_bmad-output/specs/`, follow [`docs/bmad-v7-other-computers.md`](docs/bmad-v7-other-computers.md) before other work. Do not run the BMAD installer or migration again.
 
 ## Testing policy (mandatory)
 

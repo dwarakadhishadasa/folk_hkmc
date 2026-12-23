@@ -8,7 +8,7 @@
  *
  * The redirect is an export, not a code change: `process.loadEnvFile` does not
  * override already-exported variables (verified — see
- * `_bmad-output/specs/spec-playwright-test-foundation/branch-and-schema-baseline.md:84-88`).
+ * `_bmad-output/initiative-folk-hkmc/tickets/epic-playwright-test-foundation/branch-and-schema-baseline.md:84-88`).
  * This wrapper therefore:
  *
  *   1. reads `supabase status -o env` (the same source `use-local-supabase-env.sh`

@@ -9,7 +9,7 @@ const files = {
   folkSignin: "apps/folk/app/api/auth/signin/route.ts",
   gitaLifeSignin: "apps/gita-life/app/api/auth/signin/route.ts",
   migration: "supabase/migrations/20260613010000_add_program_scoped_staff_memberships.sql",
-  decisions: "_bmad-output/planning-artifacts/prds/prd-gita-life-operations/implementation-decision-gates.md",
+  decisions: "_bmad-output/initiative-folk-hkmc/prd-gita-life-operations/implementation-decision-gates.md",
 }
 
 const contents = Object.fromEntries(

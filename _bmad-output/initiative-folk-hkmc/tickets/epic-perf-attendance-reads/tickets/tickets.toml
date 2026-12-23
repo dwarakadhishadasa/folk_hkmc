@@ -1,0 +1,25 @@
+# Written by the v6 to v7 migration. Table order is build order.
+
+[[entry]]
+id = 1
+type = "story"
+title = "Reuse Loaded Session Context During Attendance Requests"
+description = "Attendance requests to avoid repeated session reads, so that attendance actions and dashboard refreshes return faster."
+verify = "it reuses the loaded Session or its `attendanceRecordIds`"
+covers = ["R1", "R2", "R3", "R4"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "4-1-reuse-loaded-session-context-during-attendance-requests"
+
+[[entry]]
+id = 2
+type = "story"
+title = "Evaluate Bounded Session Attendance Polling Optimization"
+description = "Live attendance refreshes to avoid unnecessary repeated processing when there is a measurable win, so that the dashboard stays live without adding fragile Airtable complexity."
+verify = "they document whether Airtable can support a safe new-only or bounded response improvement without increasing complexity"
+covers = ["R2", "R3", "R4"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "4-2-evaluate-bounded-session-attendance-polling-optimization"

@@ -1,13 +1,13 @@
 {
   "id": "story-1-1-dialer-data-model",
   "goal": "Create the program-scoped dialer storage: seven tables (dialer_campaigns, dialer_callers, dialer_assignments, dialer_contact_profiles, dialer_call_logs, dialer_survey_questions, dialer_survey_options), the total stored status_group generated column over the 13 caller-written dispositions, scoped SELECT-only RLS, exact grants, and regenerated Supabase types.",
-  "outcome": "The local schema has exactly the seven named tables with the columns, checks, indexes and FK actions in _bmad-output/specs/spec-autodialer/data-model.md; status_group is generated and never written; anon and authenticated hold SELECT only and no role holds DELETE; the RLS policy matrix has a row per table and lib/supabase/types.ts is regenerated.",
+  "outcome": "The local schema has exactly the seven named tables with the columns, checks, indexes and FK actions in _bmad-output/initiative-folk-hkmc/spec-autodialer/data-model.md; status_group is generated and never written; anon and authenticated hold SELECT only and no role holds DELETE; the RLS policy matrix has a row per table and lib/supabase/types.ts is regenerated.",
   "priority": 100,
   "requirements": [
     {
       "id": "STORY-1-1-DIALER-DATA-MODEL-RULE-1",
       "kind": "rule",
-      "statement": "Story 1.1 in _bmad-output/specs/spec-autodialer/epics.md; the story file _bmad-output/specs/spec-autodialer/stories/1-1-dialer-data-model-generated-status-group-and-rls.md is the contract."
+      "statement": "Story 1.1 in _bmad-output/initiative-folk-hkmc/archive-v6/specs/spec-autodialer/epics.md; the story file _bmad-output/initiative-folk-hkmc/tickets/epic-campaign-setup/tickets/story-dialer-data-model-generated-status-plan.md is the contract."
     },
     {
       "id": "STORY-1-1-DIALER-DATA-MODEL-RULE-2",

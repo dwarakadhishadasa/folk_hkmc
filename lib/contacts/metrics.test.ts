@@ -19,7 +19,7 @@ import {
 } from "@/lib/contacts/metrics"
 
 /**
- * Every definition in `_bmad-output/specs/spec-contacts-section/metrics.md`,
+ * Every definition in `_bmad-output/initiative-folk-hkmc/spec-contacts-section/metrics.md`,
  * asserted against one fixture array.
  *
  * The `today` is fixed. A window test that read the wall clock would pass in

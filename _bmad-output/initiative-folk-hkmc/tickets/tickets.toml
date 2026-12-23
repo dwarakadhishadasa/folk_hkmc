@@ -1,0 +1,172 @@
+# Written by the v6 to v7 migration. Table order is build order.
+
+[[epic]]
+id = 23
+slug = "epic-readiness-gates"
+title = "Implementation readiness gates"
+description = "Decisions that the Gita Life stories need before they can be built without guessing."
+covers = ["R43"]
+
+[[epic]]
+id = 1
+slug = "epic-program-portal-entry"
+title = "Branded Program Portal Entry"
+description = "Public visitors and staff can reach the correct Gita Life or FOLK portal entry without disrupting public discovery and registration."
+covers = ["R1", "R2", "R3"]
+after = [{ epic = 23, needs = "the gate decisions its stories name" }]
+
+[[epic]]
+id = 2
+slug = "epic-program-staff-access"
+title = "Program-Scoped Staff Access And Data Trust"
+description = "Staff can sign in with one shared identity, land in the correct Program/Role surface, and trust that access, Airtable mapping, sync status, and audit behavior are Program-scoped."
+covers = ["R4", "R5", "R6", "R7", "R8", "R9", "R10"]
+after = [{ epic = 23, needs = "the gate decisions its stories name" }]
+
+[[epic]]
+id = 3
+slug = "epic-registration-attendance"
+title = "Public Registration And Session Attendance"
+description = "Public visitors and attendees can register, mark Session attendance by mobile number, recover from unknown-mobile handoff, and rely on offline queueing where supported."
+covers = ["R11", "R12", "R13", "R15"]
+after = [{ epic = 23, needs = "the gate decisions its stories name" }]
+
+[[epic]]
+id = 4
+slug = "epic-staff-contact-capture"
+title = "Staff Contact Capture And Ownership Routing"
+description = "Volunteers, Preachers, and Admins can capture contacts with duplicate prevention, location, collector, comments, and correct assigned-Preacher ownership."
+covers = ["R14", "R16"]
+after = [{ epic = 23, needs = "the gate decisions its stories name" }]
+
+[[epic]]
+id = 5
+slug = "epic-session-operations"
+title = "Session Operations And Live Attendance"
+description = "Preachers and Admins can create scoped Sessions, generate attendance links/QR codes, and monitor live attendance with duplicate-safe dashboard refresh."
+covers = ["R17", "R18", "R19", "R20"]
+after = [{ epic = 23, needs = "the gate decisions its stories name" }]
+
+[[epic]]
+id = 6
+slug = "epic-staff-administration"
+title = "Staff Administration And Airtable Handoff"
+description = "Admins can invite staff, manage role/location access details, create locations inline, audit invite attempts, and authorized staff can open the Airtable management surface safely."
+covers = ["R21", "R22"]
+after = [{ epic = 23, needs = "the gate decisions its stories name" }]
+
+[[epic]]
+id = 8
+slug = "epic-perf-staff-entry"
+title = "Fast Staff Entry Into Protected Pages"
+description = "Staff can open protected pages without repeated Airtable profile synchronization or duplicate auth hydration work, while role boundaries remain intact."
+covers = ["R23", "R24", "R25", "R26", "R27", "R40", "R41"]
+
+[[epic]]
+id = 9
+slug = "epic-perf-reference-cache"
+title = "Cached Reference Data For Staff Workflows"
+description = "Staff contact and session screens load stable Airtable reference data faster through safe server-side caching for Locations and active Preachers, while sensitive writes and duplicate checks remain fresh."
+covers = ["R28", "R29", "R30", "R31", "R40", "R41"]
+
+[[epic]]
+id = 10
+slug = "epic-perf-session-registration"
+title = "Single-Step Session Registration And Attendance"
+description = "Participants registering from a session attendance link complete registration and attendance through one browser-facing call with safe retry behavior."
+covers = ["R32", "R33", "R34", "R39", "R41"]
+
+[[epic]]
+id = 11
+slug = "epic-perf-attendance-reads"
+title = "Leaner Attendance Reads And Duplicate Detection"
+description = "Attendance submission and live dashboard reads avoid redundant Airtable work while preserving session gates, scope checks, duplicate protection, and stable response shapes."
+covers = ["R35", "R36", "R40", "R41"]
+
+[[epic]]
+id = 12
+slug = "epic-perf-background-work"
+title = "Quieter Client Background Work"
+description = "The app reduces unnecessary timers and global polling while keeping live attendance, offline queueing, and staff UI state clear."
+covers = ["R37", "R38", "R39"]
+
+[[epic]]
+id = 13
+slug = "epic-perf-verification"
+title = "Performance Measurement And Regression Safety"
+description = "Developer agents prove the responsiveness changes with before/after call-count evidence and smoke tests, without regressing completed auth, contact, sessions, PWA, and Airtable behavior."
+covers = ["R40", "R42"]
+
+[[epic]]
+id = 7
+slug = "epic-airtable-to-supabase"
+title = "Migrate Backend from Airtable to Supabase"
+description = "Migrate Backend from Airtable to Supabase."
+covers = ["R44"]
+
+[[epic]]
+id = 14
+slug = "epic-manage-dashboard-grid"
+title = "/manage data grid and route-per-table portal"
+description = "/manage data grid and route-per-table portal."
+covers = ["R45"]
+
+[[epic]]
+id = 15
+slug = "epic-playwright-test-foundation"
+title = "Local environment and Playwright test foundation"
+description = "Local environment and Playwright test foundation."
+covers = ["R46"]
+
+[[epic]]
+id = 16
+slug = "epic-grid-keyboard-and-theme"
+title = "Grid keyboard completeness, typed editors, and a light/dark switch"
+description = "Grid keyboard completeness, typed editors, and a light/dark switch."
+covers = ["R47"]
+
+[[epic]]
+id = 17
+slug = "epic-contacts-date-types"
+title = "Convert the contacts and session date columns to DATE"
+description = "Convert the contacts and session date columns to DATE."
+covers = ["R48"]
+
+[[epic]]
+id = 18
+slug = "epic-contacts-premium-grid"
+title = "Premium Airtable-Style Contacts Grid"
+description = "Premium Airtable-Style Contacts Grid."
+covers = ["R49"]
+after = [{ epic = 17, needs = "real date columns for the date filters" }]
+
+[[epic]]
+id = 19
+slug = "epic-campaign-setup"
+title = "An admin can prepare a campaign and put it in callers' hands"
+description = "A staff Admin, Preacher or Assistant signs in, finds Campaign as a first-class destination, creates a campaign with a free-form survey, a gap duration and an attempt cap, assigns a scoped batch of contacts across one or more callers with every conflict named before a write, starts it, and sees live progress. A Volunteer without a caller profile never sees the item; an assigned caller reaches an actionable state rather than a dead link."
+covers = ["R50"]
+
+[[epic]]
+id = 20
+slug = "epic-campaign-caller-session"
+title = "A caller can work the whole queue without losing an outcome"
+description = "Any staff member with an active caller profile opens Assignments, sees only their own queue, calls through `tel:` with a clipboard fallback, paces with a countdown that cannot drift, skips or pauses without wedging the session, records one of 13 statuses plus notes and the conditional survey in one transaction, survives reload/offline/refusal states, and finishes with a summary that re-queues their own unreachable contacts."
+covers = ["R51"]
+after = [{ epic = 19, needs = "the stories its own stories list in after" }]
+
+[[epic]]
+id = 21
+slug = "epic-campaign-reports"
+title = "The team can see and export what the campaign achieved"
+description = "An Admin, Preacher or Assistant can answer, from the reports screen alone, how many people were assigned, attempted, reached, confirmed and never attempted, what the outcomes were, and who was never called — then export those exact numbers. The phone gets the funnel including Confirmed and says plainly which parts are desktop detail."
+covers = ["R52"]
+after = [{ epic = 19, needs = "the stories its own stories list in after" }, { epic = 20, needs = "the stories its own stories list in after" }]
+
+[[epic]]
+id = 22
+slug = "epic-campaign-release-gate"
+title = "Trust under failure — no leak, no lost answer"
+description = "Prove the boundary and the recovery paths hold across every role and route, grade the surfaces against the design, and report the release on real evidence. This epic adds no capability; it is the gate the rest of the feature is judged by."
+covers = ["R53"]
+after = [{ epic = 21, needs = "the stories its own stories list in after" }]

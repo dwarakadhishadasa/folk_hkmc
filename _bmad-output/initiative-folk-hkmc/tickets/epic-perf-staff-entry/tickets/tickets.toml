@@ -1,0 +1,37 @@
+# Written by the v6 to v7 migration. Table order is build order.
+
+[[entry]]
+id = 1
+type = "story"
+title = "Complete The Supabase Staff Profile Bridge"
+description = "The server to have enough synced staff profile data locally, so that protected pages can authorize me without asking Airtable on every page load."
+verify = "`staff_profiles` can store the staff Airtable user id, email, name, role, status, location ids, assigned preacher Airtable user id, and last synced timestamp"
+covers = ["R1", "R2", "R6", "R7"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "1-1-complete-the-supabase-staff-profile-bridge"
+
+[[entry]]
+id = 2
+type = "story"
+title = "Split Staff Authorization Hot Path From Airtable Synchronization"
+description = "Protected pages to authorize me from the local staff profile, so that page loads are not slowed down by Airtable sync work."
+verify = "it verifies the Supabase user and reads `staff_profiles`"
+covers = ["R1", "R2", "R3", "R6", "R7"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "1-2-split-staff-authorization-hot-path-from-airtable-synchronization"
+
+[[entry]]
+id = 3
+type = "story"
+title = "Seed Client Auth State On Server-Authorized Staff Pages"
+description = "The header and staff-only prompts to know my role without repeating the same auth fetch, so that protected pages settle faster after navigation."
+verify = "the nearest client auth provider or route-scoped auth seed receives the server-resolved staff context"
+covers = ["R4", "R5", "R6"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "1-3-seed-client-auth-state-on-server-authorized-staff-pages"

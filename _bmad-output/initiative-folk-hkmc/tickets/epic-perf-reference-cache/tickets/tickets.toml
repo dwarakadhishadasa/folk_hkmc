@@ -1,0 +1,25 @@
+# Written by the v6 to v7 migration. Table order is build order.
+
+[[entry]]
+id = 1
+type = "story"
+title = "Add Server-Side Cached Helpers For Stable Airtable Reference Data"
+description = "Stable location and preacher choices to load quickly, so that staff forms are not blocked by repeated Airtable reference reads."
+verify = "server-side callers can read cached Locations with a 20-minute TTL"
+covers = ["R1", "R2", "R3", "R4", "R6"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "2-1-add-server-side-cached-helpers-for-stable-airtable-reference-data"
+
+[[entry]]
+id = 2
+type = "story"
+title = "Wire Cached Reference Data Into Staff Contact And Session Screens"
+description = "Contact and session forms to use fast reference-data reads, so that opening staff workflows feels immediate while validation remains correct."
+verify = "it uses the cached Locations helper"
+covers = ["R1", "R2", "R3", "R4", "R5", "R6"]
+after = []
+hitl = false
+risk = "low"
+v6_key = "2-2-wire-cached-reference-data-into-staff-contact-and-session-screens"
