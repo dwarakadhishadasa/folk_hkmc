@@ -94,7 +94,9 @@ export default async function AssignContactsPage({
               description: campaign.description,
               campaignDate: campaign.campaign_date,
               status: campaign.status,
+              whatsAppMessage: campaign.whatsapp_message,
             }}
+            callerName={staff.name}
           />
 
           <CampaignCompletedReport summary={progress.summary} callers={progress.callers} />
@@ -111,7 +113,9 @@ export default async function AssignContactsPage({
             description: campaign.description,
             campaignDate: campaign.campaign_date,
             status: campaign.status,
+            whatsAppMessage: campaign.whatsapp_message,
           }}
+          callerName={staff.name}
         />
 
         <Suspense fallback={<AssignContactsLoading />}>

@@ -26,6 +26,7 @@ export async function POST(request: Request) {
       campaignTime: body.campaignTime,
       gapDuration: body.gapDuration,
       maxAttempts: body.maxAttempts,
+      whatsAppMessage: body.whatsAppMessage,
     })
 
     return Response.json({ campaign }, { status: 201 })

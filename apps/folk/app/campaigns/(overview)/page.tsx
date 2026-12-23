@@ -70,7 +70,7 @@ export default async function CampaignsOverviewPage({
           <CampaignPageHeader
             title="Overview"
             subtitle={`${campaigns.length} ${campaigns.length === 1 ? "campaign" : "campaigns"} · folk programme`}
-            action={<NewCampaignPopover label="New campaign" today={today} />}
+            action={<NewCampaignPopover label="New campaign" today={today} callerName={staff.name} />}
             filters={<CampaignStatusFilter value={statusFilter === "all" ? "all" : statusFilter} />}
           />
           <CampaignSubNav role={staff.role} />
@@ -79,7 +79,7 @@ export default async function CampaignsOverviewPage({
           <CampaignEmptyState
             title="No campaigns yet"
             description="Create a campaign to start reaching contacts in this programme."
-            action={<NewCampaignPopover label="Create campaign" today={today} />}
+            action={<NewCampaignPopover label="Create campaign" today={today} callerName={staff.name} />}
           />
         ) : visible.length === 0 ? (
           <CampaignEmptyState

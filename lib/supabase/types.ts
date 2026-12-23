@@ -269,6 +269,7 @@ export type Database = {
           sort_order: number
           status: string
           updated_at: string
+          whatsapp_sent_at: string | null
         }
         Insert: {
           assigned_at?: string | null
@@ -282,6 +283,7 @@ export type Database = {
           sort_order?: number
           status?: string
           updated_at?: string
+          whatsapp_sent_at?: string | null
         }
         Update: {
           assigned_at?: string | null
@@ -295,6 +297,7 @@ export type Database = {
           sort_order?: number
           status?: string
           updated_at?: string
+          whatsapp_sent_at?: string | null
         }
         Relationships: [
           {
@@ -454,6 +457,7 @@ export type Database = {
           program_id: string
           status: string
           updated_at: string
+          whatsapp_message: string | null
         }
         Insert: {
           campaign_date: string
@@ -469,6 +473,7 @@ export type Database = {
           program_id: string
           status?: string
           updated_at?: string
+          whatsapp_message?: string | null
         }
         Update: {
           campaign_date?: string
@@ -484,6 +489,7 @@ export type Database = {
           program_id?: string
           status?: string
           updated_at?: string
+          whatsapp_message?: string | null
         }
         Relationships: [
           {

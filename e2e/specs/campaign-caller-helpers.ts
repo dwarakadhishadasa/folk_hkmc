@@ -100,9 +100,10 @@ export async function createCallerCampaign(
 
   // The shared campaign fixture creates with the product defaults; a caller
   // spec that needs a short gap or a low cap updates the row before it starts.
+  // Its end date is a fixed day, and a campaign past it leaves every queue.
   await runLocalSql(
     `UPDATE public.dialer_campaigns
-     SET gap_duration = ${gapDuration}, max_attempts = ${maxAttempts}
+     SET gap_duration = ${gapDuration}, max_attempts = ${maxAttempts}, campaign_date = current_date + 30
      WHERE id = '${requireUuid(campaignId, "campaign id")}'`,
   )
 

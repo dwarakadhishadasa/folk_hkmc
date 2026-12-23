@@ -17,12 +17,15 @@ import {
   type DispositionStatus,
 } from "@/lib/dialer/disposition"
 import { callHref } from "@/lib/dialer/phone-link"
+import { fillWhatsAppMessage, messageFirstName, whatsAppHref } from "@/lib/dialer/whatsapp-message"
 import type { StaffRole } from "@hkmc/data-contracts"
 
 import { CallCard } from "./call-card"
 import { DispositionScreen, type DispositionAnswer, type DispositionAnswers, type SaveReceipt } from "./disposition-screen"
+import { createMessageSync } from "./message-sync"
 import { QueueDrawer } from "./queue-drawer"
 import { SessionSummary } from "./session-summary"
+import { MessageSentLine, WhatsAppButton, type ContactMessage } from "./whatsapp-send"
 import type {
   CallerQueueEntry,
   CallerQueuePayload,
@@ -287,6 +290,7 @@ export function CallerSession({
   const [summaryLoading, setSummaryLoading] = useState(false)
   const [summaryFailure, setSummaryFailure] = useState<string | null>(null)
   const [recalling, setRecalling] = useState(false)
+  const [messageSync] = useState(() => createMessageSync())
 
   const tabIdRef = useRef("")
   const callStartedAtRef = useRef(0)
@@ -587,17 +591,20 @@ export function CallerSession({
   }, [])
 
   useEffect(() => {
-    void drainOffline()
+    const sendWaiting = () => {
+      void drainOffline()
+      messageSync.retry()
+    }
 
-    const onOnline = () => void drainOffline()
-    window.addEventListener("online", onOnline)
-    const timer = window.setInterval(() => void drainOffline(), 30_000)
+    sendWaiting()
+    window.addEventListener("online", sendWaiting)
+    const timer = window.setInterval(sendWaiting, 30_000)
 
     return () => {
-      window.removeEventListener("online", onOnline)
+      window.removeEventListener("online", sendWaiting)
       window.clearInterval(timer)
     }
-  }, [drainOffline])
+  }, [drainOffline, messageSync])
 
   const loadSummary = useCallback(async (campaignId: string) => {
     setSummaryLoading(true)
@@ -772,6 +779,47 @@ export function CallerSession({
 
   function resumeDraft() {
     openDisposition()
+  }
+
+  function markMessage(assignmentId: string, sent: boolean) {
+    messageSync.set(assignmentId, sent)
+
+    const messageSentAt = sent ? new Date().toISOString() : null
+    // A sent message leaves the link, and React would take it out before the
+    // browser follows the tap, opening an empty chat. So only after the tap.
+    window.setTimeout(() => {
+      setRoster((previous) =>
+        previous.map((row) => (row.assignmentId === assignmentId ? { ...row, messageSentAt } : row)),
+      )
+    }, 0)
+  }
+
+  /** `null` when the campaign has no message or the number cannot be on WhatsApp. */
+  function messageFor(entry: CallerQueueEntry): ContactMessage | null {
+    const template = campaigns.find((campaign) => campaign.id === entry.campaignId)?.whatsAppMessage
+    if (!template) {
+      return null
+    }
+
+    const sentAt = roster.find((row) => row.assignmentId === entry.assignmentId)?.messageSentAt ?? null
+    // Once sent, the chat opens empty, so a second tap cannot send it twice.
+    const text = sentAt
+      ? undefined
+      : fillWhatsAppMessage(template, {
+          contactName: entry.contactName,
+          callerName: initialQueue.caller.displayName,
+        })
+    const href = whatsAppHref(entry.phone, text)
+
+    return href
+      ? {
+          firstName: messageFirstName(entry.contactName),
+          href,
+          sentAt,
+          onSent: () => markMessage(entry.assignmentId, true),
+          onNotSent: () => markMessage(entry.assignmentId, false),
+        }
+      : null
   }
 
   function dismissNotice() {
@@ -1056,6 +1104,7 @@ export function CallerSession({
           receipt={receipt}
           failure={failure}
           saving={saving}
+          message={messageFor(current)}
           onStatusChange={setStatus}
           onNotesChange={setNotes}
           onAnswerChange={(questionId: string, next: DispositionAnswer) =>
@@ -1104,6 +1153,7 @@ export function CallerSession({
   }
 
   const callBlocked = notice !== null
+  const message = messageFor(current)
 
   return (
     <div className="-m-6 flex min-h-full flex-1 flex-col bg-background md:mx-auto md:my-0 md:max-w-[430px] md:border-x md:border-[#E2E8F0] dark:md:border-[var(--border)]">
@@ -1216,22 +1266,31 @@ export function CallerSession({
       </div>
 
       <div className="sticky bottom-[var(--mobile-app-nav-inset,0px)] z-20 mt-auto shrink-0 border-t border-[#E2E8F0] bg-card px-4 py-4 dark:border-[var(--border)]">
-        <p className="mb-2 text-center text-[11px] leading-4 text-[var(--muted-foreground)]">
-          {notice
-            ? "Dismiss the campaign notice to continue"
-            : callStarted
-              ? "Call in progress — come back to this tab to record the outcome"
-              : "Ready to call"}
-        </p>
-        <button
-          type="button"
-          onClick={() => void handleCall()}
-          disabled={callBlocked || callStarted}
-          className="flex h-14 w-full items-center justify-center gap-2 rounded-xl bg-[var(--program-primary)] text-[16px] font-semibold text-white transition-opacity hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--program-primary)] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          <Phone className="size-4" strokeWidth={1.5} aria-hidden="true" />
-          {callStarted ? "Call in progress" : `Call ${firstName(current.contactName)}`}
-        </button>
+        {message?.sentAt && !notice && !callStarted ? (
+          <MessageSentLine sentAt={message.sentAt} onNotSent={message.onNotSent} />
+        ) : (
+          <p className="mb-2.5 text-center text-[11px] leading-4 text-[var(--muted-foreground)]">
+            {notice
+              ? "Dismiss the campaign notice to continue"
+              : callStarted
+                ? "Call in progress — come back to this tab to record the outcome"
+                : "Ready to call"}
+          </p>
+        )}
+        <div className="flex gap-2.5">
+          {message ? <WhatsAppButton message={message} /> : null}
+          <button
+            type="button"
+            onClick={() => void handleCall()}
+            disabled={callBlocked || callStarted}
+            className="flex h-14 min-w-0 flex-1 items-center justify-center gap-2 rounded-xl bg-[var(--program-primary)] px-3 text-[16px] font-semibold text-white transition-opacity hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--program-primary)] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <Phone className="size-4 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+            <span className="truncate">
+              {callStarted ? "Call in progress" : `Call ${firstName(current.contactName)}`}
+            </span>
+          </button>
+        </div>
       </div>
 
       <QueueDrawer

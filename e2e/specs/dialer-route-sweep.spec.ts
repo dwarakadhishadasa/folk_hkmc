@@ -705,6 +705,28 @@ sweepRoute({
   ownerStatuses: [200],
 })
 
+// The skip above leaves the assignment SKIPPED, and the mark is still stored: a
+// message that has left the phone does not wait on the assignment's status.
+sweepRoute({
+  route: "/api/dialer/caller/assignments/[assignmentId]/message",
+  url: () => `/api/dialer/caller/assignments/${callerAssignmentId}/message`,
+  method: "POST",
+  kind: "caller",
+  owningCallerRole: "admin",
+  nonOwningCallerRole: "preacher",
+  ownerStatuses: [200],
+})
+
+sweepRoute({
+  route: "/api/dialer/caller/assignments/[assignmentId]/message",
+  url: () => `/api/dialer/caller/assignments/${callerAssignmentId}/message`,
+  method: "DELETE",
+  kind: "caller",
+  owningCallerRole: "admin",
+  nonOwningCallerRole: "preacher",
+  ownerStatuses: [200],
+})
+
 // ============================================================================
 // Payload contracts the three-case denial shape cannot express: what a body
 // that is not a JSON object answers, the list envelope, and the service's own

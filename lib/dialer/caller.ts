@@ -25,8 +25,9 @@ const NOTES_MAX_LENGTH = 4000
 const RESPONSE_LIMIT = 100
 
 const ASSIGNMENT_COLUMNS =
-  "id,program_id,campaign_id,contact_id,caller_id,status,sort_order,assigned_at"
-const CAMPAIGN_COLUMNS = "id,name,campaign_date,campaign_time,status,gap_duration,max_attempts"
+  "id,program_id,campaign_id,contact_id,caller_id,status,sort_order,assigned_at,whatsapp_sent_at"
+const CAMPAIGN_COLUMNS =
+  "id,name,campaign_date,campaign_time,status,gap_duration,max_attempts,whatsapp_message"
 const CONTACT_COLUMNS = "id,name,phone"
 const PROFILE_COLUMNS = "contact_id,centre,level,gender,language"
 const CALL_LOG_COLUMNS =
@@ -45,6 +46,7 @@ type AssignmentRow = Pick<
   | "status"
   | "sort_order"
   | "assigned_at"
+  | "whatsapp_sent_at"
 >
 
 type CampaignRow = Pick<
@@ -56,6 +58,7 @@ type CampaignRow = Pick<
   | "status"
   | "gap_duration"
   | "max_attempts"
+  | "whatsapp_message"
 >
 
 type ContactRow = Pick<Database["public"]["Tables"]["contacts"]["Row"], "id" | "name" | "phone">
@@ -93,15 +96,21 @@ type OptionRow = Pick<
   "id" | "question_id" | "label" | "value" | "sort_order"
 >
 
-/** One prior call on the current contact, across every campaign in the program. */
-export interface CallerContactHistoryEntry {
-  callLogId: string
-  calledAt: string
-  dispositionStatus: string
-  statusGroup: string
-  followUpNotes: string | null
-  attempt: number
-}
+/**
+ * One prior call on the current contact, or another campaign's WhatsApp message
+ * marked as sent to them, across every campaign in the program.
+ */
+export type CallerContactHistoryEntry =
+  | {
+      kind: "call"
+      callLogId: string
+      calledAt: string
+      dispositionStatus: string
+      statusGroup: string
+      followUpNotes: string | null
+      attempt: number
+    }
+  | { kind: "message"; assignmentId: string; sentAt: string }
 
 /** One option of a campaign survey question, as the disposition screen needs it. */
 export interface CallerSurveyOption {
@@ -165,6 +174,8 @@ export interface CallerQueueRosterItem {
   status: "PENDING" | "COMPLETED" | "SKIPPED"
   latestDispositionStatus: string | null
   latestStatusGroup: string | null
+  /** When this campaign's WhatsApp message was marked as sent to them. */
+  messageSentAt: string | null
   actionable: boolean
 }
 
@@ -182,6 +193,8 @@ export interface CallerQueueCampaign {
   campaignDate: string
   gapDuration: number
   maxAttempts: number
+  /** As it was written, with its names still to fill in; null when there is none. */
+  whatsAppMessage: string | null
   total: number
   called: number
 }
@@ -597,23 +610,41 @@ function latestLog(logs: CallLogRow[]): CallLogRow | null {
   return [...logs].sort(compareLogsDescending)[0]
 }
 
+function historyTime(entry: CallerContactHistoryEntry): string {
+  return entry.kind === "call" ? entry.calledAt : entry.sentAt
+}
+
 function historyForContact(
   contactLogs: CallLogRow[],
   assignmentById: Map<string, AssignmentRow>,
-  contactId: string,
+  current: AssignmentRow,
 ): CallerContactHistoryEntry[] {
-  return contactLogs
-    .filter((log) => assignmentById.get(log.assignment_id)?.contact_id === contactId)
+  const history = contactLogs
+    .filter((log) => assignmentById.get(log.assignment_id)?.contact_id === current.contact_id)
     .sort(compareLogsDescending)
+    .map(
+      (log): CallerContactHistoryEntry => ({
+        kind: "call",
+        callLogId: log.id,
+        calledAt: log.called_at,
+        dispositionStatus: log.disposition_status,
+        statusGroup: log.status_group,
+        followUpNotes: log.follow_up_notes,
+        attempt: log.attempt,
+      }),
+    )
+
+  // This campaign's own mark shows beside its WhatsApp button, so only the
+  // contact's other campaigns have a message to list.
+  for (const row of assignmentById.values()) {
+    if (row.contact_id === current.contact_id && row.id !== current.id && row.whatsapp_sent_at) {
+      history.push({ kind: "message", assignmentId: row.id, sentAt: row.whatsapp_sent_at })
+    }
+  }
+
+  return history
+    .sort((left, right) => historyTime(right).localeCompare(historyTime(left)))
     .slice(0, HISTORY_LIMIT)
-    .map((log) => ({
-      callLogId: log.id,
-      calledAt: log.called_at,
-      dispositionStatus: log.disposition_status,
-      statusGroup: log.status_group,
-      followUpNotes: log.follow_up_notes,
-      attempt: log.attempt,
-    }))
 }
 
 interface EntryContext {
@@ -643,7 +674,7 @@ function buildEntry(assignment: AssignmentRow, context: EntryContext): CallerQue
     sortOrder: assignment.sort_order,
     attempt: attempts + 1,
     maxAttempts: context.campaign.max_attempts,
-    history: historyForContact(context.contactLogs, context.contactAssignmentById, context.contact.id),
+    history: historyForContact(context.contactLogs, context.contactAssignmentById, assignment),
     profile: normalizeProfile(context.profile),
     campaignProgress: campaignProgressFor(context.callerAssignments, context.logsByAssignment, context.campaign.id),
   }
@@ -774,6 +805,7 @@ export async function listCallerQueue(staff: StaffContext): Promise<CallerQueueP
       status: assignment.status as CallerQueueRosterItem["status"],
       latestDispositionStatus: latest?.disposition_status ?? null,
       latestStatusGroup: latest?.status_group ?? null,
+      messageSentAt: assignment.whatsapp_sent_at,
       actionable: actionableIds.has(assignment.id),
     })
   }
@@ -816,6 +848,7 @@ export async function listCallerQueue(staff: StaffContext): Promise<CallerQueueP
         campaignDate: campaign.campaign_date,
         gapDuration: campaign.gap_duration,
         maxAttempts: campaign.max_attempts,
+        whatsAppMessage: campaign.whatsapp_message,
         total: progress.total,
         called: progress.called,
       }
@@ -1012,6 +1045,45 @@ export async function skipCallerAssignment(
   }
 
   return { assignmentId: data.id, status: "SKIPPED" }
+}
+
+/**
+ * Marks the campaign's WhatsApp message as sent to this contact, or takes the
+ * mark back.
+ *
+ * FOLK cannot see WhatsApp, so this stores the caller's tap and nothing else:
+ * no status, attempt or call log moves. It asks for neither a PENDING
+ * assignment nor an ACTIVE campaign, because the message has already left the
+ * phone, and on a slow connection the mark can arrive after the outcome.
+ */
+export async function setCallerMessageSent(
+  staff: StaffContext,
+  assignmentId: string,
+  sent: boolean,
+): Promise<{ assignmentId: string; messageSentAt: string | null }> {
+  assertAssignmentIdShape(assignmentId)
+  const { assignment } = await assertCallerAssignmentInScope(staff, assignmentId)
+
+  const supabaseAdmin = createSupabaseAdminClient()
+  const { data, error } = await supabaseAdmin
+    .from("dialer_assignments")
+    .update({ whatsapp_sent_at: sent ? new Date().toISOString() : null })
+    .eq("id", assignmentId)
+    .eq("program_id", staff.programId)
+    .eq("caller_id", assignment.caller_id)
+    .select("id,whatsapp_sent_at")
+    .maybeSingle()
+
+  if (error) {
+    throw new AuthzError(500, "message_mark_failed", "Unable to store whether the message was sent.")
+  }
+
+  // Moved to another caller since it was read: no longer this caller's to mark.
+  if (!data) {
+    throw new CallerAssignmentNotFoundError()
+  }
+
+  return { assignmentId: data.id, messageSentAt: data.whatsapp_sent_at }
 }
 
 function normalizeNotes(value: unknown): string | null {

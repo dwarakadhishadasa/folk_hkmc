@@ -3,6 +3,12 @@ import "server-only"
 import { AuthzError, type StaffContext } from "@/lib/authz"
 import { completeExpiredCampaigns } from "@/lib/dialer/expiry"
 import { campaignPatchVector, requireCampaignAdmin, requireCampaignScopeOwner } from "@/lib/dialer/scope"
+import {
+  CALLER_NAME_TOKEN,
+  CONTACT_NAME_TOKEN,
+  WHATSAPP_MESSAGE_MAX_LENGTH,
+  unknownMessageName,
+} from "@/lib/dialer/whatsapp-message"
 import { campaignInPatch } from "@/lib/patch-scope"
 import { createSupabaseAdminClient } from "@/lib/supabase/admin"
 import { collectPagedRows, type PagingFailures } from "@/lib/supabase/paging"
@@ -21,7 +27,7 @@ const MAX_ATTEMPTS_MAX = 10
 const MAX_ATTEMPTS_DEFAULT = 3
 
 const CAMPAIGN_COLUMNS =
-  "id,program_id,name,description,campaign_date,campaign_time,status,max_attempts,gap_duration,created_by,owner_preacher_id,created_at,updated_at"
+  "id,program_id,name,description,campaign_date,campaign_time,status,max_attempts,gap_duration,whatsapp_message,created_by,owner_preacher_id,created_at,updated_at"
 
 export type CampaignRow = Database["public"]["Tables"]["dialer_campaigns"]["Row"]
 
@@ -36,6 +42,7 @@ export interface CreateCampaignInput {
   campaignTime?: string | null
   gapDuration?: number
   maxAttempts?: number
+  whatsAppMessage?: string | null
 }
 
 const CAMPAIGN_TRANSITIONS = {
@@ -198,6 +205,42 @@ function requireMaxAttempts(value: unknown): number {
 }
 
 /**
+ * The message callers send from their own WhatsApp, or `null` for none.
+ *
+ * A name FOLK cannot fill in is refused here as well as in the form: a caller
+ * working through a queue would send `{date}` before anyone noticed it.
+ */
+function optionalWhatsAppMessage(value: unknown): string | null {
+  if (value === null || value === undefined) {
+    return null
+  }
+
+  if (typeof value !== "string") {
+    throw new AuthzError(400, "invalid_whatsapp_message", "The WhatsApp message must be text or null.")
+  }
+
+  const message = value.trim()
+  if (message.length > WHATSAPP_MESSAGE_MAX_LENGTH) {
+    throw new AuthzError(
+      400,
+      "invalid_whatsapp_message",
+      `The WhatsApp message must be at most ${WHATSAPP_MESSAGE_MAX_LENGTH} characters.`,
+    )
+  }
+
+  const unknown = unknownMessageName(message)
+  if (unknown) {
+    throw new AuthzError(
+      400,
+      "invalid_whatsapp_message",
+      `${unknown} is not a name FOLK can fill in. Use ${CONTACT_NAME_TOKEN} or ${CALLER_NAME_TOKEN}.`,
+    )
+  }
+
+  return message.length > 0 ? message : null
+}
+
+/**
  * Campaigns read exactly like sessions. An Admin works the campaigns they
  * started; a Preacher reads the patch's campaigns, their own creations and
  * those created by active staff assigned to them; an Assistant reads the
@@ -251,6 +294,7 @@ export async function createCampaign(staff: StaffContext, input: CreateCampaignI
   const campaignTime = optionalCampaignTime(input.campaignTime)
   const gapDuration = requireGapDuration(input.gapDuration)
   const maxAttempts = requireMaxAttempts(input.maxAttempts)
+  const whatsAppMessage = optionalWhatsAppMessage(input.whatsAppMessage)
   const ownerPreacherId = staff.role === "Assistant" ? (staff.patchOwner?.userId ?? null) : staff.userId
 
   const supabaseAdmin = createSupabaseAdminClient()
@@ -265,6 +309,7 @@ export async function createCampaign(staff: StaffContext, input: CreateCampaignI
       status: "DRAFT",
       gap_duration: gapDuration,
       max_attempts: maxAttempts,
+      whatsapp_message: whatsAppMessage,
       created_by: staff.userId,
       owner_preacher_id: ownerPreacherId,
     })
@@ -282,10 +327,39 @@ export interface UpdateCampaignInput {
   name?: unknown
   description?: unknown
   campaignDate?: unknown
+  whatsAppMessage?: unknown
 }
 
 /**
- * The editable half of a campaign: its name, description and end date.
+ * The columns one save writes. The campaign page saves its message apart from
+ * the name and end date, so a message on its own is a whole save: asking for the
+ * other two would write back whatever name that page was opened with.
+ */
+function campaignChanges(input: UpdateCampaignInput) {
+  const message =
+    input.whatsAppMessage === undefined
+      ? {}
+      : { whatsapp_message: optionalWhatsAppMessage(input.whatsAppMessage) }
+
+  if (
+    input.whatsAppMessage !== undefined &&
+    input.name === undefined &&
+    input.description === undefined &&
+    input.campaignDate === undefined
+  ) {
+    return message
+  }
+
+  return {
+    name: requireCampaignName(input.name),
+    description: optionalCampaignDescription(input.description),
+    campaign_date: requireCampaignDate(input.campaignDate),
+    ...message,
+  }
+}
+
+/**
+ * The editable half of a campaign: its name, description, end date and message.
  *
  * Status is deliberately not here. A transition is a lifecycle action with its
  * own matrix and its own race guard (`transitionCampaign`); letting a metadata
@@ -301,14 +375,12 @@ export async function updateCampaign(
   assertCampaignIdShape(campaignId)
   await readCampaignRow(staff, campaignId)
 
-  const name = requireCampaignName(input.name)
-  const description = optionalCampaignDescription(input.description)
-  const campaignDate = requireCampaignDate(input.campaignDate)
+  const changes = campaignChanges(input)
 
   const supabaseAdmin = createSupabaseAdminClient()
   const { data, error } = await supabaseAdmin
     .from("dialer_campaigns")
-    .update({ name, description, campaign_date: campaignDate })
+    .update(changes)
     .eq("id", campaignId)
     .eq("program_id", staff.programId)
     .select(CAMPAIGN_COLUMNS)

@@ -37,6 +37,7 @@ Source of truth for the port is `/home/dwarakadhisha-dasa/projects/autodialer` (
 | Phone normalisation to +91 | duplicated in 3 places upstream | all | Single shared helper. |
 | Survey builder, drag-and-drop, presets, FIELD PREVIEW | `lib/events/create_event_dialog.dart` | CAP-2 | **Confirmed for v1** (`SPEC.md` Decided). Options become a real table; a choice question with no options is rejected at save. |
 | Campaign gap timing | `event.gap_duration` | CAP-2, CAP-6 | Carries, but an admin can now actually set it — no admin screen could in the source. |
+| WhatsApp deep link button | *(not recorded)* | CAP-2, CAP-6 | Dropped at first, carried since 2026-12-23. The message is written with the campaign, `{name}` and `{caller}` are filled in for each contact, and the caller sends it from their own WhatsApp. |
 | Contact history on the call card | *(not present)* | CAP-6 | **New.** The source gave the caller no memory of the last conversation. |
 
 ## 2a. Additions — in the target, not the source
@@ -57,7 +58,6 @@ These have no source counterpart. They are not ports.
 | Android floating survey overlay (`lib/overlay/`, `overlay_bridge.dart`) | No browser equivalent over a native dialer. Replaced by a dedicated disposition screen plus the phone queue drawer (`ux-flows.md` §1–2). The overlay's win — never losing your place — is recovered by the queue and the call card's history; the caller surface is a phone, so there is no desktop side-by-side rail. |
 | `phone_state` stream + app-lifecycle call detection | Requires device call permissions. A browser cannot observe a `tel:` call at all. Replaced by an explicit **"I'm back"** action (`ux-flows.md` §3). |
 | `flutter_phone_direct_caller` / `tel:` external app | Becomes a plain `tel:` link. |
-| WhatsApp deep link button | Out of Non-goals (no WhatsApp messaging). Revisit separately. |
 | **AI assistant** (`ai_assistant_widget.dart`, `ai_assistant_service.dart`) | CAP-10 deferred. Its mechanism is arbitrary SQL over the whole database via `run_dynamic_sql`, gated only on `role = 'ADMIN'`, with the provider API key in a client-readable table. The `json:choice` chip UX is preserved for when a tool-based assistant ships — `architecture.md` §6. |
 | **Member RSVP** (`folk_dashboard_widget.dart`) | CAP-11 cut. Redundant with `disposition_status`, and it would add a public unauthenticated surface where the source's RLS is `USING (true)` including to anon. |
 | Phone OTP login, `access_token` table, token-login tracking | Already retired upstream; docs are stale. |
