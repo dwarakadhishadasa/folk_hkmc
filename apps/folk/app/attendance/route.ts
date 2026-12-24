@@ -11,6 +11,7 @@ import {
   normalizeMobile,
 } from "@/lib/supabase/data"
 import { isSessionVisible, listVisibleSessions } from "@/lib/sessions/data"
+import { ATTENDANCE_OPEN_HEADER } from "@/lib/sessions/live"
 import { sessionsScope } from "@/lib/sessions/scope"
 
 export const dynamic = "force-dynamic"
@@ -126,6 +127,7 @@ export async function GET(request: Request) {
     const date = searchParams.get("date") || new Date().toISOString().split("T")[0]
     let dashboardRecords: Awaited<ReturnType<typeof getAttendanceByDate>>
     const scope = await sessionsScope(staff)
+    const sessionHeaders: Record<string, string> = {}
 
     if (sessionId) {
       const session = await findSessionById(sessionId)
@@ -141,6 +143,7 @@ export async function GET(request: Request) {
         return Response.json({ error: "This session is outside your allowed scope." }, { status: 403 })
       }
 
+      sessionHeaders[ATTENDANCE_OPEN_HEADER] = String(getSessionAttendanceEligibility(session).ok)
       dashboardRecords = await getAttendanceBySessionRecord(session, { knownAttendanceIds })
     } else if (staff.role === "Admin") {
       dashboardRecords = await getAttendanceByDate(date)
@@ -160,6 +163,7 @@ export async function GET(request: Request) {
         "Cache-Control": "no-cache, no-store, must-revalidate",
         Pragma: "no-cache",
         Expires: "0",
+        ...sessionHeaders,
       },
     })
   } catch (error) {

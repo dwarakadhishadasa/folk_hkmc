@@ -92,8 +92,8 @@ Source types: `SessionFields`, `SessionRecord`. Table `public.sessions`.
 | `location_id` | uuid | FK → `public.locations(id)`, `ON DELETE RESTRICT` |
 | `public_attendance_enabled` | boolean | Must be true to accept public attendance |
 | `attendance_opens_at` | timestamptz | Window start |
-| `attendance_closes_at` | timestamptz | Window end |
-| `duration_minutes` | integer | 1 to 1440 |
+| `attendance_closes_at` | timestamptz | Window end; moved to now when staff end the session early |
+| `duration_minutes` | integer | 1 to 1440; the planned length, which ending early leaves alone |
 | `attendance_url` | text | Generated `/attendance?session=<uuid>` URL |
 | `created_by` | uuid | FK → `public.users(id)`, `ON DELETE SET NULL`; drives session RLS scope |
 | `created_at` | timestamptz | Default `now()` |

@@ -4,8 +4,8 @@
  * The seed holds one open session and one out-of-scope session, so this spec
  * owns the three derived statuses, an attendance total and the assistant-
  * created row a Preacher must see. Every row is disposable and removed in
- * `afterAll`; the status-flip row is removed in its own `finally` because it is
- * created inside the test that watches it expire.
+ * `afterAll`; the status-flip and ended rows are removed in their own `finally`
+ * because they are created inside the tests that watch them close.
  *
  * `SessionsAutoRefresh` calls `router.refresh()`, not `location.reload()`; the
  * flip test leaves a marker on `window` and asserts it survives, which is what
@@ -241,6 +241,62 @@ test.describe("sessions overview", () => {
     }
   })
 
+  test("ends a live session before its time is up", async ({ page, context }) => {
+    const client = sessionsFixtureClient()
+    const ending = await createSessionFixture(client, {
+      name: `${tag} Ending`,
+      sessionDate: programDateToday(),
+      opensAt: isoDaysFromNow(-1 / 24),
+      closesAt: isoDaysFromNow(1 / 24),
+      locationId: locations[0]!.id,
+      preacherId: admin.id,
+      createdBy: admin.id,
+    })
+    const liveUrl = new RegExp(`/sessions/${ending.id}/live$`)
+    const detailUrl = new RegExp(`/sessions/${ending.id}$`)
+
+    try {
+      const otherScreen = await context.newPage()
+      await otherScreen.goto(`/sessions/${ending.id}/live`)
+      await expect(otherScreen.getByRole("heading", { name: "Live Attendance" })).toBeVisible()
+
+      await page.goto("/sessions")
+      const row = page.locator(`[data-session-row="${ending.name}"]`)
+      await row.getByRole("link", { name: `Open ${ending.name}` }).click()
+      await expect(page).toHaveURL(liveUrl)
+      const question = page.getByRole("alertdialog", { name: `End “${ending.name}”?` })
+
+      await page.getByRole("button", { name: "End session" }).click()
+      await question.getByRole("button", { name: "Keep it open" }).click()
+      await expect(question).toBeHidden()
+      await expect(page).toHaveURL(liveUrl)
+
+      await page.getByRole("button", { name: "End session" }).click()
+      await question.getByRole("button", { name: "End session" }).click()
+
+      await expect(page).toHaveURL(detailUrl)
+      await expect(page.locator("[data-session-status-pill]")).toHaveAttribute(
+        "data-session-status-pill",
+        "Completed",
+      )
+
+      const checkIn = await page.request.post("/attendance", {
+        data: { mobile: contacts[0]!.phone, sessionId: ending.id },
+      })
+      expect(checkIn.status()).toBe(403)
+
+      // Back must not bring up the list as it was before.
+      await page.goBack()
+      await expect(row).toHaveAttribute("data-session-status", "Completed")
+
+      // Another open screen hears of it from its next refresh, not from a reload.
+      await otherScreen.getByRole("button", { name: "Refresh" }).click()
+      await expect(otherScreen).toHaveURL(detailUrl)
+    } finally {
+      await deleteSessionFixtures(client, [ending.id])
+    }
+  })
+
   test("moves the 90-day insight charts onto the overview and matches attendance", async ({ page }) => {
     const client = sessionsFixtureClient()
     const today = programDateToday()
@@ -432,5 +488,11 @@ test.describe("sessions scope for a preacher", () => {
 
     await expect(page.locator(`[data-session-row="${foreign.name}"]`)).toHaveCount(0)
     await expect(page.locator(`[data-session-row="${assistantCreated.name}"]`)).toBeVisible()
+  })
+
+  test("cannot end a session outside their scope", async ({ request }) => {
+    const response = await request.post(`/api/sessions/${foreign.id}/end`)
+
+    expect(response.status()).toBe(404)
   })
 })

@@ -176,8 +176,8 @@ export default async function SessionsOverviewPage({
               <p className="flex items-start gap-1.5">
                 <Info className="mt-px size-3 shrink-0" aria-hidden="true" />
                 <span>
-                  Status is automatic — a session completes once its duration elapses. Select one for its
-                  attendees.
+                  Status is automatic — a session completes once its duration elapses or it is ended early.
+                  Select one for its attendees.
                 </span>
               </p>
             </div>
