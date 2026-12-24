@@ -21,7 +21,7 @@ The Sessions module is where the programme records who actually came, but today 
   - **success:** `/sessions` lists sessions newest first; each row carries name, date, location, attendance total and status; the desktop location filter narrows the list; an empty scope renders the Campaign empty state; the mobile list carries no location filter.
 
 - **CAP-2** — Automatic status
-  - **intent:** Each session's status follows its creation time and duration without any manual action or scheduled job.
+  - **intent:** Each session's status follows its attendance window without any manual action or scheduled job.
   - **success:** `Upcoming` before the window opens; `Live now` between `attendance_opens_at` and `attendance_closes_at`; `Completed` at the close. A page left open across the boundary re-renders without a reload, and no row is written.
 
 - **CAP-3** — Session detail and attendee contact
@@ -48,6 +48,10 @@ The Sessions module is where the programme records who actually came, but today 
   - **intent:** Staff can watch a live session's attendance dashboard, one per live session, and reach it from the session they just started.
   - **success:** `/sessions/<id>/live` renders the live dashboard for a visible session that is `Live now`; creating a session lands there; opening a `Live now` row or its detail URL lands there; two live sessions in one scope have two independent URLs; a session that is not live at `/live` redirects to its detail; a malformed or foreign id is 404.
 
+- **CAP-9** — End a session early
+  - **intent:** Staff can close a live session's attendance before its duration is up.
+  - **success:** `End session` on the live dashboard asks first, then moves `attendance_closes_at` to now and opens the session's detail as `Completed`; the next check-in is refused; another open dashboard for that session leaves its QR code within one poll; `duration_minutes` keeps the planned length; a session outside the caller's scope is 404 and one that has not started is refused.
+
 ## Constraints
 
 - **No table or column change.** `sessions`, `attendance`, `contacts`, `locations` stay as they are; read-only PostgreSQL functions may be added and are called through `.rpc()`.
@@ -55,7 +59,7 @@ The Sessions module is where the programme records who actually came, but today 
 - **Attendance total** is `count(attendance)` for the session. There is no capacity, invite or expected-headcount field; show totals only, never `x of y`.
 - **No contact email** exists in the schema and the design has none; do not render an email row.
 - **No absence data.** Attendance history lists attended sessions only.
-- **Public attendance is always enabled.** `public_attendance_enabled` is true for every session and is not read when deriving status; only the creation time and duration decide `Upcoming`, `Live now` or `Completed`.
+- **Public attendance is always enabled.** `public_attendance_enabled` is true for every session and is not read when deriving status; only the attendance window decides `Upcoming`, `Live now` or `Completed`.
 - **Null dates resolve to `Completed`**, never an endless live session.
 - **Scope** (see `data-model.md`): an Admin sees the sessions they created; a Preacher sees their own sessions, sessions where they are the owning preacher, and sessions created by the assistants assigned to them; an Assistant sees their own, their assigned preacher's, and sessions they own. A Preacher's and an Assistant's scope widens today's creator-only `/api/sessions` read — a deliberate behaviour change — while an Admin stays creator-only.
 - **The `sessions` SELECT policy is unchanged**: it keeps the assistant-created term and stays programme-wide for an Admin, so `/manage`'s authenticated read is not narrowed; `/sessions` reads through the narrower `sessions_visible` function.
@@ -66,7 +70,7 @@ The Sessions module is where the programme records who actually came, but today 
 
 ## Non-goals
 
-- Scheduling a future session; editing, cancelling or deleting a session.
+- Scheduling a future session; editing, cancelling, reopening or deleting a session.
 - Capacity, invitations, registration or expected headcount; a capacity-based "Needs attention" card.
 - Contact email, absence tracking or attendance correction.
 - Per-session CSV export; call logging, disposition or Campaign integration.
@@ -78,7 +82,7 @@ A staff member opens `/sessions` and sees every session in their scope with the 
 
 ## Verification
 
-- `e2e/specs/sessions-overview.spec.ts` — table fields, location filter, empty state, status flip across `attendance_closes_at`, a preacher seeing a session created by their assigned assistant, live rows, a newly created session landing on `/sessions/<id>/live`, and the insight charts matching a direct 90-day count.
+- `e2e/specs/sessions-overview.spec.ts` — table fields, location filter, empty state, status flip across `attendance_closes_at`, a preacher seeing a session created by their assigned assistant, live rows, a newly created session landing on `/sessions/<id>/live`, a live session ended early, and the insight charts matching a direct 90-day count.
 - `e2e/specs/sessions-detail.spec.ts` — attendee rows, the contact modal with every contact field and attended history, no email or action buttons, foreign session id is 404.
 - `pnpm test:static` and `pnpm test:unit` before done; full `pnpm test:e2e` before a PR because `lib/supabase/data.ts` is shared.
 - Claim the new matrix rows in `matrix-coverage-map.md`; do not add a second runner.

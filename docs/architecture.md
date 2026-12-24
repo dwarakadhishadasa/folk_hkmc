@@ -143,7 +143,7 @@ When `/register?session=<id>` is used, `POST /api/registration` validates sessio
 
 ### Live Dashboard
 
-`LiveAttendanceDashboard` polls `GET /attendance?session=<id>` every 20 seconds while visible. It sends up to 100 known attendance UUIDs so the server can return only new records for that session.
+`LiveAttendanceDashboard` polls `GET /attendance?session=<id>` every 20 seconds while visible. It sends up to 100 known attendance UUIDs so the server can return only new records for that session. The `X-Attendance-Open` response header says whether the session still takes check-ins, so a dashboard left open on another screen leaves its QR code within one poll of the session being ended.
 
 ### Staff Contact Creation
 
@@ -158,6 +158,10 @@ The key is a `public.users` UUID; the route trims it, resolves the preacher with
 ### Session Creation
 
 `POST /api/sessions` requires Admin or Preacher. The route validates program membership and location scope, creates a `sessions` row, generates `/attendance?session=<uuid>` using the app's `NEXT_PUBLIC_SITE_URL`, and writes the attendance URL back.
+
+### Ending a Session Early
+
+`POST /api/sessions/[sessionId]/end` (`lib/sessions/end.ts`) closes a live session before its duration is up. Whoever can open the session's live dashboard can end it. Session status is derived and never stored, so the only write is `attendance_closes_at = now`: every reader then sees `Completed` and `POST /attendance` refuses the next check-in. `duration_minutes` keeps the planned length.
 
 ### Staff Invites
 

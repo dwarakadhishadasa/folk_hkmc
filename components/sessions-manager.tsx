@@ -1,7 +1,7 @@
 "use client"
 
 import type { FormEvent } from "react"
-import { useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useState } from "react"
 import { motion, useReducedMotion } from "framer-motion"
 import { LiveAttendanceDashboard, type DashboardSessionContext } from "@/components/live-attendance-dashboard"
 import { EASE_IN_OUT_SINE, EASE_OUT_CUBIC } from "@/lib/motion"
@@ -221,6 +221,10 @@ export function SessionsManager({ locations }: { locations: LocationOption[] }) 
     return () => window.clearTimeout(timeout)
   }, [sessions, now])
 
+  const dropSession = useCallback((sessionId: string) => {
+    setSessions((current) => current.filter((session) => session.id !== sessionId))
+  }, [])
+
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault()
     setIsSubmitting(true)
@@ -253,7 +257,7 @@ export function SessionsManager({ locations }: { locations: LocationOption[] }) 
   }
 
   if (dashboardSession) {
-    return <LiveAttendanceDashboard activeSession={dashboardSession} />
+    return <LiveAttendanceDashboard activeSession={dashboardSession} onEnded={dropSession} />
   }
 
   return (

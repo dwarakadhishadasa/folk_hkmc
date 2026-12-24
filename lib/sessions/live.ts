@@ -13,6 +13,13 @@
  * client components.
  */
 
+/**
+ * Set by `GET /attendance?session=`: `false` once the session takes no more
+ * check-ins. A session can be ended early from another screen, so a live
+ * dashboard cannot rely on the closing time it was opened with.
+ */
+export const ATTENDANCE_OPEN_HEADER = "X-Attendance-Open"
+
 export interface LiveWindow {
   publicAttendanceEnabled: boolean | null | undefined
   attendanceOpensAt: string | null | undefined

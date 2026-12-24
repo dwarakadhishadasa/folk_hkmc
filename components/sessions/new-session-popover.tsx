@@ -142,7 +142,7 @@ export function NewSessionPopover({
               New session
             </h2>
             <p className="mt-0.5 text-[12px] leading-4 text-[var(--muted-foreground)]">
-              Attendance opens now and closes after the duration.
+              Attendance opens now and closes after the duration, or when you end the session.
             </p>
           </div>
 

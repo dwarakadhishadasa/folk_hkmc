@@ -282,8 +282,9 @@ visible.
 
 | Source | Spec | Tests |
 |---|---|---|
-| `apps/folk/app/sessions/**`, `components/sessions/**`, `lib/sessions/**`, `supabase/migrations/20261101000000_sessions_flow.sql` | `e2e/specs/sessions-overview.spec.ts` | 11 |
+| `apps/folk/app/sessions/**`, `components/sessions/**`, `lib/sessions/**`, `supabase/migrations/20261101000000_sessions_flow.sql` | `e2e/specs/sessions-overview.spec.ts` | 15 |
 | " | `e2e/specs/sessions-detail.spec.ts` | 9 |
+| `lib/sessions/end.ts`, `apps/*/app/api/sessions/[sessionId]/end/route.ts` | `lib/sessions/end.test.ts` (unit) | 6 |
 
 The overview spec owns why the three derived statuses are visible, why the
 location filter narrows the rows without moving the programme-wide figures, and
@@ -301,6 +302,12 @@ The live dashboard is its own URL per session — `/sessions/<id>/live` — so t
 live sessions in one scope do not share a screen. A live row, and a direct
 detail visit for a live session, both land there; a session that is not live at
 `/live` redirects to the detail.
+
+Ending a session early is held in two places. The unit test runs the route's
+handler against a table in memory: only the close moves, only on that session,
+and only for someone who can see it. The overview spec presses the button and
+asserts what follows: the session page reads `Completed`, a check-in is refused,
+and a second open screen leaves its QR code on its next refresh.
 
 The fixtures are disposable sessions, contacts and one location, written with
 the service role and removed in `afterAll`. They are not the seed: the seed's

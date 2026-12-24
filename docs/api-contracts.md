@@ -167,6 +167,8 @@ Responses:
 - `403 { error, code? }` when outside role/session scope
 - `404 { error }` for invalid session
 
+With `session`, the `X-Attendance-Open` response header is `false` once the session takes no more check-ins, whether its time ran out or someone ended it. An open live dashboard leaves its QR code when it reads that.
+
 ## Staff Contact API
 
 ### `POST /api/contact`
@@ -268,6 +270,19 @@ Responses:
 - `400/403/500 { error, code? }`
 
 The generated attendance URL is `/attend?session=<uuid>` and is written back to `sessions.attendance_url`.
+
+### `POST /api/sessions/[sessionId]/end`
+
+Ends a live session before its duration is up, by moving `attendance_closes_at` to now. An ended session cannot be opened again.
+
+Auth: Admin, Preacher, or Assistant, for a session they can open on `/sessions`.
+
+Responses:
+
+- `204` once the session is over, including one that had already closed
+- `401/403/500 { error, code? }`
+- `404 { error, code }` for an unknown id or a session outside the caller's scope
+- `409 { error, code }` for a session that has not started
 
 ## Admin APIs
 

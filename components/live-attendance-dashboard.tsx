@@ -1,11 +1,15 @@
 "use client"
 
 import { useState, useEffect, useCallback, useRef } from "react"
+import { useRouter } from "next/navigation"
 import { Copy, Share2 } from "lucide-react"
 import { QRCodeSVG } from "qrcode.react"
+import { SessionDetailSkeleton } from "@/apps/folk/app/_components/loading/session-skeletons"
 import { DestinationLink } from "@/components/destination-link"
 import { tagSlot } from "@/components/grid/grid-cell-renderers"
+import { EndSessionButton } from "@/components/sessions/end-session-button"
 import { currentProgramProfile } from "@/lib/current-program"
+import { ATTENDANCE_OPEN_HEADER } from "@/lib/sessions/live"
 
 interface AttendanceRecord {
   id: string
@@ -25,8 +29,16 @@ export interface DashboardSessionContext {
 const MAX_TIMEOUT_DELAY_MS = 2_147_483_647
 const MAX_KNOWN_ATTENDANCE_IDS = 1000
 
-export function LiveAttendanceDashboard({ activeSession }: { activeSession?: DashboardSessionContext }) {
+export function LiveAttendanceDashboard({
+  activeSession,
+  onEnded,
+}: {
+  activeSession?: DashboardSessionContext
+  /** Takes the screen on once the session has ended early. Without it, the page asks the server again. */
+  onEnded?: (sessionId: string) => void
+}) {
   const { branding } = currentProgramProfile
+  const router = useRouter()
   const [attendanceList, setAttendanceList] = useState<AttendanceRecord[]>([])
   const [isLoading, setIsLoading] = useState(false)
   const [lastRefresh, setLastRefresh] = useState<Date | null>(null)
@@ -62,6 +74,20 @@ export function LiveAttendanceDashboard({ activeSession }: { activeSession?: Das
     attendanceIdsRef.current = attendanceList.map((record) => record.id)
   }, [attendanceList])
 
+  const leaveEndedSession = useCallback(
+    (sessionId: string) => {
+      if (onEnded) {
+        onEnded(sessionId)
+      } else {
+        // The server answers a closed session's live URL with the session's own
+        // page. Refreshing also drops the list kept for Back, which would still
+        // show the session as live.
+        router.refresh()
+      }
+    },
+    [onEnded, router],
+  )
+
   const fetchAttendance = useCallback(async () => {
     if (!activeSessionId || document.hidden) {
       return
@@ -84,7 +110,9 @@ export function LiveAttendanceDashboard({ activeSession }: { activeSession?: Das
         headers: { "Cache-Control": "no-cache" },
       })
 
-      if (res.ok) {
+      if (res.headers.get(ATTENDANCE_OPEN_HEADER) === "false") {
+        leaveEndedSession(activeSessionId)
+      } else if (res.ok) {
         const data = await res.json()
         setAttendanceList((prevList) => {
           const newRecords = data as AttendanceRecord[]
@@ -104,7 +132,7 @@ export function LiveAttendanceDashboard({ activeSession }: { activeSession?: Das
     } finally {
       setIsLoading(false)
     }
-  }, [activeSessionId])
+  }, [activeSessionId, leaveEndedSession])
 
   useEffect(() => {
     if (!activeSessionId) {
@@ -176,6 +204,16 @@ export function LiveAttendanceDashboard({ activeSession }: { activeSession?: Das
             <span className="h-2 w-2 animate-pulse rounded-full bg-success" />
             Live
           </span>
+          {activeSession && hasActiveSession ? (
+            <EndSessionButton
+              // An open question must not carry over to the next session on this screen.
+              key={activeSession.id}
+              sessionId={activeSession.id}
+              sessionName={activeSession.name}
+              openingFrame={onEnded ? undefined : <SessionDetailSkeleton name={activeSession.name} />}
+              onEnded={leaveEndedSession}
+            />
+          ) : null}
         </div>
       </div>
 

@@ -181,6 +181,7 @@ All handlers perform common staff-context reads unless noted.
 | `POST /api/volunteers/invite`, `POST /api/admin/invite-user` | Invite forms; text-only pending, overlapping operations possible |
 | `POST /api/admin/locations` | Admin invite; “Adding...”, Enter can bypass disabled button |
 | `POST /api/sessions` | New session popover; “Starting...”, separate insert and attendance-URL update |
+| `POST /api/sessions/[sessionId]/end` | Live dashboard's “End session”; the session page's loading frame from the click, and a failure brings the question back with its reason |
 | `GET /attendance` | Live dashboard; initial/empty ambiguity, overlapping polls, stale rows unmarked |
 | `GET /api/sessions/[sessionId]/attendees/[contactId]` | Out-of-patch attendee summary; text-only loading, no retry |
 | `GET /api/manage/contacts/[contactId]/record` | Contact record; centered text loading, error dialog without retry |
