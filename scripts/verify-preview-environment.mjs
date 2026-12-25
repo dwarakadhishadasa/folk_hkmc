@@ -15,11 +15,12 @@
  *   3. the fixture seed is present, including active password-sign-in staff;
  *   4. the preview origin serves /login and reports no staff to anonymous callers;
  *   5. the served client bundle contains the preview ref and not the production ref;
- *   6. /preview-login serves the QA form with FOLK fixture accounts and /login links to it.
+ *   6. /preview-login serves the QA form with the program's fixture accounts and /login links to it.
  *
  * Usage:
  *   node scripts/verify-preview-environment.mjs
  *   node scripts/verify-preview-environment.mjs --base-url https://...
+ *   node scripts/verify-preview-environment.mjs --program gita-life --base-url https://...
  *
  * Credentials: `SUPABASE_ACCESS_TOKEN` from `.env.migration.local`. The script
  * never prints a key or a URL containing one.
@@ -46,6 +47,16 @@ const argv = process.argv.slice(2)
 function flagValue(name) {
   const index = argv.indexOf(name)
   return index === -1 ? undefined : argv[index + 1]
+}
+
+const program = flagValue("--program") || "folk"
+if (!["folk", "gita-life"].includes(program)) {
+  console.error(`ERROR unknown --program ${program}; use folk or gita-life`)
+  process.exit(1)
+}
+if (program !== "folk" && !flagValue("--base-url")) {
+  console.error(`ERROR --program ${program} needs --base-url; only FOLK has a default address`)
+  process.exit(1)
 }
 
 const baseUrl = (flagValue("--base-url") || DEFAULT_BASE_URL).replace(/\/+$/, "")
@@ -161,13 +172,13 @@ try {
       (select count(*) from public.contacts)::int as contacts,
       (select count(*) from public.sessions)::int as sessions,
       (select count(*) from public.attendance)::int as attendance,
-      (select count(*) from public.users where program_id = 'folk' and status = 'Active' and email like '%.fixture.test')::int as folk_fixture_staff
+      (select count(*) from public.users where program_id = '${program}' and status = 'Active' and email like '%.fixture.test')::int as program_fixture_staff
   `)
-  const minimums = { users: 8, locations: 4, contacts: 4, sessions: 4, attendance: 4, folk_fixture_staff: 4 }
+  const minimums = { users: 8, locations: 4, contacts: 4, sessions: 4, attendance: 4, program_fixture_staff: 4 }
   const short = Object.entries(minimums).filter(([table, minimum]) => (counts?.[table] ?? 0) < minimum)
   if (short.length === 0) {
     pass(
-      `fixtures present: ${counts.users} users, ${counts.folk_fixture_staff} active FOLK fixture staff, ` +
+      `fixtures present: ${counts.users} users, ${counts.program_fixture_staff} active ${program} fixture staff, ` +
         `${counts.locations} locations, ${counts.contacts} contacts, ${counts.sessions} sessions, ` +
         `${counts.attendance} attendance`,
     )
@@ -234,10 +245,10 @@ try {
     fail(`${baseUrl}/preview-login returned HTTP ${previewLogin.status}`)
   }
 
-  if (previewLogin.status === 200 && previewLoginHtml.includes("@folk.fixture.test")) {
-    pass("preview password sign-in page lists FOLK fixture accounts")
+  if (previewLogin.status === 200 && previewLoginHtml.includes(`@${program}.fixture.test`)) {
+    pass(`preview password sign-in page lists ${program} fixture accounts`)
   } else {
-    fail("preview password sign-in page does not list any FOLK fixture account")
+    fail(`preview password sign-in page does not list any ${program} fixture account`)
   }
 
   const loginHtml = await (await fetch(`${baseUrl}/login`, { signal: AbortSignal.timeout(60_000) })).text()

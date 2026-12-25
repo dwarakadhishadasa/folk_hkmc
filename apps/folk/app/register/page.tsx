@@ -18,7 +18,7 @@ import {
 } from "@/components/auth-form-styles"
 import { cn } from "@/lib/utils"
 
-import { AuthFormSkeleton, ButtonLoading, LoadingRegion } from "../_components/loading"
+import { AuthFormSkeleton, ButtonLoading, LoadingRegion } from "@/components/loading"
 
 const SERVER_FAILURE_MESSAGE = "We couldn't submit your registration. Please try again."
 const UNKNOWN_OUTCOME_MESSAGE =

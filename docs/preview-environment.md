@@ -244,11 +244,50 @@ branch. A CLI deployment without a git branch context leaves
 `VERCEL_GIT_COMMIT_REF` empty, so the route returns 404; use
 `git push origin dev:preview`.
 
-The current preview deployment is FOLK. Both apps carry the page, but there is no
-documented Gita Life preview deployment; a Gita Life `preview` branch deployment
-would enable its own page. The seeder writes both programs' `attendance_url` from
-the one `SITE_URL`, so a Gita Life preview would need its own origin if it is
-added.
+The current preview deployment is FOLK. Both apps carry the page. Setting up the
+Gita Life one is described next.
+
+## Gita Life preview
+
+**Status 2026-12-25: the code is ready; the Vercel project is not connected to Git yet.**
+
+Gita Life previews from the same `preview` branch and the same preview database
+as FOLK. Its fixture staff (`@gita-life.fixture.test`), locations and sessions are
+already seeded there, separated by `program_id`.
+
+It follows FOLK's pattern: one Vercel project, `gita-life`
+(`prj_HEapC71lBCRZg0rv7DICEKpVs18h`), for both live and preview.
+
+That project also serves the live site, which is still the older Airtable-based
+app. Its production branch must therefore **not** be `master` or `main`: a push
+there would replace the live site before Gita Life's data is moved. Move it to
+`master` only as part of that cutover (see `docs/deployment-guide.md`).
+
+1. Connect the `gita-life` project to the `folk_hkmc` repository. Straight away,
+   set its production branch to a branch nobody pushes to, such as
+   `gita-life-live`, and confirm that the live deployment has not changed.
+2. Root Directory `apps/gita-life`, with files outside the root directory included.
+   Build command `pnpm build`, Node 24.x. `apps/gita-life/vercel.json` already
+   puts its functions in Mumbai. These settings also apply to later production
+   builds.
+3. Set the variables from step 6 of the bootstrap above, for **Preview only**, with
+   the same values as `folk-hkmc`. The project already has Preview variables from
+   June 2026 for the older app; replace them, because they may point at another
+   database. `NEXT_PUBLIC_SITE_URL` is the exception: use this project's own
+   `git-preview` address. Change nothing in Production.
+4. Turn off Vercel's deployment protection for previews, as on `folk-hkmc`, so
+   testers do not need a Vercel login.
+5. Push `preview`. Its deployment serves `/preview-login` with the Gita Life
+   fixture accounts and the same shared password as FOLK's.
+6. To test sign-in by emailed code and invite links as well, add the new address and
+   the same address plus `/auth/confirm` to the preview database's Auth allow list.
+7. Re-run the seeder with `GITA_LIFE_SITE_URL=<the new address>` beside `SITE_URL`,
+   so that the seeded Gita Life attendance link opens the Gita Life app.
+8. Check it:
+
+   ```bash
+   node scripts/verify-preview-environment.mjs --program gita-life --base-url <the new address>
+   ```
 
 ## Free-plan pause and restore
 

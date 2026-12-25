@@ -1,7 +1,7 @@
 import { getStaffContext } from "@/lib/authz"
 import { transitionCampaign, type CampaignTransitionAction } from "@/lib/dialer/campaigns"
 import { dialerErrorResponse } from "@/lib/dialer/scope"
-import { readJsonBody } from "@/apps/folk/app/api/dialer/_lib/request-body"
+import { readJsonBody } from "@/lib/dialer/request-body"
 
 export const dynamic = "force-dynamic"
 

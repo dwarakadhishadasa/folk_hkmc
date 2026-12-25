@@ -42,6 +42,8 @@
   --program-accent: var(--accent);
   --program-accent-light: color-mix(in oklab, var(--accent) 84%, white);
   --program-accent-dark: color-mix(in oklab, var(--accent) 86%, black);
+  /* Ink on a `--program-accent` surface. */
+  --program-accent-foreground: var(--accent-foreground);
   --program-ivory: var(--ivory);
   --program-text: var(--charcoal);
   /* App header, light. The course landing's amber bar is the light theme's

@@ -343,8 +343,9 @@ The contract gate is the non-browser half:
 `pnpm test:dashboard-contract` creates a disposable campaign slice and compares
 the overview and candidates payloads with direct SQL, including the
 `campaign_progress` reconciliation and the unlinked-campaign `attended: null`
-rule. Run it with `--program gita-life` to assert the `p_has_dialer = false`
-path without starting the second app.
+rule. Run it with `--program gita-life` to check the second program without
+starting its app, and with `--no-dialer` to assert the `p_has_dialer = false`
+path.
 
 `components/header.tsx` and the four login landing-path files are shared, so a
 change there still escalates to the full `pnpm test:e2e`.

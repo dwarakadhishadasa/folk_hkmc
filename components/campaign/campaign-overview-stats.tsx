@@ -89,7 +89,7 @@ export function CampaignOverviewStats({ entries }: { entries: CampaignOverviewEn
 
   return (
     <section aria-label="Campaign totals">
-      <dl className="grid grid-cols-2 gap-3 md:grid-cols-5 md:gap-4">
+      <dl className="grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4 xl:grid-cols-5">
         {tiles.map((tile) => {
           const Icon = tile.icon
 

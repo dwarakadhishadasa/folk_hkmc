@@ -330,7 +330,7 @@ export function SessionsManager({ locations }: { locations: LocationOption[] }) 
         <button
           type="submit"
           disabled={isSubmitting || locations.length === 0}
-          className="inline-flex h-12 items-center justify-center rounded-full bg-[var(--program-accent)] px-5 text-sm font-semibold text-[var(--accent-foreground)] shadow-lg shadow-[var(--program-accent)]/20 transition-[background-color,box-shadow,transform] hover:-translate-y-0.5 hover:bg-[var(--program-accent-dark)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:bg-muted disabled:text-muted-foreground disabled:shadow-none disabled:hover:translate-y-0 md:col-span-3"
+          className="inline-flex h-12 items-center justify-center rounded-full bg-[var(--program-accent)] px-5 text-sm font-semibold text-[var(--program-accent-foreground)] shadow-lg shadow-[var(--program-accent)]/20 transition-[background-color,box-shadow,transform] hover:-translate-y-0.5 hover:bg-[var(--program-accent-dark)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:bg-muted disabled:text-muted-foreground disabled:shadow-none disabled:hover:translate-y-0 md:col-span-3"
         >
           {isSubmitting ? "Starting..." : "Start Session"}
         </button>

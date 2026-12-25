@@ -233,7 +233,7 @@ function optionalWhatsAppMessage(value: unknown): string | null {
     throw new AuthzError(
       400,
       "invalid_whatsapp_message",
-      `${unknown} is not a name FOLK can fill in. Use ${CONTACT_NAME_TOKEN} or ${CALLER_NAME_TOKEN}.`,
+      `${unknown} is not a name the app can fill in. Use ${CONTACT_NAME_TOKEN} or ${CALLER_NAME_TOKEN}.`,
     )
   }
 

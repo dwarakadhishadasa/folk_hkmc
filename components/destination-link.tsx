@@ -4,27 +4,26 @@ import { useLayoutEffect, useState, useTransition, type ComponentProps, type Rea
 import Link, { useLinkStatus } from "next/link"
 import { useRouter } from "next/navigation"
 
-import { AssignHeaderSkeleton, AssignPageLoading } from "@/apps/folk/app/_components/loading/assign-contacts-loading"
+import { AssignHeaderSkeleton, AssignPageLoading } from "@/components/loading/assign-contacts-loading"
 import {
   CallQueueSkeleton,
   CampaignCallersSkeleton,
   CampaignReportsSkeleton,
   CampaignsOverviewSkeleton,
   CompletedCampaignSkeleton,
-} from "@/apps/folk/app/_components/loading/campaign-skeletons"
-import { ContactsOverviewSkeleton } from "@/apps/folk/app/_components/loading/contacts-skeletons"
-import { DashboardSkeleton } from "@/apps/folk/app/_components/loading/dashboard-skeletons"
-import { ContactFormSkeleton, InviteSkeleton } from "@/apps/folk/app/_components/loading/form-skeletons"
-import { LiveSessionSkeleton } from "@/apps/folk/app/_components/loading/live-session-skeleton"
+} from "@/components/loading/campaign-skeletons"
+import { ContactsOverviewSkeleton } from "@/components/loading/contacts-skeletons"
+import { DashboardSkeleton } from "@/components/loading/dashboard-skeletons"
+import { ContactFormSkeleton, InviteSkeleton } from "@/components/loading/form-skeletons"
+import { LiveSessionSkeleton } from "@/components/loading/live-session-skeleton"
 import {
   SessionDetailSkeleton,
   SessionsOverviewSkeleton,
-} from "@/apps/folk/app/_components/loading/session-skeletons"
+} from "@/components/loading/session-skeletons"
 import { DashboardGlow } from "@/components/dashboard/dashboard-glow"
 import { DestinationLoading } from "@/components/destination-loading"
 import { PageLoadingVeil } from "@/components/loading-veil"
 import { useNavigationFeedback } from "@/components/navigation-feedback-provider"
-import { currentProgramProfile } from "@/lib/current-program"
 
 interface DestinationRecord {
   /** The session's or campaign's own name, shown while the rest of it is read. */
@@ -115,8 +114,7 @@ function destinationView(path: string, query: URLSearchParams, record: Destinati
 function OpeningDestination({ href, ...record }: DestinationRecord & { href: string }) {
   const { showOpening } = useNavigationFeedback()
   const { pathname: path, searchParams } = new URL(href, window.location.origin)
-  // The frames draw FOLK's pages; Gita Life serves different ones at these paths.
-  const view = currentProgramProfile.id === "folk" ? destinationView(path, searchParams, record) : null
+  const view = destinationView(path, searchParams, record)
   const hasView = view !== null
 
   // Before paint, so the header never shows its spinner for a page that has a frame.

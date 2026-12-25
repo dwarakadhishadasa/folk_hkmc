@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation"
 import {
   AssignContactsLoading,
   AssignContactsPhoneLoading,
-} from "@/apps/folk/app/_components/loading/assign-contacts-loading"
+} from "@/components/loading/assign-contacts-loading"
 import { AssignContactsSelect } from "@/components/campaign/assign-contacts-select"
 import type {
   AssignableCallerView,

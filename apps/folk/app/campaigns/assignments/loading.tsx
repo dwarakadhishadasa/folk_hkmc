@@ -1,4 +1,4 @@
-import { CallQueueSkeleton } from "../../_components/loading"
+import { CallQueueSkeleton } from "@/components/loading"
 
 export default function CampaignAssignmentsLoading() {
   return <CallQueueSkeleton />
