@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback, useRef } from "react"
 import { useRouter } from "next/navigation"
 import { Copy, Share2 } from "lucide-react"
 import { QRCodeSVG } from "qrcode.react"
-import { SessionDetailSkeleton } from "@/apps/folk/app/_components/loading/session-skeletons"
+import { SessionDetailSkeleton } from "@/components/loading/session-skeletons"
 import { DestinationLink } from "@/components/destination-link"
 import { tagSlot } from "@/components/grid/grid-cell-renderers"
 import { EndSessionButton } from "@/components/sessions/end-session-button"
@@ -248,7 +248,7 @@ export function LiveAttendanceDashboard({
                     <button
                       type="button"
                       onClick={shareAttendanceLink}
-                      className="inline-flex h-10 items-center justify-center gap-2 rounded-full bg-[var(--program-accent)] px-4 text-sm font-semibold text-[var(--accent-foreground)] shadow-sm shadow-[var(--program-accent)]/20 transition-[background-color,transform] hover:-translate-y-0.5 hover:bg-[var(--program-accent-dark)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className="inline-flex h-10 items-center justify-center gap-2 rounded-full bg-[var(--program-accent)] px-4 text-sm font-semibold text-[var(--program-accent-foreground)] shadow-sm shadow-[var(--program-accent)]/20 transition-[background-color,transform] hover:-translate-y-0.5 hover:bg-[var(--program-accent-dark)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       <Share2 className="h-4 w-4" aria-hidden="true" />
                       Share
@@ -285,7 +285,7 @@ export function LiveAttendanceDashboard({
               <div>
                 <h2 className="text-lg font-semibold font-[family-name:var(--font-poppins)] flex items-center gap-2">
                   {"Today's Attendance"}
-                  <span className="inline-block bg-[var(--program-accent)] text-[var(--accent-foreground)] px-2.5 py-0.5 rounded-full text-xs font-bold">
+                  <span className="inline-block bg-[var(--program-accent)] text-[var(--program-accent-foreground)] px-2.5 py-0.5 rounded-full text-xs font-bold">
                     {attendanceList.length}
                   </span>
                 </h2>

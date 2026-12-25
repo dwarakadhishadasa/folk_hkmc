@@ -18,7 +18,7 @@ import { useAuth } from "@/lib/auth-context"
 import { safeStaffRedirectPath } from "@/lib/staff-routes"
 import { cn } from "@/lib/utils"
 
-import { ButtonLoading, LoadingSpinner, LoginPageSkeleton } from "../_components/loading"
+import { ButtonLoading, LoadingSpinner, LoginPageSkeleton } from "@/components/loading"
 
 let lastAuthCallbackHandoff = ""
 const MIN_EMAIL_OTP_LENGTH = 6

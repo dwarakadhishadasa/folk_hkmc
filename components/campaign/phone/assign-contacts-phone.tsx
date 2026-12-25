@@ -4,7 +4,7 @@ import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState
 import { useRouter } from "next/navigation"
 import { ArrowLeft, ChevronDown, ListFilter, Pencil, Search, X } from "lucide-react"
 
-import { CampaignsOverviewSkeleton } from "@/apps/folk/app/_components/loading/campaign-skeletons"
+import { CampaignsOverviewSkeleton } from "@/components/loading/campaign-skeletons"
 import { locationNamesById } from "@/components/campaign/assign-contacts-columns"
 import type {
   AssignableCallerView,

@@ -13,7 +13,7 @@ import { requireCampaignAdmin } from "@/lib/dialer/scope"
 import { listLocations } from "@/lib/supabase/data"
 import { loadLastSavedView, loadSavedViews } from "@/lib/supabase/saved-views"
 
-import { AssignContactsLoading, AssignContactsPhoneLoading } from "../../../_components/loading"
+import { AssignContactsLoading, AssignContactsPhoneLoading } from "@/components/loading"
 import { getCampaignStaff } from "../../staff"
 
 export const dynamic = "force-dynamic"

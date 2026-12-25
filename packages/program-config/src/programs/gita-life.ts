@@ -10,6 +10,7 @@ export const gitaLifeProgramProfile = {
     publicPath: "/activities/gita-life",
     primaryColor: "#2D0A0A",
     accentColor: "#EA580C",
+    defaultTheme: "light",
     logoSrc: "/assets/activities/gita-life/Gita_life_logo.png",
     logoAlt: "Gita Life Logo",
     headerLogoSrc: "/assets/activities/gita-life/iskcon-thiruvanmiyur-header.webp",
@@ -21,6 +22,6 @@ export const gitaLifeProgramProfile = {
     staffContacts: true,
     sessions: true,
     staffInvites: true,
-    dialer: false,
+    dialer: true,
   },
 } satisfies ServerProgramProfile

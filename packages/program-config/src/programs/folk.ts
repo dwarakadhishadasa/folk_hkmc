@@ -10,6 +10,7 @@ export const folkProgramProfile = {
     publicPath: "/activities/folk",
     primaryColor: "#0F1E54",
     accentColor: "#F98B1C",
+    defaultTheme: "dark",
     logoSrc: "/images/folk-logo.jpg",
     logoAlt: "FOLK Chennai Logo",
   },

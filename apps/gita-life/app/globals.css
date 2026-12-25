@@ -7,7 +7,8 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/* Gita Life theme adapted from the HKM Chennai /activities/gita-life page. */
+/* Gita Life theme adapted from the HKM Chennai /activities/gita-life page:
+ * temple maroon, saffron and ivory. */
 :root {
   /* Primary - Deep temple maroon */
   --royal-blue: #2d0a0a;
@@ -37,26 +38,16 @@
   --program-accent: var(--saffron);
   --program-accent-light: var(--saffron-light);
   --program-accent-dark: var(--saffron-dark);
+  /* Ink on a `--program-accent` surface. */
+  --program-accent-foreground: #ffffff;
   --program-ivory: var(--ivory);
   --program-text: var(--charcoal);
-  /* Phone bottom navigation. The bar is app chrome, not a card: in light it is
-   * the white bar it has always been. Every colour it paints with lives here so
-   * `.dark` can restyle the one surface from one switch — including the
-   * safe-area fill below the bar, in the `max-width: 767px` block. */
-  --mobile-nav-bg: rgb(255 255 255 / 0.95);
-  --mobile-nav-border: rgba(0, 0, 0, 0.1);
-  --mobile-nav-text: #616670;
-  --mobile-nav-hover-bg: rgba(0, 0, 0, 0.05);
-  --mobile-nav-hover-text: #1d1f25;
-  --mobile-nav-active-bg: #1d1f25;
-  --mobile-nav-active-text: #ffffff;
-  --mobile-nav-pending-bg: #fff6dd;
-  --mobile-nav-pending-text: #af6002;
-  --mobile-nav-accent: #166ee1;
+
+  /* App header, light: the white bar with maroon ink. */
   --program-header-bg: #ffffff;
   --program-header-text: var(--program-primary);
-  --program-header-muted-text: #616670;
-  --program-header-border: rgba(0, 0, 0, 0.1);
+  --program-header-muted-text: var(--charcoal-light);
+  --program-header-border: rgb(234 216 201 / 0.9);
   --program-header-logo-bg: transparent;
   --program-header-logo-ring: transparent;
   --program-header-logo-width: 8.75rem;
@@ -67,64 +58,66 @@
   --program-header-logo-height-md: 4rem;
   --program-header-logo-width-lg: 14rem;
   --program-header-logo-height-lg: 4.25rem;
-  --program-header-nav-bg: rgba(0, 0, 0, 0.04);
-  --program-header-nav-ring: rgba(0, 0, 0, 0.1);
-  --program-header-nav-text: #616670;
-  --program-header-nav-hover-bg: rgba(0, 0, 0, 0.05);
+  --program-header-nav-bg: rgb(45 10 10 / 0.04);
+  --program-header-nav-ring: rgb(234 216 201 / 0.95);
+  --program-header-nav-text: rgb(95 59 46 / 0.88);
+  --program-header-nav-hover-bg: rgb(234 88 12 / 0.1);
   --program-header-nav-hover-text: var(--program-primary);
-  --program-header-nav-active-bg: #1d1f25;
+  --program-header-nav-active-bg: var(--program-primary);
   --program-header-nav-active-text: #ffffff;
-  --program-header-nav-pending-bg: #fff6dd;
-  --program-header-nav-pending-text: #af6002;
-  --program-header-nav-pending-ring: #166ee1;
-  --program-header-nav-pending-spinner: #166ee1;
-  --program-header-action-bg: rgba(0, 0, 0, 0.05);
-  --program-header-action-hover-bg: rgba(0, 0, 0, 0.1);
+  --program-header-nav-pending-bg: #fff3df;
+  --program-header-nav-pending-text: var(--program-primary);
+  --program-header-nav-pending-ring: var(--program-accent);
+  --program-header-nav-pending-spinner: var(--program-accent);
+  --program-header-action-bg: rgb(45 10 10 / 0.08);
+  --program-header-action-hover-bg: rgb(234 88 12 / 0.14);
   --program-header-action-text: var(--program-primary);
-  --program-header-login-bg: #1d1f25;
-  --program-header-login-hover-bg: #31353e;
-  --program-header-login-text: #ffffff;
-  --program-header-focus-ring: #166ee1;
+  --program-header-login-bg: rgb(45 10 10 / 0.08);
+  --program-header-login-hover-bg: rgb(234 88 12 / 0.14);
+  --program-header-login-text: var(--program-primary);
+  --program-header-focus-ring: var(--program-primary);
 
-  /* Surfaces, ink, borders and states follow the Airtable ramp; the brand
-   * primitives above are the only colours a program owns. `--program-primary`
-   * still paints the header and the panel title band. */
-  --background: #ffffff;
-  --foreground: #1d1f25;
-  --card: #ffffff;
-  --card-foreground: #1d1f25;
-  /* A form control sits one elevation above the card it lives on. In light it
-     is the card surface; `.dark` lifts it to a lighter graphite so a field
-     reads as an input rather than a hole. */
+  /* Phone bottom navigation. */
+  --mobile-nav-bg: rgb(255 253 249 / 0.95);
+  --mobile-nav-border: #ead8c9;
+  --mobile-nav-text: #5f3b2e;
+  --mobile-nav-hover-bg: #fff3df;
+  --mobile-nav-hover-text: #2d0a0a;
+  --mobile-nav-active-bg: #2d0a0a;
+  --mobile-nav-active-text: #ffffff;
+  --mobile-nav-pending-bg: #fff3df;
+  --mobile-nav-pending-text: #2d0a0a;
+  --mobile-nav-accent: #ea580c;
+
+  --background: #fff9f0;
+  --foreground: #2d0a0a;
+  --card: #fffdf9;
+  --card-foreground: #2d0a0a;
   --field: #ffffff;
-  /* The title band of a card (New Contact, Today's Attendance). It carries the
-     program's brand colour in light and goes black in `.dark`, where the
-     unvarying maroon read as a foreign surface. */
+  /* The title band of a card (New Contact, Today's Attendance). */
   --panel-header: var(--program-primary);
-  --section-header: #1d1f25;
-  --popover: #ffffff;
-  --popover-foreground: #1d1f25;
-  --primary: #166ee1;
-  --primary-foreground: #ffffff;
-  --secondary: #f2f4f8;
-  --secondary-foreground: #1d1f25;
-  --muted: #f2f4f8;
-  --muted-foreground: #616670;
-  --accent: #f2f4f8;
-  --accent-foreground: #1d1f25;
-  --destructive: #dc043b;
+  --section-header: #451010;
+  --popover: #fffdf9;
+  --popover-foreground: #2d0a0a;
+  --primary: #2d0a0a;
+  --primary-foreground: #fffdf9;
+  --secondary: #ffedc7;
+  --secondary-foreground: #2d0a0a;
+  --muted: #fff3df;
+  --muted-foreground: #6b4c3f;
+  /* The hover and selected surface of menus. Saffron itself is `--program-accent`. */
+  --accent: #ffe8cf;
+  --accent-foreground: #2d0a0a;
+  --destructive: #c81e1e;
   --destructive-foreground: #ffffff;
-  --border: rgba(0, 0, 0, 0.1);
-  --input: rgba(0, 0, 0, 0.1);
-  --ring: #166ee1;
-  /* Selected-row surface for the shared manage grid. A token rather than a
-     literal so `components/grid/` stays hex-free per harness-guards, and so
-     both themes stay legible through one switch. */
-  --grid-selected: rgba(22, 110, 225, 0.05);
-  /* Grid label palette, shared with `apps/folk` so the one primitive paints the
-   * same pills in both apps. These are the *light* halves; the dark halves live
-   * in `.dark`, which the harness guard keeps byte-identical across the two.
-   * Without them here the light theme silently fell back to `var(--muted)`. */
+  --success: #006400;
+  --info: #0d52ac;
+  --border: #ead8c9;
+  --input: #e7d3c2;
+  --ring: #ea580c;
+
+  --grid-selected: rgba(234, 88, 12, 0.06);
+  /* Label palette. The hues match FOLK's, so a label keeps its colour in both apps. */
   --tag-1: #166ee1; /* blue */
   --tag-2: #0f68a2; /* cyan */
   --tag-3: #17726e; /* teal */
@@ -135,46 +128,34 @@
   --tag-8: #ab0a83; /* pink */
   --tag-9: #6231ae; /* purple */
   --tag-10: #616670; /* slate */
-  --grid-linked-bg: #f2f4f8;
-  --grid-linked-fg: #616670;
-  /* Row hover. Neutral in both themes, per `visual-design.md:61` — never amber,
-   * never saffron, because an amber hover makes a passive row read as active. */
-  --grid-row-hover: #f9fafb;
-  /* The accent ink the grid paints its own controls in: the control hue on the
-   * light canvas, white in `.dark`, where the brand hue measures ~1.6:1 against
-   * a dark card and a toolbar icon drawn in it disappears. */
-  --grid-accent-ink: #166ee1;
-  /* Amber ink for a control reporting something the operator should notice — the
-   * *Hide fields* trigger while any field is hidden. The same value as the other
-   * app's, and deliberately: the hue is the *signal*, so one field hidden means
-   * the same thing in both programs. A token rather than a Tailwind palette class
-   * so `components/grid/` stays hex-free per harness-guards, and because this
-   * app's warm brand has no amber of its own to borrow. */
+  --grid-linked-bg: #fff3df;
+  --grid-linked-fg: #6b4c3f;
+  --grid-row-hover: #fff6ea;
+  --grid-accent-ink: #c2410c;
   --grid-warning-ink: #af6002;
-  /* Tab strip. The dark half of this pair lives in `.dark`; these are the light
-   * values, where the active tab keeps a navy brand underline rather than the
-   * green — green only reads as "active" once the surrounding ink is white. */
-  --tab-border: rgba(0, 0, 0, 0.1);
-  --tab-active-text: #1d1f25;
-  --tab-active-underline: var(--program-primary);
-  --tab-inactive-text: #616670;
-  --chart-1: #166ee1;
-  --chart-2: #006400;
-  --chart-3: #d54401;
-  --chart-4: #7c37ef;
-  --chart-5: #616670;
+
+  --tab-border: #ead8c9;
+  --tab-active-text: #2d0a0a;
+  --tab-active-underline: var(--program-accent);
+  --tab-inactive-text: #6b4c3f;
+
+  --chart-1: #ea580c;
+  --chart-2: #0f766e;
+  --chart-3: #7f1d1d;
+  --chart-4: #d99a00;
+  --chart-5: #92400e;
   --chart-6: #64748b;
-  --chart-7: #0f766e;
+  --chart-7: #15803d;
   --chart-8: #b45309;
   --radius: 0.75rem;
-  --sidebar: #ffffff;
-  --sidebar-foreground: #1d1f25;
-  --sidebar-primary: #166ee1;
+  --sidebar: #fffdf9;
+  --sidebar-foreground: #2d0a0a;
+  --sidebar-primary: #2d0a0a;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #f2f4f8;
-  --sidebar-accent-foreground: #1d1f25;
-  --sidebar-border: rgba(0, 0, 0, 0.1);
-  --sidebar-ring: #166ee1;
+  --sidebar-accent: #fff3df;
+  --sidebar-accent-foreground: #2d0a0a;
+  --sidebar-border: #ead8c9;
+  --sidebar-ring: #ea580c;
 }
 
 .dark {
@@ -185,6 +166,13 @@
    * stayed the light theme's `#24324a` under `.dark`, which is navy ink on a
    * near-black card. Every heading and label that reads it was ~1.2:1. */
   --program-text: #ffffff;
+  /* The brand navy (`--royal-blue`, #0f1e54) is a light-theme surface: on the
+   * near-black canvas it measures ~1.2:1 against the card, so a primary button
+   * reads as a black block and its text disappears. In dark the program ramp
+   * follows the UI primary, which every other primary action already uses. */
+  --program-primary: var(--primary);
+  --program-primary-light: #3b82f6;
+  --program-primary-dark: #0f52c4;
   /* Phone bottom navigation, dark only. The bar was authored as a white
    * surface with `--program-text` labels, so once `.dark` made that token
    * near-white the destinations were near-white ink on white and disappeared.
@@ -302,6 +290,73 @@
   --section-header: #31353e;
 }
 
+/*
+ * Gita Life's own colours in the dark theme. `.dark` above is shared with FOLK
+ * and stays identical in the two files; everything this program changes is here,
+ * and `:root.dark` outranks it.
+ */
+:root.dark {
+  --background: #1c1210;
+  --card: #251915;
+  --popover: #2b1d18;
+  --secondary: #3b2a23;
+  --muted: #3b2a23;
+  --muted-foreground: #c4aa9c;
+  --accent: #463129;
+  --border: rgb(255 226 204 / 0.13);
+  --input: rgb(255 226 204 / 0.16);
+  --field: rgb(255 226 204 / 0.08);
+  --panel-header: #451010;
+  --section-header: #3b2a23;
+
+  --primary: #dc4c0e;
+  --ring: #fb923c;
+  --program-primary: #dc4c0e;
+  --program-primary-light: #ea580c;
+  --program-primary-dark: #9a3412;
+
+  --mobile-nav-bg: rgb(28 18 16 / 0.95);
+  --mobile-nav-border: rgb(255 226 204 / 0.13);
+  --mobile-nav-text: #c4aa9c;
+  --mobile-nav-hover-bg: #3b2a23;
+  --mobile-nav-active-bg: #451010;
+  --mobile-nav-pending-bg: #3b2a23;
+  --mobile-nav-accent: #fb923c;
+
+  --program-header-bg: #140c0a;
+  /* The logo's maroon lettering needs a light surface behind it. */
+  --program-header-logo-bg: #fff9f0;
+  --program-header-muted-text: #c4aa9c;
+  --program-header-border: rgb(255 226 204 / 0.13);
+  --program-header-nav-ring: rgb(255 226 204 / 0.13);
+  --program-header-nav-text: #c4aa9c;
+  --program-header-nav-hover-bg: #3b2a23;
+  --program-header-nav-active-bg: #451010;
+  --program-header-nav-pending-bg: #3b2a23;
+  --program-header-nav-pending-ring: #fb923c;
+  --program-header-nav-pending-spinner: #fb923c;
+  --program-header-action-bg: #3b2a23;
+  --program-header-action-hover-bg: #4c372e;
+  --program-header-login-bg: #dc4c0e;
+  --program-header-login-hover-bg: #9a3412;
+  --program-header-focus-ring: #fb923c;
+
+  --grid-selected: rgb(234 88 12 / 0.12);
+  --grid-linked-bg: #3b2a23;
+  --grid-row-hover: #30211b;
+  --tab-border: rgb(255 226 204 / 0.13);
+  --tab-active-underline: #fb923c;
+  --tab-inactive-text: #c4aa9c;
+  --chart-1: #fb923c;
+  --chart-3: #f87171;
+
+  --sidebar: #251915;
+  --sidebar-primary: #dc4c0e;
+  --sidebar-accent: #3b2a23;
+  --sidebar-border: rgb(255 226 204 / 0.13);
+  --sidebar-ring: #fb923c;
+}
+
 @theme inline {
   --font-sans: "Inter", "Geist", "Geist Fallback", system-ui, sans-serif;
   --font-heading: "Poppins", "Inter", system-ui, sans-serif;
@@ -325,6 +380,8 @@
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
+  --color-success: var(--success);
+  --color-info: var(--info);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
@@ -375,6 +432,10 @@
     text-rendering: optimizeLegibility;
   }
 
+  ::selection {
+    background: rgb(234 88 12 / 0.22);
+  }
+
   /*
    * Native select options do not follow the field surface: Chromium paints the
    * popup white while the option text keeps `--foreground`, which hid the
@@ -384,11 +445,6 @@
   select option {
     background-color: var(--popover);
     color: var(--popover-foreground);
-  }
-
-  ::selection {
-    background: rgba(22, 110, 225, 0.18);
-    color: var(--foreground);
   }
 }
 
@@ -408,6 +464,25 @@
 
   body:has([data-mobile-app-nav]) {
     padding-bottom: var(--mobile-app-nav-inset);
+  }
+
+  /*
+   * Choosing contacts for a campaign takes the phone's whole screen: with the
+   * header and the bottom bar in place, a small one has room for four contacts.
+   * A dialog opened from there keeps a header of its own.
+   */
+  :root:has([data-phone-flow]) {
+    --mobile-app-nav-inset: 0px;
+  }
+
+  body:has([data-phone-flow]) header:not([data-phone-flow] *, [role="dialog"] *) {
+    display: none;
+  }
+
+  /* The loading frame is in the same place already, so the page does not slide in under it. */
+  main:has([data-phone-flow]) {
+    opacity: 1 !important;
+    transform: none !important;
   }
 
   [data-mobile-app-nav] {
@@ -464,6 +539,20 @@
   animation: fadeInUp 0.4s ease-out forwards;
 }
 
+/* The pass of light over a loading skeleton. The band is half its surface wide. */
+@keyframes shimmerSweep {
+  from {
+    transform: translateX(-110%) skewX(-14deg);
+  }
+  to {
+    transform: translateX(210%) skewX(-14deg);
+  }
+}
+
+.animate-shimmer-sweep {
+  animation: shimmerSweep 1.6s ease-in-out infinite;
+}
+
 /*
  * Desktop grid chrome, matched to Airtable's light/dark grid.
  *
@@ -477,8 +566,12 @@
   --grid-font:
     -apple-system, system-ui, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen-Sans, Ubuntu,
     Cantarell, "Helvetica Neue", sans-serif;
+  /* Airtable's grid hairlines: `hsl(202 10% 88%)` between cells and
+     `hsl(0 0% 82%)` under the header. */
   --grid-cell-border: #dee1e3;
   --grid-header-border: #d1d1d1;
+  /* The header shares the cell surface; the divider is what separates the two,
+     which is how the reference grid reads. */
   --grid-header-bg: #ffffff;
   --grid-row-number-ink: #616670;
   --grid-control-ink: #1d1f25;
@@ -490,6 +583,8 @@
   --grid-row-hover: #f8f8f8;
   --grid-selected: #f1f6ff;
   --grid-list-selected: #f2f2f2;
+  /* The reference's view chrome — sidebar header and view-config bar — is the
+     subtle surface, one step off the grid/list card. */
   --grid-chrome-bg: var(--muted);
   --grid-chrome-hover: #e5e9f0;
   --grid-star: #f5b301;
@@ -545,4 +640,44 @@
   color: inherit;
   padding: 0;
   border-radius: 2px;
+}
+
+/* The desktop grid's chrome in Gita Life's warm neutrals. Listed after the shared rules. */
+[data-grid-root],
+[data-grid-views-bar] {
+  --grid-cell-border: #eee2d8;
+  --grid-header-border: #ddc9b9;
+  --grid-header-bg: var(--card);
+  --grid-row-number-ink: #6b4c3f;
+  --grid-control-ink: #2d0a0a;
+  --grid-control-icon: #8a6b5d;
+  --grid-control-hover: #fff3df;
+  --grid-active-bg: #ffe0c2;
+  --grid-active-ink: #451010;
+  --grid-footer-ink: #6b4c3f;
+  --grid-row-hover: #fff8ee;
+  --grid-selected: #ffefdc;
+  --grid-list-selected: #fff3df;
+  --grid-chrome-hover: #fbe3c4;
+  --grid-find-hover-bg: #fbe3c4;
+}
+
+.dark [data-grid-root],
+.dark [data-grid-views-bar] {
+  --grid-cell-border: #3a2a24;
+  --grid-header-border: #4a372f;
+  --grid-header-bg: var(--card);
+  --grid-row-number-ink: #c4aa9c;
+  --grid-control-ink: #ffffff;
+  --grid-control-icon: #c4aa9c;
+  --grid-control-hover: #3b2a23;
+  --grid-active-bg: #451f10;
+  --grid-active-ink: #ffb68e;
+  --grid-footer-ink: #c4aa9c;
+  --grid-row-hover: #2d1f1a;
+  --grid-selected: #4a2313;
+  --grid-list-selected: #33241e;
+  --grid-chrome-hover: #4c372e;
+  --grid-find-bar-bg: #2b1d18;
+  --grid-find-hover-bg: rgb(255 226 204 / 0.18);
 }

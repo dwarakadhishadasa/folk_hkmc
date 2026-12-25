@@ -3,7 +3,7 @@ import { previewAssignmentSplit } from "@/lib/dialer/assignments"
 import { dialerErrorResponse } from "@/lib/dialer/scope"
 import { getStaffContext } from "@/lib/authz"
 
-import { readJsonBody } from "../../../../../_lib/request-body"
+import { readJsonBody } from "@/lib/dialer/request-body"
 
 export const dynamic = "force-dynamic"
 

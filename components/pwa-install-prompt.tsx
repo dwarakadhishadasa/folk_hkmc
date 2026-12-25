@@ -144,7 +144,7 @@ export function PWAInstallPrompt() {
   if (!isHydrated || !isLoggedIn || !staff || !isPromptEligible || isDismissed) return null
 
   return (
-    <div className="fixed bottom-0 left-0 right-0 z-50 bg-[var(--program-accent)] text-[var(--accent-foreground)] p-4 shadow-lg border-t-4 border-[var(--program-accent-dark)]">
+    <div className="fixed bottom-0 left-0 right-0 z-50 bg-[var(--program-accent)] text-[var(--program-accent-foreground)] p-4 shadow-lg border-t-4 border-[var(--program-accent-dark)]">
       <div className="max-w-4xl mx-auto flex items-center justify-between gap-4">
         <div className="flex items-center gap-3 flex-1">
           <div className="bg-white rounded-lg p-2 flex-shrink-0">
@@ -153,9 +153,9 @@ export function PWAInstallPrompt() {
           <div className="flex-1">
             <h3 className="font-bold text-lg">Install {branding.shortName}</h3>
             {isIos ? (
-              <p className="text-sm text-[color-mix(in_oklab,var(--accent-foreground)_78%,transparent)]">Tap the Share button, then {"'Add to Home Screen'"}</p>
+              <p className="text-sm text-[color-mix(in_oklab,var(--program-accent-foreground)_78%,transparent)]">Tap the Share button, then {"'Add to Home Screen'"}</p>
             ) : (
-              <p className="text-sm text-[color-mix(in_oklab,var(--accent-foreground)_78%,transparent)]">Install the app for quick access and offline support</p>
+              <p className="text-sm text-[color-mix(in_oklab,var(--program-accent-foreground)_78%,transparent)]">Install the app for quick access and offline support</p>
             )}
           </div>
         </div>
@@ -170,7 +170,7 @@ export function PWAInstallPrompt() {
           )}
           <button
             onClick={handleDismiss}
-            className="px-4 py-2 bg-[color-mix(in_oklab,var(--accent-foreground)_14%,transparent)] text-[var(--accent-foreground)] font-semibold rounded-lg hover:bg-[color-mix(in_oklab,var(--accent-foreground)_22%,transparent)] transition-colors"
+            className="px-4 py-2 bg-[color-mix(in_oklab,var(--program-accent-foreground)_14%,transparent)] text-[var(--program-accent-foreground)] font-semibold rounded-lg hover:bg-[color-mix(in_oklab,var(--program-accent-foreground)_22%,transparent)] transition-colors"
           >
             Later
           </button>
