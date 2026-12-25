@@ -405,27 +405,25 @@ export function ContactForm({
               )}
             </div>
 
-            {!isGitaLife && (
-              <div className="space-y-2">
-                <label htmlFor="comments" className={labelClass}>
-                  Comments
-                </label>
-                <textarea
-                  id="comments"
-                  name="comments"
-                  placeholder="Add any additional comments"
-                  value={formData.comments}
-                  onChange={handleChange}
-                  rows={3}
-                  className={fieldClass}
-                />
-              </div>
-            )}
+            <div className="space-y-2">
+              <label htmlFor="comments" className={labelClass}>
+                Comments
+              </label>
+              <textarea
+                id="comments"
+                name="comments"
+                placeholder="Add any additional comments"
+                value={formData.comments}
+                onChange={handleChange}
+                rows={3}
+                className={fieldClass}
+              />
+            </div>
 
             <button
               type="submit"
               disabled={isSubmitting || phoneError !== "" || (isGitaLife ? !formData.address.trim() : !formData.locationId)}
-              className="inline-flex h-12 w-full items-center justify-center rounded-full bg-[var(--program-accent)] px-5 text-sm font-semibold text-[var(--accent-foreground)] shadow-lg shadow-[var(--program-accent)]/20 transition-[background-color,box-shadow,transform] hover:-translate-y-0.5 hover:bg-[var(--program-accent-dark)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground disabled:shadow-none disabled:hover:translate-y-0"
+              className="inline-flex h-12 w-full items-center justify-center rounded-full bg-[var(--program-accent)] px-5 text-sm font-semibold text-[var(--program-accent-foreground)] shadow-lg shadow-[var(--program-accent)]/20 transition-[background-color,box-shadow,transform] hover:-translate-y-0.5 hover:bg-[var(--program-accent-dark)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground disabled:shadow-none disabled:hover:translate-y-0"
             >
               {isSubmitting ? "Saving..." : "Save"}
             </button>

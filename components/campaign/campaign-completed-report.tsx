@@ -58,7 +58,7 @@ export function CampaignCompletedReport({
   return (
     <div className="flex flex-col gap-5">
       <section aria-label="Campaign results">
-        <dl className="grid grid-cols-2 gap-3 md:grid-cols-5 md:gap-4">
+        <dl className="grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4 xl:grid-cols-5">
           {TILES.map((tile) => {
             const Icon = tile.icon
 

@@ -138,6 +138,12 @@ const SITE_URL = (
   process.env.PRODUCTION_URL?.trim() ||
   "https://folk-hkmc-rho.vercel.app"
 ).replace(/\/+$/, "")
+// Each app has its own preview address. Without `GITA_LIFE_SITE_URL`, Gita Life's
+// attendance link falls back to the FOLK address, which cannot open its session.
+const SITE_URLS = {
+  folk: SITE_URL,
+  "gita-life": (process.env.GITA_LIFE_SITE_URL?.trim() || SITE_URL).replace(/\/+$/, ""),
+}
 
 const ROLES = [
   { role: "Admin", routedThroughPreacher: false },
@@ -779,7 +785,7 @@ async function seedProgram(program) {
   }
   // The attendance URL is derived from the session id, so it is written after
   // the row exists. This is the same field `updateSessionAttendanceUrl` writes.
-  const openAttendanceUrl = `${SITE_URL}/attend?session=${openSession.id}`
+  const openAttendanceUrl = `${SITE_URLS[program]}/attend?session=${openSession.id}`
   const { data: withUrl, error: urlError } = await db
     .from("sessions")
     .update({ attendance_url: openAttendanceUrl })

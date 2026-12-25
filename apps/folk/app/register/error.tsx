@@ -4,7 +4,7 @@ import { useEffect } from "react"
 
 import { Header } from "@/components/header"
 
-import { RouteError } from "../_components/loading"
+import { RouteError } from "@/components/loading"
 
 export default function RegisterError({
   error,

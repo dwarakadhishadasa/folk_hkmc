@@ -1,4 +1,4 @@
-import { SessionsOverviewSkeleton } from "../../_components/loading"
+import { SessionsOverviewSkeleton } from "@/components/loading"
 
 export default function SessionsOverviewLoading() {
   return <SessionsOverviewSkeleton />

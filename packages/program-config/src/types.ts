@@ -7,6 +7,8 @@ export interface ProgramBranding {
   publicPath: string
   primaryColor: string
   accentColor: string
+  /** What a visitor sees before choosing with the light/dark control. */
+  defaultTheme: "light" | "dark"
   logoSrc: string
   logoAlt: string
   headerLogoSrc?: string

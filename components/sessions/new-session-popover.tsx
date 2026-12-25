@@ -5,7 +5,7 @@ import { useId, useState, useTransition } from "react"
 import { useRouter } from "next/navigation"
 import { Plus } from "lucide-react"
 
-import { LiveSessionSkeleton } from "@/apps/folk/app/_components/loading/live-session-skeleton"
+import { LiveSessionSkeleton } from "@/components/loading/live-session-skeleton"
 import { DestinationLoading } from "@/components/destination-loading"
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"

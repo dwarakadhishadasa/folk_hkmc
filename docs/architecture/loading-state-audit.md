@@ -358,7 +358,7 @@ Missing:
 
 ## 7. Consolidated implementation architecture
 
-Place the reusable system under `apps/folk/app/_components/loading/`. The private folder is FOLK-owned, excluded from routing, and covered by the existing `@source "./**/*.{ts,tsx}"` declaration in `apps/folk/app/globals.css`.
+The reusable system lives in `components/loading/`, shared by both apps and covered by the `@source "../../../components/**/*.{ts,tsx}"` declaration in each app's `globals.css`.
 
 ### Components
 

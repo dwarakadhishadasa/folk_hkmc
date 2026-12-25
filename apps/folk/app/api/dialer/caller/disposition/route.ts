@@ -2,7 +2,7 @@ import { AuthzError, getStaffContext } from "@/lib/authz"
 import { recordCallDisposition, type DispositionResponseInput } from "@/lib/dialer/caller"
 import { dialerErrorResponse } from "@/lib/dialer/scope"
 
-import { readJsonBody } from "@/apps/folk/app/api/dialer/_lib/request-body"
+import { readJsonBody } from "@/lib/dialer/request-body"
 
 export const dynamic = "force-dynamic"
 

@@ -14,6 +14,7 @@ import {
   unknownMessageName,
   whatsAppMessageParts,
 } from "@/lib/dialer/whatsapp-message"
+import { currentProgramProfile } from "@/lib/current-program"
 import { cn } from "@/lib/utils"
 
 const SAMPLE_CONTACT = "Priya"
@@ -27,7 +28,7 @@ const NAMES = [
 export function whatsAppMessageError(message: string): string | null {
   const unknown = unknownMessageName(message)
 
-  return unknown ? `${unknown} is not a name FOLK can fill in. Use the two buttons above.` : null
+  return unknown ? `${unknown} is not a name the app can fill in. Use the two buttons above.` : null
 }
 
 /** The box a campaign's message is written in, and the two names it can carry. */
@@ -88,7 +89,7 @@ export function WhatsAppMessageBox({
           }
         }}
         maxLength={WHATSAPP_MESSAGE_MAX_LENGTH}
-        placeholder={`Hare Krishna ${CONTACT_NAME_TOKEN}, this is ${CALLER_NAME_TOKEN} from FOLK Chennai…`}
+        placeholder={`Hare Krishna ${CONTACT_NAME_TOKEN}, this is ${CALLER_NAME_TOKEN} from ${currentProgramProfile.branding.name}…`}
         className={cn(
           "max-h-[280px] min-h-[154px] resize-y rounded-lg py-2.5 text-[var(--program-text)] md:leading-[21px]",
           className,

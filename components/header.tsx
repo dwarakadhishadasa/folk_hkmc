@@ -138,7 +138,9 @@ function DesktopNavItem({
       active={active}
       pending={pending}
       className={cn(
-        "inline-flex h-10 items-center gap-2 rounded-full px-4 text-sm font-semibold text-[var(--header-nav-text)] transition-[background-color,box-shadow,color,transform] duration-150",
+        // Five items, the logo and the account controls only fit in full from xl
+        // up; narrower bars drop the icons and tighten the labels.
+        "inline-flex h-10 items-center gap-2 whitespace-nowrap rounded-full px-2 text-xs font-semibold text-[var(--header-nav-text)] lg:px-3 lg:text-sm xl:px-4 transition-[background-color,box-shadow,color,transform] duration-150",
         "hover:-translate-y-0.5 hover:bg-[var(--header-nav-hover-bg)] hover:text-[var(--header-nav-hover-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--header-focus-ring)]",
         active &&
           !navigationPending &&
@@ -148,9 +150,9 @@ function DesktopNavItem({
       )}
     >
       {pending ? (
-        <Spinner className="h-4 w-4 shrink-0 text-[var(--header-nav-pending-spinner)]" aria-hidden="true" />
+        <Spinner className="hidden h-4 w-4 shrink-0 text-[var(--header-nav-pending-spinner)] xl:block" aria-hidden="true" />
       ) : (
-        <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+        <Icon className="hidden h-4 w-4 shrink-0 xl:block" aria-hidden="true" />
       )}
       <span>{item.label}</span>
     </NavAnchor>
@@ -230,7 +232,7 @@ const headerThemeVars = {
   // The fallback background is the neutral accent, so its text must be the
   // accent foreground; a white fallback put white ink on a light-grey pill in
   // the light theme. Programs that own a login colour override both tokens.
-  "--header-login-text": "var(--program-header-login-text, var(--accent-foreground))",
+  "--header-login-text": "var(--program-header-login-text, var(--program-accent-foreground))",
   "--header-focus-ring": "var(--program-header-focus-ring, var(--program-accent))",
 } as CSSProperties
 
@@ -246,8 +248,8 @@ export function Header() {
   const headerLogoAlt = branding.headerLogoAlt ?? branding.logoAlt
   const logoShellClassName = cn(
     "relative h-[var(--header-logo-height)] w-[var(--header-logo-width)] max-w-[calc(100vw-10.5rem)] flex-shrink-0 sm:h-[var(--header-logo-height-sm)] sm:w-[var(--header-logo-width-sm)] md:h-[var(--header-logo-height-md)] md:w-[var(--header-logo-width-md)] lg:h-[var(--header-logo-height-lg)] lg:w-[var(--header-logo-width-lg)]",
-    !hasHeaderLogoOverride &&
-      "rounded-[var(--header-logo-radius)] bg-[var(--header-logo-bg)] p-1 shadow-sm ring-1 ring-[var(--header-logo-ring)]",
+    "rounded-[var(--header-logo-radius)] bg-[var(--header-logo-bg)]",
+    !hasHeaderLogoOverride && "p-1 shadow-sm ring-1 ring-[var(--header-logo-ring)]",
   )
 
   const campaignHref = campaignHrefFor({
@@ -301,9 +303,9 @@ export function Header() {
       ]
     : []
 
-  // Folk's bar centres the pill between the logo and the account controls; a
+  // The bar centres the pill between the logo and the account controls; a
   // three-column grid does that without letting either side drift inward.
-  const centerNav = currentProgramProfile.id === "folk" && navItems.length > 0
+  const centerNav = navItems.length > 0
 
   if (!isHydrated) {
     return (
@@ -397,16 +399,20 @@ export function Header() {
               <ThemeToggle />
               {isLoggedIn ? (
                 <>
-                  <span className="hidden text-xs capitalize text-[var(--header-muted-text)] lg:inline">
+                  <span
+                    className="hidden max-w-[7.5rem] truncate text-xs capitalize text-[var(--header-muted-text)] lg:inline-block xl:max-w-[13rem]"
+                    title={`${username} (${role})`}
+                  >
                     {username} ({role})
                   </span>
                   <button
                     onClick={logout}
                     className="inline-flex h-10 items-center gap-2 rounded-full bg-[var(--header-action-bg)] px-3 text-xs font-semibold text-[var(--header-action-text)] transition-[background-color,transform] hover:-translate-y-0.5 hover:bg-[var(--header-action-hover-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--header-focus-ring)] sm:text-sm"
                     title="Logout"
+                    aria-label="Logout"
                   >
                     <LogOut className="h-4 w-4" aria-hidden="true" />
-                    <span className="hidden sm:inline">Logout</span>
+                    <span className="hidden sm:inline md:hidden lg:inline">Logout</span>
                   </button>
                 </>
               ) : (

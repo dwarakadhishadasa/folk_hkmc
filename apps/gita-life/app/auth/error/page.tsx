@@ -17,7 +17,7 @@ export default async function AuthErrorPage({
   const message = detail || messages[code || ""] || "We could not complete staff sign-in."
 
   return (
-    <div className="min-h-screen bg-[#FFF9F0]">
+    <div className="min-h-screen bg-background">
       <Header />
       <main className="container mx-auto max-w-md px-4 py-12">
         <AuthErrorContent code={code} message={message} />

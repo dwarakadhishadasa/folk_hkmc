@@ -4,7 +4,7 @@ import { useState, useTransition } from "react"
 import { useRouter } from "next/navigation"
 import { Plus } from "lucide-react"
 
-import { AssignPageLoading } from "@/apps/folk/app/_components/loading/assign-contacts-loading"
+import { AssignPageLoading } from "@/components/loading/assign-contacts-loading"
 import { CampaignDateField } from "@/components/campaign/campaign-date-field"
 import { createCampaignRequest } from "@/components/campaign/campaign-requests"
 import { CampaignDetailsSheet } from "@/components/campaign/phone/campaign-details-sheet"

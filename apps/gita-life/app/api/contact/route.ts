@@ -18,6 +18,7 @@ interface ContactPayload {
   designation?: string
   source?: string
   address?: string
+  comments?: string
   locationId?: string
   location?: string
   assignedPreacherUserId?: string
@@ -139,6 +140,7 @@ export async function POST(request: Request) {
       designation: isWorkingProfessional(payload.occupation) ? payload.designation?.trim() || undefined : undefined,
       source: payload.source || "Pass distribution",
       address,
+      comments: payload.comments?.trim() || undefined,
       collectedByUserId: collectorId,
       assignedPreacherUserId: assignment.preacher.id,
     })

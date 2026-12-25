@@ -2,7 +2,7 @@
 
 import { useEffect } from "react"
 
-import { RouteError } from "../_components/loading"
+import { RouteError } from "@/components/loading"
 
 export default function HomeError({
   error,

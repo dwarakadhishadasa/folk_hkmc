@@ -22,6 +22,7 @@
  * Usage:
  *   pnpm test:dashboard-contract
  *   pnpm test:dashboard-contract --program gita-life
+ *   pnpm test:dashboard-contract --no-dialer
  *   node scripts/verify-dashboard-metrics.mjs --keep
  */
 
@@ -52,7 +53,8 @@ function flagValue(name) {
 
 const PROGRAM = flagValue("--program") ?? "folk"
 const KEEP = argv.includes("--keep")
-const HAS_DIALER = PROGRAM === "folk"
+// Both programs run campaigns; the flag keeps the path without them testable.
+const HAS_DIALER = !argv.includes("--no-dialer")
 
 if (!["folk", "gita-life"].includes(PROGRAM)) {
   console.error(`ERROR --program must be folk or gita-life (got ${PROGRAM})`)

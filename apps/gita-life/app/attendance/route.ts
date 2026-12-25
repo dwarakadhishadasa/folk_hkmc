@@ -136,6 +136,9 @@ export async function GET(request: Request) {
         return Response.json({ error: "Invalid attendance session." }, { status: 404 })
       }
 
+      // An Admin's session read is programme-scoped; the creator-only
+      // `/sessions` page filter must not narrow it. A non-Admin reads the
+      // session through the patch predicate.
       if (staff.role !== "Admin" && !(await isSessionVisible(scope, sessionId))) {
         return Response.json({ error: "This session is outside your allowed scope." }, { status: 403 })
       }

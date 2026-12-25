@@ -1,4 +1,4 @@
-import { ContactsOverviewSkeleton } from "../../_components/loading"
+import { ContactsOverviewSkeleton } from "@/components/loading"
 
 export default function ContactsOverviewLoading() {
   return <ContactsOverviewSkeleton />

@@ -17,7 +17,7 @@ import {
 } from "@/components/folk-home/course-data"
 import type { RegistrationDraft } from "@/components/folk-home/types"
 
-import { ButtonLoading } from "../../apps/folk/app/_components/loading/loaders"
+import { ButtonLoading } from "@/components/loading/loaders"
 
 const MAX_SCREENSHOT_BYTES = 5 * 1024 * 1024
 
