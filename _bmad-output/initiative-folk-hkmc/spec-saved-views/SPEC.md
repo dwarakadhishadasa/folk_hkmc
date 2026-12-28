@@ -84,7 +84,7 @@ The contacts grid has always had one arrangement: a sort, a filter tree, a set o
 
 ## Assumptions
 
-- `public.users.id` equals the auth user id (the `DW-3` invariant the readiness gate checks), so `owner_user_id = auth.uid()` is a valid RLS predicate.
+- `owner_user_id` is a `public.users.id`. That no longer always equals the auth user id: since `20261228120000_staff_in_both_programs.sql` a person's row in a second program has an id of its own, so the RLS predicate is `owner_user_id = (SELECT public.caller_user_id())`, not `auth.uid()`.
 - The contacts grid is the only surface that offers views today, and `ManageContactsTable` is its only consumer.
 - Autosave is fast enough at 800 ms that an operator sees "All changes saved" before moving on; a slower network defers the write, not the edit.
 - A programme's operational roles are the right audience for a collaborative view.

@@ -21,10 +21,26 @@
  *
  * ## Ordering is load-bearing
  *
- * locations → users → contacts → sessions → attendance → photos. `public.users.id`
- * is an FK to `auth.users(id)`, and `attendance.contact_id` / `session_id` are NOT
- * NULL FKs, so an out-of-order run fails loudly instead of half-writing.
- * (`auth.users` itself is `migrate-auth-users.mjs`'s job, and must run first.)
+ * locations → users → contacts → sessions → attendance → photos.
+ * `public.users.auth_user_id` is an FK to `auth.users(id)`, and
+ * `attendance.contact_id` / `session_id` are NOT NULL FKs, so an out-of-order run
+ * fails loudly instead of half-writing. (`auth.users` itself is
+ * `migrate-auth-users.mjs`'s job, and must run first.)
+ *
+ * ## Staff who serve both programs
+ *
+ * A person has one sign-in and one `public.users` row per program. Before
+ * migration `20261228120000` they could have only one row in all, so an earlier
+ * run left them out of the second program and left empty every link that named
+ * them. `--repair-staff` puts that right without loading anything again:
+ *
+ *   * it adds the staff that have no row in the map;
+ *   * it fills the links the source gives to those people, and only where the
+ *     link is still empty, so nothing staff have entered since is overwritten;
+ *   * it writes their map rows last, so an interrupted repair can be run again.
+ *
+ * Do not re-run the full load for this on a database in use. It would insert again
+ * any row staff have deleted since, and replace every photo.
  *
  * ## Quarantine, not coercion
  *
@@ -67,10 +83,12 @@
  *   node scripts/migrate-airtable-data.mjs --dry-run
  *   node scripts/migrate-airtable-data.mjs [--program folk|gita-life]
  *   node scripts/migrate-airtable-data.mjs --rollback --program folk [--dry-run]
+ *   node scripts/migrate-airtable-data.mjs --repair-staff --program gita-life [--dry-run]
  *
  * Options:
  *   --dry-run         Print the full plan. No write on any project.
  *   --rollback        Delete the rows this loader recorded, and their storage objects.
+ *   --repair-staff    Add the staff an earlier run left out. Needs --program.
  *   --program <id>    Restrict the run (or the rollback) to one program.
  *   --skip-photos     Do not fetch or upload contact photos.
  */
@@ -453,6 +471,29 @@ export function assignTargetIds(records, existingMap, mintId = randomUUID) {
 }
 
 /**
+ * Decides which `public.users.id` a person's row in this program has.
+ *
+ * A person already in this program keeps their row. A new row reuses the sign-in
+ * id, unless their row in another program has it; then it takes the minted id.
+ */
+export function createStaffIdResolver(programId, heldUsers) {
+  const taken = new Set()
+  const here = new Map()
+  for (const user of heldUsers) {
+    taken.add(user.id)
+    if (user.program_id === programId) here.set(user.auth_user_id, user.id)
+  }
+  return (authUserId, mintedId) => {
+    if (!here.has(authUserId)) {
+      const id = taken.has(authUserId) ? mintedId : authUserId
+      taken.add(id)
+      here.set(authUserId, id)
+    }
+    return here.get(authUserId)
+  }
+}
+
+/**
  * Split `rows` into the ones to insert (target key absent from `existingIds`) and
  * the ones already present. This is what makes `inserted 0` on a re-run a fact
  * read back from the target rather than an assumption about idempotency.
@@ -607,7 +648,7 @@ export function mapUserRow(programId, sourceRecordId, targetId, record, context)
     declaredMatchesResolved: declared ? declared === authUserId : null,
     // Self-referential FKs are left as source ids here and resolved by the caller,
     // because their targets are other rows of this same table whose final ids are
-    // the auth ids — not the provisional UUIDs the map minted.
+    // not the provisional UUIDs the map minted.
     invitedBySourceId: firstLinked(record.fields, f.invitedBy),
     assignedPreacherSourceId: firstLinked(record.fields, f.assignedPreacher),
     values: {
@@ -624,6 +665,27 @@ export function mapUserRow(programId, sourceRecordId, targetId, record, context)
       invited_by: null,
     },
   }
+}
+
+/** Why a mapped staff row cannot be stored, or null when it can. */
+export function staffRowProblem(row, authIdByEmail) {
+  if (!row.email) return { reason: "missing_email", detail: { name: row.values.name } }
+  if (!row.role || !USER_ROLES.includes(row.role)) {
+    return { reason: "unknown_role", detail: { email: row.email, role: row.role } }
+  }
+  if (!row.status || !USER_STATUSES.includes(row.status)) {
+    return { reason: "unknown_status", detail: { email: row.email, status: row.status } }
+  }
+  // `public.users.auth_user_id` is an FK to `auth.users(id)`: no source auth row
+  // means no target row at all, and the stale Airtable field is reported, never
+  // trusted.
+  if (!authIdByEmail.has(row.email)) {
+    return {
+      reason: "no_auth_user",
+      detail: { email: row.email, declared_supabase_user_id: row.declaredSupabaseUserId },
+    }
+  }
+  return null
 }
 
 export function mapContactRow(programId, sourceRecordId, targetId, record, context) {
@@ -760,14 +822,130 @@ export function mapAttendanceRow(programId, sourceRecordId, targetId, record, co
   }
 }
 
+/** Every column a source record can use to name a staff member. */
+const REPAIRED_LINKS = [
+  ["contacts", "assigned_preacher_id"],
+  ["contacts", "collected_by_id"],
+  ["sessions", "preacher_id"],
+  ["sessions", "created_by"],
+  ["users", "assigned_preacher_id"],
+  ["users", "invited_by"],
+]
+
+/**
+ * What `--repair-staff` has to do, worked out from the source and the map.
+ *
+ * `people` are the source staff with no map row: the ones an earlier run left out.
+ * Staff the run did load keep their map row when they are deleted later, so they
+ * are not brought back. `links` are the places the source names one of `people`.
+ * The row mappers are given only those people, so no link to anyone else can come
+ * out of them.
+ */
+export function planStaffRepair({
+  programId,
+  source,
+  map,
+  authIdByEmail,
+  heldUsers,
+  heldLocationIds,
+  mintId = randomUUID,
+}) {
+  const mappedId = (entity, sourceId) => map.get(`${entity}:${sourceId}`) ?? null
+  const staffId = createStaffIdResolver(programId, heldUsers)
+  const heldStaffIds = new Set(heldUsers.map((user) => user.id))
+  const heldHere = new Set(heldUsers.filter((user) => user.program_id === programId).map((user) => user.auth_user_id))
+  // A row deleted since the move is still in the map, and cannot be linked to.
+  const ifHeld = (id, held) => (held.has(id) ? id : null)
+  const context = {
+    siteUrl: "",
+    authIdByEmail,
+    locationIdBySourceId: { get: (sourceId) => ifHeld(mappedId("locations", sourceId), heldLocationIds) },
+    locationsByName: new Map(),
+    locationsByFoldedName: new Map(),
+    locationsByCode: new Map(),
+  }
+
+  const people = []
+  const problems = []
+  for (const record of source.users) {
+    if (mappedId("users", record.id)) continue
+    const row = mapUserRow(programId, record.id, mintId(), record, context)
+    const problem = staffRowProblem(row, authIdByEmail)
+    if (problem) {
+      problems.push({ sourceRecordId: record.id, ...problem })
+      continue
+    }
+    const authId = authIdByEmail.get(row.email)
+    people.push({
+      ...row,
+      // Invited through the app since the move: their row stays as it is.
+      alreadyHere: heldHere.has(authId),
+      otherPrograms: heldUsers
+        .filter((user) => user.auth_user_id === authId && user.program_id !== programId)
+        .map((user) => user.program_id),
+      values: { ...row.values, id: staffId(authId, row.targetId), auth_user_id: authId },
+    })
+  }
+
+  const idBySourceId = new Map(people.map((person) => [person.sourceRecordId, person.values.id]))
+  const anyStaffId = (sourceId) => idBySourceId.get(sourceId) ?? ifHeld(mappedId("users", sourceId), heldStaffIds)
+  for (const person of people) {
+    person.values.invited_by = person.invitedBySourceId ? anyStaffId(person.invitedBySourceId) : null
+    person.values.assigned_preacher_id = person.assignedPreacherSourceId ? anyStaffId(person.assignedPreacherSourceId) : null
+  }
+
+  const links = new Map(
+    REPAIRED_LINKS.map(([table, column]) => [`${table}.${column}`, { table, column, rows: [] }]),
+  )
+  const addLinks = (table, rowId, values) => {
+    for (const [linkTable, column] of REPAIRED_LINKS) {
+      if (linkTable === table && values[column]) {
+        links.get(`${table}.${column}`).rows.push({ rowId, userId: values[column] })
+      }
+    }
+  }
+  const linkContext = {
+    ...context,
+    userIdBySourceId: idBySourceId,
+    userIdByEmail: new Map(people.map((person) => [person.email, person.values.id])),
+  }
+  for (const record of source.contacts) {
+    const rowId = mappedId("contacts", record.id)
+    if (rowId) addLinks("contacts", rowId, mapContactRow(programId, record.id, rowId, record, linkContext).values)
+  }
+  for (const record of source.sessions) {
+    const rowId = mappedId("sessions", record.id)
+    if (rowId) addLinks("sessions", rowId, mapSessionRow(programId, record.id, rowId, record, linkContext).values)
+  }
+  for (const record of source.users) {
+    const rowId = mappedId("users", record.id)
+    if (!rowId) continue
+    const row = mapUserRow(programId, record.id, rowId, record, context)
+    addLinks("users", rowId, {
+      invited_by: idBySourceId.get(row.invitedBySourceId),
+      assigned_preacher_id: idBySourceId.get(row.assignedPreacherSourceId),
+    })
+  }
+
+  return { people, problems, links: [...links.values()] }
+}
+
 // ---------------------------------------------------------------------------
 // Configuration
 // ---------------------------------------------------------------------------
 
 const argv = process.argv.slice(2)
+// A mistyped option must not fall through to a full load.
+const OPTIONS = ["--dry-run", "--rollback", "--repair-staff", "--program", "--skip-photos"]
+const unknownOptions = argv.filter((arg) => arg.startsWith("--") && !OPTIONS.includes(arg))
+if (unknownOptions.length > 0) {
+  fail(`unknown option ${unknownOptions.join(", ")}; expected ${OPTIONS.join(", ")}`)
+}
 const dryRun = argv.includes("--dry-run")
 const rollback = argv.includes("--rollback")
+const repairStaffOnly = argv.includes("--repair-staff")
 const skipPhotos = argv.includes("--skip-photos")
+if (rollback && repairStaffOnly) fail("--rollback and --repair-staff cannot be used together")
 
 function optionValue(flag) {
   const index = argv.indexOf(flag)
@@ -1120,6 +1298,25 @@ async function pruneOrphanMapRows(programId, entity, existingIds) {
   return orphans.length
 }
 
+/** Sign-in ids by email. Email is the join key, never Airtable's `Supabase User ID` field. */
+async function readAuthIdByEmail() {
+  const rows = await managementQuery("select id::text as id, email from auth.users")
+  const index = new Map()
+  for (const row of Array.isArray(rows) ? rows : []) {
+    const email = normalizeEmail(row.email)
+    if (email) index.set(email, row.id)
+  }
+  return index
+}
+
+/** Every staff row the target holds, in any program. */
+async function readHeldUsers() {
+  const rows = await managementQuery(
+    "select id::text as id, auth_user_id::text as auth_user_id, program_id from public.users",
+  )
+  return Array.isArray(rows) ? rows : []
+}
+
 async function writeMapEntries(entries) {
   if (entries.length === 0) return 0
   for (const chunk of batch(entries, 200)) {
@@ -1245,6 +1442,102 @@ async function runRollback(programIds) {
 }
 
 // ---------------------------------------------------------------------------
+// Staff repair
+// ---------------------------------------------------------------------------
+
+/** Set `column` on the given rows where it is still empty. Returns how many it set. */
+async function fillEmptyLinks(programId, { table, column, rows }) {
+  let filled = 0
+  for (const chunk of batch(rows, 200)) {
+    const tuples = chunk
+      .map((row) => `(${quoteLiteral(row.rowId)}::uuid, ${quoteLiteral(row.userId)}::uuid)`)
+      .join(",\n       ")
+    const target = `(values ${tuples}) v(row_id, user_id)
+       where t.id = v.row_id and t.program_id = ${quoteLiteral(programId)} and t.${column} is null`
+    const result = await managementQuery(
+      dryRun
+        ? `select count(*)::int as c from public.${table} t, ${target}`
+        : `with filled as (
+             update public.${table} t set ${column} = v.user_id from ${target} returning 1
+           ) select count(*)::int as c from filled`,
+    )
+    filled += Number(Array.isArray(result) ? result[0]?.c : 0)
+  }
+  return filled
+}
+
+async function repairStaff(programId) {
+  log(`\n=== ${programId}: staff an earlier run left out ===`)
+  await verifyTableIds(programId)
+
+  const map = await readMap(programId)
+  if (map.size === 0) {
+    fail(
+      `airtable_id_map holds no ${programId} rows, so this script did not load that program's data and cannot tell ` +
+        "which row each source record became. Nothing was written.",
+    )
+  }
+
+  const source = {}
+  for (const entity of ["users", "contacts", "sessions"]) {
+    source[entity] = (await fetchAllRecords(programId, entity)).records
+  }
+  log(`  read ${source.users.length} users, ${source.contacts.length} contacts, ${source.sessions.length} sessions`)
+
+  const { people, problems, links } = planStaffRepair({
+    programId,
+    source,
+    map,
+    authIdByEmail: await readAuthIdByEmail(),
+    heldUsers: await readHeldUsers(),
+    heldLocationIds: await existingTargetIds("locations", programId),
+  })
+
+  for (const { sourceRecordId, reason, detail } of problems) {
+    const advice = reason === "no_auth_user" ? "has no sign-in. Invite them in the app, then run this again" : reason
+    log(`  not added: ${detail.email ?? detail.name ?? sourceRecordId}: ${advice}`)
+  }
+  if (people.length === 0) {
+    log("  Every other staff member is already here. Nothing to do.")
+    return
+  }
+  for (const person of people) {
+    const also = person.otherPrograms.length > 0 ? `, also staff in ${person.otherPrograms.join(", ")}` : ""
+    log(
+      person.alreadyHere
+        ? `  ${person.email}: already here${also}; their row stays as it is and only links to them are filled`
+        : `  ${person.email}: ${dryRun ? "would be added" : "adding"} as ${person.role}, ${person.status}${also}`,
+    )
+  }
+
+  const toInsert = people.filter((person) => !person.alreadyHere)
+  if (!dryRun) await postgrestInsert("users", toInsert)
+
+  log(`  links ${dryRun ? "that would be filled" : "filled"}, of those the source gives to these people:`)
+  for (const link of links) {
+    const filled = await fillEmptyLinks(programId, link)
+    log(`    ${`${link.table}.${link.column}`.padEnd(30)}${String(filled).padStart(6)} of ${link.rows.length}`)
+  }
+
+  if (dryRun) {
+    log("\n  --dry-run: nothing was written. Re-run without --dry-run to apply this.")
+    return
+  }
+
+  // Last on purpose: until its map row exists, a person still counts as left out,
+  // so a repair that stopped half way is finished by running it again.
+  await writeMapEntries(
+    people.map((person) => ({
+      programId,
+      entity: "users",
+      sourceRecordId: person.sourceRecordId,
+      targetId: person.values.id,
+    })),
+  )
+  log(`\n  added ${toInsert.length} staff. A link that was not filled already had a value, or its row has been deleted since.`)
+}
+
+// ---------------------------------------------------------------------------
 // Main
 // ---------------------------------------------------------------------------
 
@@ -1316,28 +1609,8 @@ async function loadProgram(programId, report) {
     if (code && !locationsByCode.has(code.toLocaleLowerCase())) locationsByCode.set(code.toLocaleLowerCase(), record.id)
   }
 
-  // The auth join key is email, never Airtable's `Supabase User ID` field.
-  const authIdByEmail = await managementQuery("select id::text as id, email from auth.users")
-  const authIdByEmailIndex = new Map()
-  for (const row of Array.isArray(authIdByEmail) ? authIdByEmail : []) {
-    const email = normalizeEmail(row.email)
-    if (email) authIdByEmailIndex.set(email, row.id)
-  }
-
-  // Which program already holds each auth id, if any. `public.users.id` is the
-  // PRIMARY KEY, so one auth user can hold exactly one `public.users` row — a
-  // person who serves both programs cannot be represented. That is a property of
-  // the frozen `20261006000000` schema and of the program-agnostic RLS helpers in
-  // `20261006010000` (`caller_role()` / `caller_program_id()` filter on `id`
-  // alone), so it is reported here rather than worked around: silently keeping
-  // only the first program would leave the other program's staff unable to sign
-  // in at all, because `loadStaffContextForUser` requires a row for their program.
-  const usersById = await managementQuery("select id::text as id, program_id, email, role from public.users")
-  const claimedUserIdByProgram = new Map()
-  for (const row of Array.isArray(usersById) ? usersById : []) {
-    if (!claimedUserIdByProgram.has(row.id)) claimedUserIdByProgram.set(row.id, [])
-    claimedUserIdByProgram.get(row.id).push(row)
-  }
+  const authIdByEmailIndex = await readAuthIdByEmail()
+  const resolveStaffId = createStaffIdResolver(programId, await readHeldUsers())
 
   // ---- transform + quarantine --------------------------------------------
   const quarantines = []
@@ -1357,50 +1630,20 @@ async function loadProgram(programId, report) {
   const userRows = []
   for (const record of source.users) {
     const row = mapUserRow(programId, record.id, assigned.users.get(record.id).targetId, record, contextBase)
-    if (!row.email) {
-      quarantines.push(quarantine(programId, "users", record.id, "missing_email", { name: row.values.name }))
-      continue
-    }
-    if (!row.role || !USER_ROLES.includes(row.role)) {
-      quarantines.push(quarantine(programId, "users", record.id, "unknown_role", { email: row.email, role: row.role }))
-      continue
-    }
-    if (!row.status || !USER_STATUSES.includes(row.status)) {
-      quarantines.push(quarantine(programId, "users", record.id, "unknown_status", { email: row.email, status: row.status }))
-      continue
-    }
-    // `public.users.id` is an FK to `auth.users(id)`: no source auth row means no
-    // target row at all, and the stale Airtable field is reported, never trusted.
-    if (!authIdByEmailIndex.has(row.email)) {
-      quarantines.push(
-        quarantine(programId, "users", record.id, "no_auth_user", {
-          email: row.email,
-          declared_supabase_user_id: row.declaredSupabaseUserId,
-        }),
-      )
+    const problem = staffRowProblem(row, authIdByEmailIndex)
+    if (problem) {
+      quarantines.push(quarantine(programId, "users", record.id, problem.reason, problem.detail))
       continue
     }
     const authId = authIdByEmailIndex.get(row.email)
-    const existing = (claimedUserIdByProgram.get(authId) ?? []).filter(
-      (candidate) => candidate.program_id !== programId || normalizeEmail(candidate.email) !== row.email,
-    )
-    if (existing.length > 0) {
-      quarantines.push(
-        quarantine(programId, "users", record.id, "user_id_claimed_by_other_program", {
-          email: row.email,
-          role: row.role,
-          auth_id: authId,
-          held_by: existing.map((candidate) => `${candidate.program_id}/${candidate.role}`).join(", "),
-        }),
-      )
-      continue
-    }
-    userRows.push({ ...row, values: { ...row.values, id: authId } })
-    claimedUserIdByProgram.set(authId, [{ program_id: programId, email: row.email, role: row.role }])
+    userRows.push({
+      ...row,
+      values: { ...row.values, id: resolveStaffId(authId, row.targetId), auth_user_id: authId },
+    })
   }
 
-  // The resolved ids, for the FKs every later entity points at. `public.users.id`
-  // is the auth id, so it also overrides the provisional id in the map below.
+  // The resolved ids, for the FKs every later entity points at. They also override
+  // the provisional ids in the map below.
   // The self-referential `invited_by` / `assigned_preacher_id` are filled in now
   // that every surviving row's final id is known: both point at another row of
   // this same table, so a target that was itself quarantined resolves to null.
@@ -1592,8 +1835,8 @@ async function loadProgram(programId, report) {
   }
 
   // ---- what the target already holds -------------------------------------
-  // `public.users.id` is the auth id, so a users row's identity is its auth id,
-  // not the provisional UUID the map minted.
+  // A users row's identity is the id resolved above, not the provisional UUID the
+  // map minted.
   const keyOf = (entity) => (entity === "users" ? (row) => row.values.id : (row) => row.targetId)
 
   const split = {}
@@ -1666,8 +1909,15 @@ async function loadProgram(programId, report) {
   if (reportedStaleUserIds.length > 0) {
     log(`    Airtable "Supabase User ID" disagreed with the resolved auth id for ${reportedStaleUserIds.length} user(s):`)
     for (const row of reportedStaleUserIds) {
-      log(`      ${row.values.email}: field=${row.declaredSupabaseUserId} resolved=${row.values.id}`)
+      log(`      ${row.values.email}: field=${row.declaredSupabaseUserId} resolved=${row.values.auth_user_id}`)
     }
+  }
+  const inTwoPrograms = userRows.filter((row) => row.values.id !== row.values.auth_user_id)
+  if (inTwoPrograms.length > 0) {
+    log(
+      `    ${inTwoPrograms.length} staff also have a row in another program and get one of their own here: ` +
+        inTwoPrograms.map((row) => row.email).join(", "),
+    )
   }
   const blankDeclared = userRows.filter((row) => !row.declaredSupabaseUserId)
   if (blankDeclared.length > 0) {
@@ -1709,8 +1959,7 @@ async function loadProgram(programId, report) {
 
   // ---- persist the map, then the rows ------------------------------------
   // The map is written first: it is the ledger the rollback reads and the reason
-  // a resumed run reuses the same ids. A `users` row's target id is its auth id,
-  // because `public.users.id` IS `auth.users.id`.
+  // a resumed run reuses the same ids.
   const mapEntries = []
   for (const entity of LOAD_ORDER) {
     for (const row of rowsByEntity[entity]) {
@@ -1869,36 +2118,6 @@ function safeHost(url) {
 // Reconciliation
 // ---------------------------------------------------------------------------
 
-/**
- * Staff records a person serves in more than one program, reported once at the end
- * of a run.
- *
- * `public.users.id` is `UUID PRIMARY KEY REFERENCES auth.users(id)`, so one auth
- * user can hold exactly ONE `public.users` row — a person who serves both programs
- * cannot be represented twice, and there is no second auth user to give the other
- * program either, because `users_email_partial_key` is unique on `auth.users(email)`.
- * `loadStaffContextForUser` filters on `id` AND `program_id`, so the program that
- * does not hold the row answers `403 staff_not_found` at sign-in.
- *
- * That is a property of the frozen `20261006000000` schema and of the
- * program-agnostic RLS helpers in `20261006010000`, not of this loader, so it is
- * reported rather than worked around: inventing a second row against a mismatched
- * auth id would grant one program's staff another person's identity.
- */
-function reportBlockedUsers(report) {
-  const blocked = report.quarantines.filter((entry) => entry.reason === "user_id_claimed_by_other_program")
-  if (blocked.length === 0) return
-  log("")
-  log(
-    `  ${blocked.length} Airtable staff record(s) could not be loaded: the same person already holds their ` +
-      "one `public.users` row in another program (public.users.id is the PRIMARY KEY), so a second row for the",
-  )
-  log("  other program is impossible without inventing an id. Those people keep their existing program's role:")
-  for (const entry of blocked) {
-    log(`    ${entry.detail.email}: wanted ${entry.detail.role} in ${entry.programId}; holds ${entry.detail.held_by}`)
-  }
-}
-
 async function reconcile(report, programIds) {
   log("")
   log("=== reconciliation ===")
@@ -1986,8 +2205,8 @@ async function reconcile(report, programIds) {
       expect: 0,
     },
     {
-      name: "every public.users.id exists in auth.users (DW-3 alignment)",
-      sql: "select count(*)::int as c from public.users u left join auth.users a on a.id = u.id where a.id is null",
+      name: "every public.users.auth_user_id exists in auth.users (DW-3 alignment)",
+      sql: "select count(*)::int as c from public.users u left join auth.users a on a.id = u.auth_user_id where a.id is null",
       expect: 0,
     },
     {
@@ -2048,12 +2267,19 @@ async function reconcile(report, programIds) {
 
 async function main() {
   log(`Airtable bases are read-only archives. Target project: ${targetRef}.`)
-  log(`Mode: ${rollback ? "rollback" : dryRun ? "dry-run" : "load"}${programFilter ? ` (${programFilter} only)` : ""}`)
+  const mode = rollback ? "rollback" : repairStaffOnly ? "repair-staff" : "load"
+  log(`Mode: ${mode}${dryRun ? ", dry-run" : ""}${programFilter ? ` (${programFilter} only)` : ""}`)
 
   const programIds = programFilter ? [programFilter] : Object.keys(PROGRAMS)
 
   if (rollback) {
     await runRollback(programIds)
+    return
+  }
+
+  if (repairStaffOnly) {
+    if (!programFilter) fail("--repair-staff needs --program, e.g. --repair-staff --program gita-life")
+    await repairStaff(programFilter)
     return
   }
 
@@ -2083,13 +2309,10 @@ async function main() {
       const quarantineCount = report.quarantines.filter((entry) => entry.programId === programId).length
       log(`  ${programId}: ${totals}; ${quarantineCount} quarantine(s)`)
     }
-    reportBlockedUsers(report)
     log("")
     log("  Re-run without --dry-run to apply this plan.")
     return
   }
-
-  reportBlockedUsers(report)
 
   await reconcile(report, programIds)
 }

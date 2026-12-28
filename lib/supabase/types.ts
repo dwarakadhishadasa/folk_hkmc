@@ -882,6 +882,7 @@ export type Database = {
       users: {
         Row: {
           assigned_preacher_id: string | null
+          auth_user_id: string
           created_at: string
           email: string
           id: string
@@ -895,9 +896,10 @@ export type Database = {
         }
         Insert: {
           assigned_preacher_id?: string | null
+          auth_user_id: string
           created_at?: string
           email: string
-          id: string
+          id?: string
           invited_by?: string | null
           location_ids?: string[] | null
           name?: string | null
@@ -908,6 +910,7 @@ export type Database = {
         }
         Update: {
           assigned_preacher_id?: string | null
+          auth_user_id?: string
           created_at?: string
           email?: string
           id?: string
@@ -998,6 +1001,7 @@ export type Database = {
       }
       caller_assignable_user_ids: { Args: never; Returns: string[] }
       caller_assigned_preacher_id: { Args: never; Returns: string }
+      caller_attendance_session_ids: { Args: never; Returns: string[] }
       caller_can_read_attendance_session: {
         Args: { p_session_id: string }
         Returns: boolean
@@ -1005,6 +1009,7 @@ export type Database = {
       caller_effective_location_ids: { Args: never; Returns: string[] }
       caller_program_id: { Args: never; Returns: string }
       caller_role: { Args: never; Returns: string }
+      caller_user_id: { Args: never; Returns: string }
       contact_attendance_summary: {
         Args: {
           p_assigned_preacher_id: string | null

@@ -35,6 +35,7 @@ HKMC program-operations monorepo for the FOLK Chennai and Gita Life web apps. Ne
 - Import local modules through the `@/*` alias, not long relative paths.
 - Quote style is split: app and feature code uses double quotes, generated `components/ui/*` primitives use single. Match the file you are editing.
 - Staff roles are `Admin`, `Preacher`, `Volunteer`, `Assistant`. Role, status, `location_ids`, and `assigned_preacher_id` all live on the `public.users` table, scoped by `program_id`.
+- One person can be staff in both programs: one sign-in (`public.users.auth_user_id`), one `public.users` row per program. `StaffContext.userId` is the row and `supabaseUserId` is the sign-in; everything links to the row. An RLS policy names the caller with `(SELECT public.caller_user_id())`, never `auth.uid()`.
 - Server-only, enforced by guardrails: `lib/supabase/admin.ts`, `lib/supabase/server.ts`, `lib/invite-log.ts`, `@hkmc/program-config/server`. Client code takes browser-safe DTOs from `@hkmc/data-contracts`.
 - `@hkmc/authz` and `@hkmc/ui` are migration shims re-exporting `lib/authz.ts` and `components/ui/button.tsx`. Nothing imports them — import `@/lib/authz` and `components/ui/*` directly.
 - The attendance endpoint is `/attendance`, not `/api/attendance`. The human-facing link is `/attend?session=<id>`.

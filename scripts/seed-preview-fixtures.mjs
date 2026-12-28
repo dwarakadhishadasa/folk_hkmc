@@ -18,10 +18,11 @@
  * Every tagged row carries a `preview-fixture-` prefix so `--wipe` is a filter
  * rather than a truncate. Rows without the tag are never touched.
  *
- * DW-3: `public.users.id` MUST equal the `auth.users.id` it names. The
- * pre-Supabase sign-in route's self-heal is gone, so a mismatch is unfixable
- * corrupt data. This script asserts the equality for every seeded user and
- * exits 1 on mismatch rather than writing a row it cannot vouch for.
+ * DW-3: `public.users.id` MUST equal the `auth.users.id` it names. Only a person's
+ * row in a second program has an id of its own, and each account here works in one
+ * program. The pre-Supabase sign-in route's self-heal is gone, so a mismatch is
+ * unfixable corrupt data. This script asserts the equality for every seeded user
+ * and exits 1 on mismatch rather than writing a row it cannot vouch for.
  *
  * Usage:
  *   node scripts/seed-preview-fixtures.mjs            # seed (idempotent)
