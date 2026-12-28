@@ -453,14 +453,19 @@ real phone.
 `apps/*/app/dev/grid-preview/page.tsx` only. A grid change therefore widens to
 the manage contacts and campaign specs — see §5.
 
-### Registration form — the date of birth — `pnpm test:e2e register-`
+### Registration form — `pnpm test:e2e register-`
 
 | Source | Spec | Tests |
 |---|---|---|
 | `lib/date-of-birth.ts` | `lib/date-of-birth.test.ts` (unit) | 21 |
-| `components/date-of-birth-input.tsx`, `apps/folk/app/register/page.tsx` | `e2e/specs/register-date-of-birth.spec.ts` | 5 |
+| `components/date-of-birth-input.tsx`, `apps/folk/app/register/register-page-client.tsx` | `e2e/specs/register-date-of-birth.spec.ts` | 5 |
+| `lib/public-registration.ts`, `apps/*/app/api/registration/route.ts` | `tests/public-registration.test.ts` (unit) | 30 |
+| `components/closest-center-field.tsx`, `apps/folk/app/register/*` | `e2e/specs/register-closest-center.spec.ts` | 3 |
 
-The spec answers the registration request itself, so it writes no row.
+The specs answer the registration request themselves, so they write no row. Which
+preacher a registration goes to is therefore the unit test's claim: it runs both
+apps' routes against tables held in memory. The form in
+`e2e/specs/public-loading.spec.ts` is the same one, so run that too.
 
 ### Theme and legibility — `pnpm test:e2e:theme`
 
@@ -513,8 +518,9 @@ not a local change — run the specs named for every consumer.
 Two boundaries worth stating explicitly, because they are easy to assume wrong:
 
 - **The public registration/attend pages and the manage grid share no
-  component.** `apps/*/app/register/page.tsx` defines its form inline and does
-  not import `components/registration-form.tsx` (that file has zero importers);
+  component.** `apps/*/app/register/register-page-client.tsx` defines its form
+  inline and does not import `components/registration-form.tsx` (that file has
+  zero importers);
   `/attend` uses `components/attendance-form.tsx`. The only files crossing both
   surfaces are `components/header.tsx`, `components/providers.tsx`, and the
   `lib/supabase/*` server layer.

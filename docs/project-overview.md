@@ -57,7 +57,7 @@ The prior documentation from 2026-04-23 is stale. Current code includes:
 
 ### Public Onboarding
 
-The landing page at `/` is program-branded by the active app. `/register` captures name, mobile, age, occupation, year, and optional location. When opened with `?session=<sessionId>`, registration also marks attendance for that session.
+The landing page at `/` is program-branded by the active app. `/register` captures name, mobile, date of birth, occupation, address, and the closest center, which decides the preacher whose Contacts the person appears in. When opened with `?session=<sessionId>`, it asks for no center and registration also marks attendance for that session.
 
 ### Attendance
 

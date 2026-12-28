@@ -100,7 +100,7 @@ folk_hkmc/
 | `components/providers.tsx` | Wraps navigation feedback, auth provider, hash callback, service worker, offline indicator |
 | `apps/*/proxy.ts` and root `proxy.ts` | Refresh Supabase session cookies for protected app/API paths |
 | `apps/*/app/page.tsx` | Program-branded public landing surface |
-| `apps/*/app/register/page.tsx` | Active public registration UI |
+| `apps/*/app/register/page.tsx`, `register-page-client.tsx` | Active public registration UI: the page reads the centers, the client file is the form |
 | `apps/*/app/attend/page.tsx` | Public attendance UI |
 | `apps/*/app/attendance/route.ts` | Attendance API at `/attendance` within each program app |
 
@@ -156,7 +156,7 @@ Owns PWA caching and offline queue behavior. Changes to public POST route paths 
 
 These files are present but not currently part of the active mounted runtime path:
 
-- `components/registration-form.tsx`: alternate registration component; active registration is inline in `apps/*/app/register/page.tsx`.
+- `components/registration-form.tsx`: alternate registration component; active registration is inline in `apps/*/app/register/register-page-client.tsx`.
 - `components/offline-sync-provider.tsx`: context provider not mounted in `components/providers.tsx`.
 - `lib/offline-sync.ts`: localStorage offline helper only used by `OfflineSyncProvider`.
 - `lib/store.ts`: in-memory store types from an older implementation.

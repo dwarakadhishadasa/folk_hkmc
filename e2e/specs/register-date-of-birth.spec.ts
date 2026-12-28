@@ -11,6 +11,8 @@
 
 import { expect, test, type Page } from "@playwright/test"
 
+import { chooseCenter } from "./register-form-helpers"
+
 test.use({ storageState: { cookies: [], origins: [] }, serviceWorkers: "block" })
 
 const calendar = (page: Page) => page.getByLabel("Date of Birth")
@@ -36,6 +38,7 @@ async function openForm(page: Page): Promise<unknown[]> {
   await page.getByLabel("Full Name").fill("Typed Date Participant")
   await page.getByLabel("Mobile Number").fill("9876543220")
   await page.getByLabel("Occupation").selectOption("Working")
+  await chooseCenter(page)
 
   return sent
 }
