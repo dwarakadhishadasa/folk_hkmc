@@ -159,6 +159,12 @@ When `/register?session=<id>` is used, the page does not ask for a center: the s
 
 The key is a `public.users` UUID; the route trims it, resolves the preacher with `findStaffUserById()`, and writes `contacts.assigned_preacher_id`.
 
+### Changing A Contact's Preacher
+
+An Admin chooses the "Assigned Preacher" on the contact record, wherever the record can be edited; for everybody else it is a name. The choice is saved through `PATCH /api/manage/contacts` with `assignedPreacherId`, and the person moves to that preacher's Contacts.
+
+`loadPreacherOptions()` in `lib/supabase/manage.ts` is the one list: the program's Active Admins and Preachers, and nobody for a reader who is not an Admin. The record offers it, and the write is refused unless the choice is on it, so a contact cannot be given to someone who has left, or to nobody. Sessions, attendance and a caller's campaign queue are not touched, but a Preacher's campaign figures count only their own contacts, so they follow the person.
+
 ### Session Creation
 
 `POST /api/sessions` requires Admin or Preacher. The route validates program membership and location scope, creates a `sessions` row, generates `/attendance?session=<uuid>` using the app's `NEXT_PUBLIC_SITE_URL`, and writes the attendance URL back.

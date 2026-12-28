@@ -1,87 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-/**
- * The tables a registration touches, held in memory.
- *
- * Filters, order and limits are really applied, so a search that forgot the
- * program, the role or the status would find the wrong person here too. An id that
- * is no UUID is refused in a filter, as Postgres refuses it.
- */
-const db = vi.hoisted(() => {
-  type Row = Record<string, unknown>
-  type Answer = { data: Row[] | null; error: { message: string } | null }
+import { db } from "@/tests/support/memory-db"
 
-  const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/
-  const state = { tables: {} as Record<string, Row[]>, unreadable: "" }
-
-  function query(table: string) {
-    const filters: Array<(row: Row) => boolean> = []
-    let ids: unknown[] = []
-    let order: ((left: Row, right: Row) => number) | undefined
-    let limit = Number.POSITIVE_INFINITY
-    let added: Row | undefined
-
-    function run(): Answer {
-      if (state.unreadable === table) {
-        return { data: null, error: { message: "connection reset" } }
-      }
-      if (ids.some((id) => !UUID.test(String(id)))) {
-        return { data: null, error: { message: "invalid input syntax for type uuid" } }
-      }
-      if (added) {
-        const row = { id: `${table}-${state.tables[table].length + 1}`, ...added }
-        state.tables[table].push(row)
-        return { data: [row], error: null }
-      }
-
-      const rows = state.tables[table].filter((row) => filters.every((matches) => matches(row)))
-      return { data: rows.sort(order).slice(0, limit), error: null }
-    }
-
-    async function first() {
-      const { data, error } = run()
-      return { data: data?.[0] ?? null, error }
-    }
-
-    const builder = {
-      select: () => builder,
-      eq: (column: string, value: unknown) => {
-        if (column === "id") ids = [...ids, value]
-        filters.push((row) => row[column] === value)
-        return builder
-      },
-      contains: (column: string, values: unknown[]) => {
-        ids = [...ids, ...values]
-        filters.push((row) => values.every((value) => (row[column] as unknown[]).includes(value)))
-        return builder
-      },
-      order: (column: string, { ascending }: { ascending: boolean }) => {
-        order = (left, right) =>
-          String(left[column]).localeCompare(String(right[column])) * (ascending ? 1 : -1)
-        return builder
-      },
-      limit: (count: number) => {
-        limit = count
-        return builder
-      },
-      insert: (row: Row) => {
-        added = row
-        return builder
-      },
-      maybeSingle: first,
-      single: first,
-      then: (onAnswer: (answer: Answer) => unknown) => onAnswer(run()),
-    }
-
-    return builder
-  }
-
-  return { state, client: { from: query } }
+vi.mock("@/lib/supabase/admin", async () => {
+  const { memoryClient } = await import("@/tests/support/memory-db")
+  return { createSupabaseAdminClient: () => memoryClient }
 })
-
-vi.mock("@/lib/supabase/admin", () => ({
-  createSupabaseAdminClient: () => db.client,
-}))
 
 // Neither works outside a running app.
 vi.mock("next/cache", () => ({
@@ -132,8 +56,8 @@ describe.each(APPS)("registering in $program", ({ program, otherProgram, registe
 
   beforeEach(() => {
     vi.stubEnv("PROGRAM_ID", program)
-    db.state.unreadable = ""
-    db.state.tables = {
+    db.unreadable = ""
+    db.tables = {
       users: [
         // By name the newer Admin comes first, by date the volunteer does, and the other
         // program's people come first by both.
@@ -175,7 +99,7 @@ describe.each(APPS)("registering in $program", ({ program, otherProgram, registe
   })
 
   function leave(...names: string[]): void {
-    for (const user of db.state.tables.users) {
+    for (const user of db.tables.users) {
       if (names.includes(String(user.id))) user.status = "Inactive"
     }
   }
@@ -188,7 +112,7 @@ describe.each(APPS)("registering in $program", ({ program, otherProgram, registe
       }),
     )
 
-    return { status: response.status, body: await response.json(), contact: db.state.tables.contacts.at(-1) }
+    return { status: response.status, body: await response.json(), contact: db.tables.contacts.at(-1) }
   }
 
   describe("on the public page", () => {
@@ -253,13 +177,13 @@ describe.each(APPS)("registering in $program", ({ program, otherProgram, registe
 
     it("leaves a person who is already registered with the preacher they have", async () => {
       const known = { id: "known", program_id: program, name: "Meera", phone: PHONE, assigned_preacher_id: "temple-preacher" }
-      db.state.tables.contacts = [{ ...known }]
+      db.tables.contacts = [{ ...known }]
 
       const { status, body } = await send({ locationId: SALEM })
 
       expect(status).toBe(409)
       expect(body.alreadyRegistered).toBe(true)
-      expect(db.state.tables.contacts).toEqual([known])
+      expect(db.tables.contacts).toEqual([known])
     })
   })
 
@@ -275,7 +199,7 @@ describe.each(APPS)("registering in $program", ({ program, otherProgram, registe
         source: "Attendance Registration",
       })
       expect(contact).not.toHaveProperty("address")
-      expect(db.state.tables.attendance).toMatchObject([{ contact_id: contact?.id, session_id: SESSION }])
+      expect(db.tables.attendance).toMatchObject([{ contact_id: contact?.id, session_id: SESSION }])
     })
 
     it("does not let a center in the request overrule the session", async () => {
@@ -296,7 +220,7 @@ describe.each(APPS)("registering in $program", ({ program, otherProgram, registe
 
     it("is empty when it cannot be read, so the form still opens", async () => {
       vi.spyOn(console, "error").mockImplementation(() => undefined)
-      db.state.unreadable = "locations"
+      db.unreadable = "locations"
 
       expect(await loadRegistrationCenters()).toEqual([])
     })

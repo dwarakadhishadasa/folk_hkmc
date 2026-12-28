@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 
 import {
+  CONTACT_FIELD_IDS,
   CONTACT_FIELD_LABEL,
   CONTACT_FIELD_PATCH_KEY,
   type ContactFieldId,
@@ -206,7 +207,12 @@ export function useContactRecord(options: {
         }
 
         pendingCommentsRef.current = { contactId, requestId, load }
-        setState((current) => withCommentsLoad(current, contactId, load))
+        // A failed re-read keeps the comments it was re-reading. The one that
+        // follows a new preacher is refused when the contact is no longer the
+        // reader's, and the record's own answer says so.
+        setState((current) =>
+          commentListOf(current) ? current : withCommentsLoad(current, contactId, load),
+        )
       }
     },
     [],
@@ -448,6 +454,15 @@ export function useContactRecord(options: {
       }
 
       applyWrite(written)
+
+      // Whose contact it is decides who may comment on it, so ask again.
+      if (
+        fieldId === CONTACT_FIELD_IDS.assignedPreacher &&
+        openStateRef.current?.contactId === contact.id
+      ) {
+        void loadRecord(contact.id, "silent")
+      }
+
       return written
     },
     [applyWrite, loadRecord, state],

@@ -10,6 +10,7 @@ import {
   loadManageContactCounts,
   loadManageContactHistory,
   loadManageContactRecordRow,
+  loadPreacherOptions,
   loadProgramLocations,
   loadStaffDisplayNames,
   signManageContactPhotoUrl,
@@ -44,6 +45,7 @@ export async function loadContactRecord(params: {
     loadProgramLocations(staff.programId),
     loadScopedBooksReadOptions(staff),
     loadManageContactHistory({ staff, contactId, withSurveyAnswers: true }),
+    loadPreacherOptions(staff),
   ])
   // A refused contact leaves this unawaited, and its own failure must not
   // surface as an unhandled rejection. An accepted one awaits it below.
@@ -60,7 +62,7 @@ export async function loadContactRecord(params: {
     (userId): userId is string => Boolean(userId),
   )
 
-  const [[locations, scopedBooks, activity], counts, staffNames, attachments, photoUrl] =
+  const [[locations, scopedBooks, activity, preacherOptions], counts, staffNames, attachments, photoUrl] =
     await Promise.all([
       alongside,
       loadManageContactCounts(row.id),
@@ -86,6 +88,7 @@ export async function loadContactRecord(params: {
     contact,
     locations,
     locationOptions: locations.filter((location) => locationInPatch(location.id, ownerLocationIds)),
+    preacherOptions,
     staffNames,
     sourceOptions,
     booksReadOptions,

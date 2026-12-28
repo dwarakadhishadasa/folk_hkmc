@@ -82,6 +82,7 @@ import {
   type ManageContactView,
 } from "@/components/manage/manage-view-types"
 import { useDeviceView } from "@/hooks/use-mobile"
+import { contactInPatch } from "@/lib/patch-scope"
 import { cn } from "@/lib/utils"
 import { GripVertical } from "lucide-react"
 
@@ -843,7 +844,17 @@ export function ManageContactsTable({
     setContacts({ source: payload.contacts, rows: payload.contacts })
   }
 
-  const contacts = mirror.rows
+  /**
+   * The rows that are still the reader's own. A contact given to another preacher
+   * leaves the list, but stays in the mirror for its record, which is still open.
+   */
+  const contacts = useMemo(
+    () =>
+      mirror.rows.filter((contact) =>
+        contactInPatch(contact.assignedPreacherId, payload.scope.patchOwnerId),
+      ),
+    [mirror.rows, payload.scope.patchOwnerId],
+  )
 
   /**
    * The record host.
@@ -1330,7 +1341,7 @@ export function ManageContactsTable({
    */
   const handleListCommit = useCallback(
     async (contactId: string, fieldId: ContactFieldId, value: unknown) => {
-      const contact = contacts.find((row) => row.id === contactId)
+      const contact = mirror.rows.find((row) => row.id === contactId)
       const patchKey = CONTACT_FIELD_PATCH_KEY[fieldId]
 
       if (!contact || !patchKey) {
@@ -1387,7 +1398,7 @@ export function ManageContactsTable({
         throw cause
       }
     },
-    [applyWrite, contacts, handleCellCommit, patchContact, record.commit, record.state],
+    [applyWrite, handleCellCommit, mirror.rows, patchContact, record.commit, record.state],
   )
 
   /**

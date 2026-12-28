@@ -34,6 +34,7 @@ export function contactRecordSeed(
     contact,
     locations: payload.locations,
     locationOptions: payload.locationOptions ?? payload.locations,
+    preacherOptions: payload.preacherOptions ?? [],
     staffNames: payload.staffNames,
     sourceOptions: [
       ...new Set([...KNOWN_SOURCE_VALUES, ...(contact.source ? [contact.source] : [])]),
@@ -56,6 +57,7 @@ function recordView(
     contact: source.contact,
     locations: source.locations,
     locationOptions: source.locationOptions,
+    preacherOptions: source.preacherOptions,
     resolvers: {
       locationNameById: new Map(source.locations.map((location) => [location.id, location.name])),
       staffNameById: new Map(Object.entries(source.staffNames)),

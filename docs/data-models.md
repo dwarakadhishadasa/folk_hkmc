@@ -49,7 +49,7 @@ Source types: `ContactFields`, `ContactRecord`. Table `public.contacts`.
 | `last_contacted_on` | date | Parked empty: not written on create and no update path (story 2); migration nulled existing values after reporting |
 | `address` | text | Street address |
 | `location_ids` | text[] | Location scope; no join table. On a public registration, the "Closest Center" chosen |
-| `assigned_preacher_id` | uuid | FK → `public.users(id)`, `ON DELETE SET NULL`. Whose Contacts the person is in; `NULL` is nobody's |
+| `assigned_preacher_id` | uuid | FK → `public.users(id)`, `ON DELETE SET NULL`. Whose Contacts the person is in; `NULL` is nobody's. Changed on the contact record, by an Admin only |
 | `collected_by_id` | uuid | FK → `public.users(id)`, `ON DELETE SET NULL` |
 | `photo_path` | text | Storage object path in the private `contact-photos` bucket |
 | `rounds` | smallint | Rounds completed |

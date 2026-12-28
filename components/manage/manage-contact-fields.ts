@@ -161,15 +161,16 @@ export const CONTACT_FIELD_ORDER: readonly ContactFieldId[] = [
  * the wire key is `locationIds`, because a contact belongs to at most one
  * location and the column stores the set.
  *
- * The attendance counts, `Last Contacted On`, `Collected By`, `Assigned
- * Preacher` and `Photo` are `null` because nothing in this app writes them.
- * The counts are rollups the server resolves; `Last Contacted On` is derived
- * from attendance; `Collected By` is the staff member who collected the
- * contact; `Assigned Preacher` is set from the campaign/assignment surface; and
- * a photo is uploaded through its own endpoint. `favorite` is `null` here too,
- * because the star toggles through its own write — the server's key is
- * `isFavorite`, which is not the column's name, and a favourite is a toggle
- * rather than a typed value.
+ * The attendance counts, `Last Contacted On`, `Collected By` and `Photo` are
+ * `null` because nothing in this app writes them. The counts are rollups the
+ * server resolves; `Last Contacted On` is derived from attendance; `Collected
+ * By` is the staff member who collected the contact; and a photo is uploaded
+ * through its own endpoint. `favorite` is `null` here too, because the star
+ * toggles through its own write — the server's key is `isFavorite`, which is not
+ * the column's name, and a favourite is a toggle rather than a typed value.
+ *
+ * `Assigned Preacher` is an Admin's to write. The record offers it only to a
+ * reader who was sent preachers to choose from, and the server checks the role.
  */
 export const CONTACT_FIELD_PATCH_KEY: Record<ContactFieldId, ManageContactPatchKey | null> = {
   [CONTACT_FIELD_IDS.name]: "name",
@@ -191,7 +192,7 @@ export const CONTACT_FIELD_PATCH_KEY: Record<ContactFieldId, ManageContactPatchK
   [CONTACT_FIELD_IDS.lastContactedOn]: null,
   [CONTACT_FIELD_IDS.notes]: "notes",
   [CONTACT_FIELD_IDS.collectedBy]: null,
-  [CONTACT_FIELD_IDS.assignedPreacher]: null,
+  [CONTACT_FIELD_IDS.assignedPreacher]: "assignedPreacherId",
   [CONTACT_FIELD_IDS.favorite]: null,
   [CONTACT_FIELD_IDS.photo]: null,
 }

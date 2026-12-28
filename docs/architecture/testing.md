@@ -206,7 +206,7 @@ inside Gita Life. No e2e spec signs such a person in to both apps.
 | " | `e2e/specs/manage-contacts-bulk.spec.ts` | 2 |
 | " | `e2e/specs/manage-contacts-selection.spec.ts` | 6 |
 | " | `e2e/specs/manage-contacts-row-lifecycle.spec.ts` | 3 — the primitive's opt-in and the two delete guarantees; the inline-create cases retired with the control |
-| `components/manage/manage-contact-list.tsx`, `components/contacts/contact-record-phone.tsx`, `manage-contact-field-editor.tsx`, `manage-contact-fields.ts`, `hooks/use-mobile.ts` | `e2e/specs/manage-contacts-list.spec.ts` | 20 |
+| `components/manage/manage-contact-list.tsx`, `components/contacts/contact-record-phone.tsx`, `manage-contact-field-editor.tsx`, `manage-contact-fields.ts`, `hooks/use-mobile.ts` | `e2e/specs/manage-contacts-list.spec.ts` | 18 |
 
 These six are the specs for story 2's 19-row matrix; the row-to-verdict mapping
 lives in
@@ -217,6 +217,12 @@ the list → field sheet → expanded record stack described in
 [`airtable-mobile-interface.md`](../airtable-mobile-interface.md) — and the
 device detection that chooses between that list and the grid, so it is listed
 separately because it has no matrix row to claim.
+
+Who may change a contact's preacher, and to whom, is settled in
+`tests/assigned-preacher.test.ts` (unit): it runs both apps' `/api/manage/contacts`
+routes against tables held in memory. The contact-list spec covers the picker
+itself: an Admin's choice takes the contact out of their list, a refused one goes
+back, and a Preacher sees a name.
 
 `/manage` no longer hosts the contacts grid: the fixture's
 `manageContactsUrl()` now resolves `/contacts/grid`, and the six specs above run

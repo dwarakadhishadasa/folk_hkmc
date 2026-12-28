@@ -47,6 +47,13 @@ export interface ManageLocation {
   status: string | null
 }
 
+/** Somebody a contact can be given to. */
+export interface ManagePreacherOption {
+  id: string
+  name: string
+  role: "Admin" | "Preacher"
+}
+
 export interface ManageContactAttachment {
   kind: string
   path: string
@@ -265,6 +272,8 @@ export interface ManageContactsPayload {
    * `/manage?mode=preacher` had. Absent means the picker uses `locations`.
    */
   locationOptions?: ManageLocation[]
+  /** Who the reader can give a contact to. Empty for everybody but an Admin. */
+  preacherOptions?: ManagePreacherOption[]
   /** `public.users.id` -> display name, resolved server-side (picker-list exception). */
   staffNames: Record<string, string>
   contacts: ManageContact[]
@@ -285,6 +294,7 @@ export const MANAGE_CONTACT_PATCH_KEYS = [
   "dateOfBirth",
   "isFavorite",
   "locationIds",
+  "assignedPreacherId",
 ] as const
 
 export type ManageContactPatchKey = (typeof MANAGE_CONTACT_PATCH_KEYS)[number]
@@ -311,11 +321,9 @@ export interface ManageContactWriteResult {
   isFavorite: boolean
   locationIds: string[]
   /**
-   * The staff member the create assigned the row to (`assigned_preacher_id`).
-   * Not patchable — it is returned so a promoted draft row carries the same
-   * assignment the database now holds instead of the `null` the blank row was
-   * created with. That gap is invisible until something reads the row's owner
-   * before a reload.
+   * The staff member the contact belongs to (`assigned_preacher_id`): set by the
+   * create, and changed only by an Admin. Every write returns it, so a list of
+   * the reader's own contacts can let go of a row that no longer is one.
    */
   assignedPreacherId: string | null
   /**
