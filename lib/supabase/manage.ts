@@ -20,6 +20,7 @@ import type {
   ManageMode,
   ManageMonthlySeries,
   ManagePortalPayload,
+  ManagePreacherOption,
   ManageQuarterPoint,
   ManageScope,
   ManageSession,
@@ -115,6 +116,7 @@ const CONTACT_COLUMN_BY_PATCH_KEY: Record<ManageContactPatchKey, string> = {
   dateOfBirth: "date_of_birth",
   isFavorite: "is_favorite",
   locationIds: "location_ids",
+  assignedPreacherId: "assigned_preacher_id",
 }
 
 type ContactRow = {
@@ -1036,7 +1038,7 @@ export async function loadContactsSectionData(params: {
   const owner = staff.patchOwner
   const ownerId = owner?.userId ?? null
 
-  const [contactRows, locationRows] = await Promise.all([
+  const [contactRows, locationRows, preacherOptions] = await Promise.all([
     collectPagedRows<ContactRow>(async (from, to) => {
       const response = await supabase
         .from("contacts")
@@ -1070,6 +1072,7 @@ export async function loadContactsSectionData(params: {
 
       return { data: response.data, error: response.error }
     }),
+    loadPreacherOptions(staff),
   ])
 
   const scopedContactRows = ownerId
@@ -1120,6 +1123,7 @@ export async function loadContactsSectionData(params: {
     locationOptions: owner
       ? locations.filter((location) => locationInPatch(location.id, owner.locationIds))
       : [],
+    preacherOptions,
     activeLocationCount: locations.filter((location) => location.status !== "Inactive").length,
     staffNames,
     contacts,
@@ -1303,6 +1307,47 @@ async function assertProgramLocations(staff: StaffContext, locationIds: string[]
 }
 
 /**
+ * Who a contact can be given to: the program's Active Admins and Preachers.
+ *
+ * Only an Admin gives a contact away, so for anybody else the list is empty. The
+ * record offers this list and the write is checked against it.
+ */
+export async function loadPreacherOptions(staff: StaffContext): Promise<ManagePreacherOption[]> {
+  if (staff.role !== "Admin") {
+    return []
+  }
+
+  const { data, error } = await createSupabaseAdminClient()
+    .from("users")
+    .select("id,name,role")
+    .eq("program_id", staff.programId)
+    .eq("status", "Active")
+    .in("role", ["Admin", "Preacher"])
+    .order("name", { ascending: true })
+
+  if (error) {
+    throw new AuthzError(500, "manage_staff_read_failed", "Unable to read the preachers.")
+  }
+
+  return (data ?? []) as ManagePreacherOption[]
+}
+
+/** There is no "nobody" to choose: a contact without a preacher is in no one's Contacts. */
+async function requirePreacherOption(staff: StaffContext, value: unknown): Promise<string> {
+  if (staff.role !== "Admin") {
+    throw new AuthzError(403, "forbidden", "Only an Admin can change a contact's preacher.")
+  }
+
+  const preacher = (await loadPreacherOptions(staff)).find(({ id }) => id === value)
+
+  if (!preacher) {
+    throw new AuthzError(400, "invalid_patch", "Choose an active Preacher or Admin of this program.")
+  }
+
+  return preacher.id
+}
+
+/**
  * Turns a validated patch into a PostgREST column payload.
  *
  * Extracted rather than inlined so create and update share one per-key
@@ -1375,6 +1420,9 @@ async function buildContactWritePayload(
         break
       case "dateOfBirth":
         payload[column] = optionalString(value, "Date of Birth")
+        break
+      case "assignedPreacherId":
+        payload[column] = await requirePreacherOption(staff, value)
         break
     }
 
@@ -1548,9 +1596,9 @@ export async function createManageContact(params: {
   const { data, error } = await supabaseAdmin
     .from("contacts")
     .insert({
+      assigned_preacher_id: attribution.assignedPreacherId,
       ...payload,
       program_id: staff.programId,
-      assigned_preacher_id: attribution.assignedPreacherId,
       collected_by_id: attribution.collectedById,
       sort_order: nextSortOrder,
     })

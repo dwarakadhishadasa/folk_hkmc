@@ -160,8 +160,8 @@ function answerWithOneContact(): void {
 }
 
 /** Runs the load to its end and says how long it spent waiting on the database. */
-async function openRecord() {
-  const load = loadContactRecord({ staff, contactId: CONTACT_ID }).then(
+async function openRecord(reader: StaffContext = staff) {
+  const load = loadContactRecord({ staff: reader, contactId: CONTACT_ID }).then(
     (payload) => ({ payload, error: null, waitedMs: Date.now() }),
     (error: unknown) => ({ payload: null, error, waitedMs: Date.now() }),
   )
@@ -205,6 +205,7 @@ describe("loadContactRecord", () => {
         attachments: [{ kind: "payment_screenshot", url: "https://signed.test/receipt" }],
       },
       locationOptions: [{ id: LOCATION_ID, name: "T. Nagar" }],
+      preacherOptions: [],
       staffNames: { [PREACHER_ID]: "Preacher", [COLLECTOR_ID]: "Collector" },
       booksReadOptions: ["Book A", "Book B"],
       history: {
@@ -216,6 +217,16 @@ describe("loadContactRecord", () => {
       capabilities: { canEdit: true, canComment: true },
     })
     expect(payload?.sourceOptions).toContain("college-fest")
+  })
+
+  it("brings an Admin the people a contact can be given to, without a third wait", async () => {
+    const { payload, waitedMs } = await openRecord({ ...staff, role: "Admin" })
+
+    expect(payload?.preacherOptions).toEqual([
+      { id: PREACHER_ID, name: "Preacher" },
+      { id: COLLECTOR_ID, name: "Collector" },
+    ])
+    expect(waitedMs).toBe(2 * db.TRIP_MS)
   })
 
   it("lists every call in a campaign newest first, with its WhatsApp message in its place", async () => {

@@ -133,11 +133,13 @@ RLS is the authenticated-read scope layer; all writes are service-role only. Sco
 
 ### Public Registration Without Session
 
-`apps/*/app/register/page.tsx` posts to `POST /api/registration` in the current program app. The route validates name/mobile, rejects duplicates, creates a `contacts` row, and returns `201`.
+`apps/*/app/register/register-page-client.tsx` posts to `POST /api/registration` in the current program app. The route validates name/mobile, rejects duplicates, creates a `contacts` row, and returns `201`.
+
+The page asks for the "Closest Center", one of the program's active locations, and that choice decides the preacher. A contact without an assigned preacher is in nobody's Contacts, so `routePublicRegistration()` in `lib/public-registration.ts` keeps looking: an active Preacher who has that location, then the program's only active Preacher, then the active Admin who joined first. A Preacher's locations are the "Location access" on `/admin/invite`, so linking a new center to a Preacher there is all it takes. Nothing about the center can refuse a registration, and if the list cannot be read the page leaves the question out.
 
 ### Session-Backed Registration
 
-When `/register?session=<id>` is used, `POST /api/registration` validates session eligibility, creates or reuses the contact, then creates attendance for the same session. Duplicate attendance returns a completed success response rather than requiring a second call.
+When `/register?session=<id>` is used, the page does not ask for a center: the session already names the center and the preacher. `POST /api/registration` validates session eligibility, creates or reuses the contact, then creates attendance for the same session. Duplicate attendance returns a completed success response rather than requiring a second call.
 
 ### Attendance
 
@@ -156,6 +158,12 @@ When `/register?session=<id>` is used, `POST /api/registration` validates sessio
 - Admin: request must include `assignedPreacherUserId`.
 
 The key is a `public.users` UUID; the route trims it, resolves the preacher with `findStaffUserById()`, and writes `contacts.assigned_preacher_id`.
+
+### Changing A Contact's Preacher
+
+An Admin chooses the "Assigned Preacher" on the contact record, wherever the record can be edited; for everybody else it is a name. The choice is saved through `PATCH /api/manage/contacts` with `assignedPreacherId`, and the person moves to that preacher's Contacts.
+
+`loadPreacherOptions()` in `lib/supabase/manage.ts` is the one list: the program's Active Admins and Preachers, and nobody for a reader who is not an Admin. The record offers it, and the write is refused unless the choice is on it, so a contact cannot be given to someone who has left, or to nobody. Sessions, attendance and a caller's campaign queue are not touched, but a Preacher's campaign figures count only their own contacts, so they follow the person.
 
 ### Session Creation
 

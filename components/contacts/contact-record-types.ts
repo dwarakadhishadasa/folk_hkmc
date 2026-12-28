@@ -16,6 +16,7 @@ import type {
   ManageContactHistory,
   ManageContactWriteResult,
   ManageLocation,
+  ManagePreacherOption,
 } from "@/components/manage/manage-types"
 import type {
   ManageContactComment,
@@ -43,6 +44,8 @@ export interface ContactRecordPayload {
   locations: ManageLocation[]
   /** The locations the picker may offer — the patch owner's own set. */
   locationOptions: ManageLocation[]
+  /** Who the reader can give the contact to. Empty for everybody but an Admin. */
+  preacherOptions: ManagePreacherOption[]
   /** Staff ids the record references, narrowed server-side. */
   staffNames: Record<string, string>
   sourceOptions: string[]
@@ -83,6 +86,7 @@ export interface ContactRecordViewState {
   contact: ManageContact
   locations: readonly ManageLocation[]
   locationOptions: readonly ManageLocation[]
+  preacherOptions: readonly ManagePreacherOption[]
   resolvers: ContactFieldResolvers
   sourceOptions: readonly string[]
   booksReadOptions: readonly string[]

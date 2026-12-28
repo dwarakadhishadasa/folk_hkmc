@@ -92,11 +92,11 @@ Request:
 {
   "name": "Arjun",
   "mobile": "9876543210",
-  "age": "21",
+  "dateOfBirth": "2004-08-15",
   "occupation": "Studying",
-  "year": "2nd year",
-  "location": "Anna Nagar",
-  "sessionId": "3b0d1e64-2a6c-4f18-9c8a-77d0c5b9e412"
+  "college": "Anna University",
+  "address": "12 Car Street",
+  "locationId": "c41e7a52-6b0d-4f39-8a27-91d3e5f0b684"
 }
 ```
 
@@ -105,6 +105,12 @@ Validation:
 - `name` required.
 - `mobile` must normalize to 10 digits.
 - If `sessionId` is present, session must exist, be public, be inside attendance window, and have preacher/location routing.
+
+Center and preacher:
+
+- With `sessionId`, both are the session's. `locationId` and `address` are ignored.
+- Without it, `locationId` is the "Closest Center" chosen on the page, and `lib/public-registration.ts` assigns the first of these it finds: an active Preacher with that location among their `location_ids`, the program's only active Preacher, the active Admin who joined first.
+- A `locationId` that is missing, unknown, of another program or no longer active is never an error. The contact is saved without a location and goes to the only Preacher or the Admin, because a registration queued offline can arrive after a center has closed.
 
 Responses without `sessionId`:
 

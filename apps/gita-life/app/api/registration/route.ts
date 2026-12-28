@@ -9,6 +9,7 @@ import {
   type SessionRecord,
 } from "@/lib/supabase/data"
 import { getSessionAttendanceEligibility } from "@/lib/attendance-session"
+import { routePublicRegistration } from "@/lib/public-registration"
 
 export const dynamic = "force-dynamic"
 
@@ -21,6 +22,8 @@ interface RegistrationPayload {
   designation?: string
   address?: string
   location?: string
+  /** The "Closest Center" chosen on the public page. A session decides its own. */
+  locationId?: string
   sessionId?: string
 }
 
@@ -124,13 +127,9 @@ export async function POST(request: Request) {
       )
     }
 
-    let assignedPreacherUserId: string | undefined
-    let locationId: string | undefined
-
-    if (session) {
-      assignedPreacherUserId = session.preacherIds[0]
-      locationId = session.locationIds[0]
-    }
+    const { locationId, assignedPreacherUserId } = session
+      ? { locationId: session.locationIds[0], assignedPreacherUserId: session.preacherIds[0] }
+      : await routePublicRegistration(payload.locationId)
 
     const contact =
       existing ||
@@ -142,7 +141,7 @@ export async function POST(request: Request) {
         designation: isWorkingProfessional(payload.occupation) ? payload.designation?.trim() || undefined : undefined,
         source: session ? "Attendance Registration" : "Public Registration",
         locationId,
-        address: locationId ? undefined : resolveAddress(payload),
+        address: session ? undefined : resolveAddress(payload),
         assignedPreacherUserId,
       }))
 

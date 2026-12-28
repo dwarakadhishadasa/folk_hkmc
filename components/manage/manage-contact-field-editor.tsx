@@ -7,11 +7,17 @@ import { CalendarDays, ChevronDown } from "lucide-react"
 import {
   CONTACT_FIELD_IDS,
   CONTACT_FIELD_LABEL,
+  contactFieldText,
   formatContactDate,
   isContactFieldEditable,
   type ContactFieldId,
+  type ContactFieldResolvers,
 } from "@/components/manage/manage-contact-fields"
-import type { ManageContact, ManageLocation } from "@/components/manage/manage-types"
+import type {
+  ManageContact,
+  ManageLocation,
+  ManagePreacherOption,
+} from "@/components/manage/manage-types"
 import { Calendar } from "@/components/ui/calendar"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
@@ -109,6 +115,10 @@ export interface ManageContactFieldEditorProps {
   sourceOptions?: readonly string[]
   /** The values the books-read picker offers. */
   booksReadOptions?: readonly string[]
+  /** Who the contact can be given to. */
+  preacherOptions?: readonly ManagePreacherOption[]
+  /** Names the current preacher, who may be one that can no longer be chosen. */
+  resolvers: ContactFieldResolvers
   /** Called with the new value. Only called for a field that can be written. */
   onCommit: (fieldId: ContactFieldId, value: unknown) => void | Promise<void>
   /** Focus the control when it mounts. */
@@ -126,6 +136,8 @@ export function ManageContactFieldEditor({
   locationOptions,
   sourceOptions = [],
   booksReadOptions = [],
+  preacherOptions = [],
+  resolvers,
   onCommit,
   autoFocus = false,
   inputId,
@@ -145,6 +157,19 @@ export function ManageContactFieldEditor({
         controlId={controlId}
         locations={locations}
         locationOptions={locationOptions}
+        onCommit={onCommit}
+        appearance={appearance}
+      />
+    )
+  }
+
+  if (fieldId === CONTACT_FIELD_IDS.assignedPreacher) {
+    return (
+      <PreacherFieldEditor
+        contact={contact}
+        controlId={controlId}
+        options={preacherOptions}
+        currentName={contactFieldText(contact, fieldId, resolvers)}
         onCommit={onCommit}
         appearance={appearance}
       />
@@ -449,6 +474,73 @@ function controlClass(appearance: ContactFieldAppearance): string {
     CONTACT_FIELD_SHADOW,
     CONTACT_FIELD_FOCUS,
     "focus-visible:ring-0",
+  )
+}
+
+/**
+ * The preacher picker, for an Admin.
+ *
+ * The choice shows at once and goes back if the server refuses it. There is no
+ * "nobody" to choose, because a contact without a preacher is in no one's
+ * Contacts.
+ */
+function PreacherFieldEditor({
+  contact,
+  controlId,
+  options,
+  currentName,
+  onCommit,
+  appearance,
+}: {
+  contact: ManageContact
+  controlId: string
+  options: readonly ManagePreacherOption[]
+  currentName: string
+  onCommit: ManageContactFieldEditorProps["onCommit"]
+  appearance: ContactFieldAppearance
+}) {
+  const committed = contact.assignedPreacherId ?? ""
+  const [choice, setChoice] = useState(committed)
+
+  useEffect(() => {
+    setChoice(committed)
+  }, [committed])
+
+  return (
+    <Select
+      value={choice}
+      onValueChange={(next) => {
+        setChoice(next)
+
+        const result = onCommit(CONTACT_FIELD_IDS.assignedPreacher, next)
+        if (result && typeof result.then === "function") {
+          void result.catch(() => setChoice(committed))
+        }
+      }}
+    >
+      <SelectTrigger
+        id={controlId}
+        aria-label={CONTACT_FIELD_LABEL.assignedPreacher}
+        className={cn(
+          "w-full rounded-[6px] text-[13px] [&_svg:last-child]:rotate-90",
+          controlClass(appearance),
+        )}
+      >
+        <SelectValue placeholder="No preacher" />
+      </SelectTrigger>
+      <SelectContent className="max-w-(--radix-select-content-available-width)">
+        {options.map(({ id, name, role }) => (
+          <SelectItem key={id} value={id}>
+            {name} — {role}
+          </SelectItem>
+        ))}
+        {committed && !options.some(({ id }) => id === committed) ? (
+          <SelectItem value={committed} disabled>
+            {currentName}
+          </SelectItem>
+        ) : null}
+      </SelectContent>
+    </Select>
   )
 }
 

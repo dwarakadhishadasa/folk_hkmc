@@ -6,6 +6,7 @@
  * | home | a signed-in visitor gets the server-rendered Portal before `/api/auth/me` resolves; anonymous keeps Staff Login |
  * | login boot | an unresolved session shows the form-shaped shell, offers Retry after the bounded wait, and never claims signed out |
  * | login redirect | an authenticated visitor sees "opening your portal" while the document handoff is pending |
+ * | register boot | the server's HTML holds no form, because what is typed into it that early is lost |
  * | register queued | a `202 { queued: true }` is a persistent confirmation, not an error |
  * | register failures | duplicate, server, malformed, and network outcomes keep values and always clear pending |
  * | payment pending | the multipart request locks Back/method/file controls and shows no error while in flight |
@@ -19,6 +20,7 @@
 import { expect, test, type Page } from "@playwright/test"
 
 import { storageStatePath } from "../fixtures/roles"
+import { chooseCenter } from "./register-form-helpers"
 
 const AUTH_ME = "**/api/auth/me"
 const REGISTRATION = "**/api/registration"
@@ -234,6 +236,17 @@ test.describe("login redirect", () => {
 test.describe("register", () => {
   test.use({ storageState: { cookies: [], origins: [] }, serviceWorkers: "block" })
 
+  test.describe("before the page can react", () => {
+    test.use({ javaScriptEnabled: false })
+
+    test("the loading shape stands where the form will be", async ({ page }) => {
+      await page.goto("/register")
+
+      await expect(page.locator('[data-loading-region="Loading the registration form"]').first()).toBeVisible()
+      await expect(page.getByLabel("Full Name")).toHaveCount(0)
+    })
+  })
+
   test("a queued registration is a persistent confirmation and says attendance is not marked", async ({
     page,
   }) => {
@@ -286,6 +299,7 @@ test.describe("register", () => {
 
     await page.goto("/register")
     await fillRegisterForm(page, "Success Test Participant", "9876543211")
+    await chooseCenter(page)
     await page.getByRole("button", { name: "Register", exact: true }).click()
 
     await expect(page.getByRole("heading", { name: "Welcome to FOLK Chennai!" })).toBeVisible()
@@ -339,6 +353,7 @@ test.describe("register", () => {
 
     await page.goto("/register")
     await fillRegisterForm(page)
+    await chooseCenter(page)
 
     const button = page.getByRole("button", { name: "Register", exact: true })
     const nameField = page.getByLabel("Full Name")
@@ -385,6 +400,7 @@ test.describe("register", () => {
     try {
       await page.goto("/register")
       await fillRegisterForm(page)
+      await chooseCenter(page)
 
       const button = page.getByRole("button", { name: "Register", exact: true })
       await button.click()

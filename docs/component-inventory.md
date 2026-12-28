@@ -6,7 +6,8 @@
 | --- | --- | --- |
 | `Header` | Navigation/app chrome | Used across public and staff pages |
 | `AttendanceForm` | Public feature form | `/attend` attendance marking |
-| `DateOfBirthInput` | Public form field | FOLK `/register` date of birth: a calendar with a box below it to type into |
+| `DateOfBirthInput` | Public form field | `/register` date of birth: a calendar with a box below it to type into |
+| `ClosestCenterField` | Public form field | `/register` without a session link: the center that decides the preacher |
 | `ContactForm` | Staff feature form | `/contact` outreach contact creation |
 | `SessionsManager` | Staff feature surface | `/sessions` session creation and active-session handoff |
 | `LiveAttendanceDashboard` | Staff dashboard | `/dashboard` and active session view inside `/sessions` |
@@ -36,7 +37,7 @@ Some active UI is implemented directly in pages rather than reusable components:
 | --- | --- |
 | `apps/folk/app/(home)/page.tsx` | FOLK landing page hero, topic cards, testimonials, footer |
 | `apps/gita-life/app/page.tsx` | Gita Life landing page and program-specific branding |
-| `apps/*/app/register/page.tsx` | Active public registration form and session-backed registration logic |
+| `apps/*/app/register/register-page-client.tsx` | Active public registration form and session-backed registration logic |
 | `apps/*/app/login/login-page-client.tsx` | Email OTP login and verification form |
 | `apps/*/app/manage/page.tsx` | Program Airtable interface redirect fallback UI |
 | `apps/*/app/auth/hash-callback/page.tsx` | Minimal callback loading UI |
@@ -66,7 +67,7 @@ Not all primitives are used by active product flows, but they are available and 
 
 | User flow | Components/pages |
 | --- | --- |
-| Public registration | `apps/*/app/register/page.tsx` |
+| Public registration | `apps/*/app/register/register-page-client.tsx`, `DateOfBirthInput`, `ClosestCenterField` |
 | Public attendance | `apps/*/app/attend/page.tsx`, `AttendanceForm` |
 | Staff login | `apps/*/app/login/login-page-client.tsx`, `AuthHashCallback`, `AuthProvider` |
 | Staff contact creation | `apps/*/app/contact/page.tsx`, `StaffAuthShell`, `ContactForm` |
@@ -79,7 +80,7 @@ Not all primitives are used by active product flows, but they are available and 
 
 | File | Status |
 | --- | --- |
-| `components/registration-form.tsx` | Alternate registration component; active UI is `apps/*/app/register/page.tsx` |
+| `components/registration-form.tsx` | Alternate registration component; active UI is `apps/*/app/register/register-page-client.tsx` |
 | `components/offline-sync-provider.tsx` | Not mounted in `Providers` |
 | `lib/offline-sync.ts` | Only used by unmounted offline provider |
 | `lib/store.ts` | Legacy in-memory store, not used by current route handlers |

@@ -32,7 +32,7 @@
 
 import { expect, test, type Locator, type Page } from "@playwright/test"
 
-import { inScopeContacts } from "../fixtures/bulk-contacts"
+import { bulkFixtureClient, inScopeContacts, outOfScopeContacts } from "../fixtures/bulk-contacts"
 import {
   manageContactsUrl,
   openContactsGrid,
@@ -42,6 +42,7 @@ import {
   SINGLE_CONTACT_ROUTE,
 } from "../fixtures/manage-grid"
 import { storageStatePath } from "../fixtures/roles"
+import { readFixtureStaff } from "../fixtures/sessions"
 
 test.use({ storageState: storageStatePath("preacher"), serviceWorkers: "block" })
 
@@ -552,12 +553,14 @@ test.describe("the contact list", () => {
     await expect(record(page).locator('[data-contact-field="location"] button')).toBeVisible()
     await expect(record(page).locator('[data-contact-field="initialContact"] button')).toBeVisible()
 
-    // Read-only: the attendance rollups, the collector and the favourite. A
-    // control on any of them would invite a write the server would refuse.
+    // Read-only: the attendance rollups, the collector, the preacher and the
+    // favourite. A control on any of them would invite a write the server would
+    // refuse. The preacher is a choice for an Admin only; see below.
     for (const fieldId of [
       "totalAttendanceCount",
       "past60DayAttendanceCount",
       "collectedBy",
+      "assignedPreacher",
       "favorite",
     ]) {
       await expect(record(page).locator(`[data-contact-field="${fieldId}"] input`)).toHaveCount(0)
@@ -600,5 +603,85 @@ test.describe("the contact list", () => {
     } finally {
       await restoreContactColumn(previous, "notes")
     }
+  })
+})
+
+test.describe("a contact's preacher, for an Admin", () => {
+  test.use({ storageState: storageStatePath("admin") })
+
+  /** Opens one of the Admin's own contacts and finds the preacher picker on it. */
+  async function openOwnContact(page: Page) {
+    const [contact] = await outOfScopeContacts()
+
+    if (!contact) {
+      throw new Error("No contact of the Admin's; the suite needs generated fixtures.")
+    }
+
+    await openListFor(page, contact.id, contact.name)
+    await listCell(page, contact.id, "name").click()
+
+    const picker = record(page).getByRole("combobox", { name: "Assigned Preacher" })
+    await expect(picker).toHaveText(/— Admin$/)
+
+    const preacher = await readFixtureStaff(bulkFixtureClient(), "preacher")
+
+    return {
+      contact,
+      picker,
+      preacher,
+      choosePreacher: async () => {
+        await picker.click()
+        await page.getByRole("option", { name: `${preacher.name} — Preacher`, exact: true }).click()
+      },
+      storedPreacher: async () =>
+        (await readContactColumn<string>([contact.id], "assigned_preacher_id")).get(contact.id),
+    }
+  }
+
+  test("a new preacher takes the contact out of the Admin's list, and its record stays open", async ({
+    page,
+  }) => {
+    const { contact, picker, preacher, choosePreacher, storedPreacher } = await openOwnContact(page)
+
+    try {
+      await choosePreacher()
+
+      await expect(picker).toHaveText(/— Preacher$/)
+      await expect.poll(storedPreacher).toBe(preacher.id)
+
+      // It is no longer in the list behind, and can still be edited here.
+      const field = record(page).getByLabel("Notes")
+      await field.fill("Given to another preacher")
+      await field.press("Tab")
+      await expect
+        .poll(async () => (await readContactColumn<string>([contact.id], "notes")).get(contact.id))
+        .toBe("Given to another preacher")
+
+      await record(page).getByRole("button", { name: "Close" }).click()
+      await expect(record(page)).toBeHidden()
+      await expect(listCell(page, contact.id, "name")).toHaveCount(0)
+    } finally {
+      await restoreContactColumn(new Map([[contact.id, contact.assigned_preacher_id]]), "assigned_preacher_id")
+      await restoreContactColumn(new Map([[contact.id, contact.notes ?? ""]]), "notes")
+    }
+  })
+
+  test("a refused change goes back to the preacher it was, and says why", async ({ page }) => {
+    const { contact, picker, choosePreacher, storedPreacher } = await openOwnContact(page)
+
+    await page.route(SINGLE_CONTACT_ROUTE, (route) =>
+      route.request().method() === "PATCH"
+        ? route.fulfill({ status: 400, json: { error: "Choose an active Preacher or Admin of this program." } })
+        : route.continue(),
+    )
+
+    await choosePreacher()
+
+    await expect(notice(page, "Choose an active Preacher or Admin of this program.")).toBeVisible()
+    await expect(picker).toHaveText(/— Admin$/)
+    expect(await storedPreacher()).toBe(contact.assigned_preacher_id)
+
+    await record(page).getByRole("button", { name: "Close" }).click()
+    await expect(listCell(page, contact.id, "name")).toBeVisible()
   })
 })

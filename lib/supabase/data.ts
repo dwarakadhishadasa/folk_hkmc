@@ -432,6 +432,29 @@ export async function findActivePreacherForLocation(locationId: string): Promise
   return data ? mapStaffUser(data as UsersRow) : null
 }
 
+/**
+ * The active Admin who has been on the staff longest. Oldest rather than first by
+ * name, so inviting another Admin does not move what already goes to this one.
+ */
+export async function findLongestServingAdmin(): Promise<StaffUser | null> {
+  const supabaseAdmin = createSupabaseAdminClient()
+  const { data, error } = await supabaseAdmin
+    .from("users")
+    .select(STAFF_USER_COLUMNS)
+    .eq("program_id", programScopedFilter())
+    .eq("role", "Admin")
+    .eq("status", "Active")
+    .order("created_at", { ascending: true })
+    .limit(1)
+    .maybeSingle()
+
+  if (error) {
+    throw error
+  }
+
+  return data ? mapStaffUser(data as UsersRow) : null
+}
+
 export const listCachedActivePreachers = unstable_cache(
   async () => listActivePreachers(),
   [SUPABASE_ACTIVE_PREACHERS_CACHE_TAG],

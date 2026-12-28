@@ -74,6 +74,7 @@ a suite.
 | File | Purpose |
 |---|---|
 | `tests/support/staff.ts` | `staffContext(overrides)` — a complete valid `StaffContext` |
+| `tests/support/memory-db.ts` | `db` and `memoryClient` — Supabase tables held in memory, for a test that runs a whole route |
 | `tests/support/server-only.ts` | `server-only` stand-in, aliased in `vitest.config.mts` |
 
 ---

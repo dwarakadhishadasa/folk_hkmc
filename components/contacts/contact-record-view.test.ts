@@ -76,6 +76,7 @@ const recordPayload: ContactRecordPayload = {
   contact,
   locations: gridPayload.locations,
   locationOptions: gridPayload.locationOptions ?? [],
+  preacherOptions: [],
   staffNames: gridPayload.staffNames,
   sourceOptions: ["college-fest"],
   booksReadOptions: gridPayload.booksReadOptions,
@@ -164,6 +165,16 @@ describe("a record opened on the grid's row", () => {
 
     const unnarrowed = contactRecordSeed({ ...gridPayload, locationOptions: undefined }, contact)
     expect(unnarrowed.locationOptions).toBe(gridPayload.locations)
+  })
+
+  it("offers preachers only to a reader who was sent them", () => {
+    const preacherOptions = [{ id: OTHER_PREACHER_ID, name: "Other", role: "Preacher" as const }]
+
+    expect(seeded().preacherOptions).toEqual([])
+    expect(
+      seededRecordView(contactRecordSeed({ ...gridPayload, preacherOptions }, contact)).preacherOptions,
+    ).toBe(preacherOptions)
+    expect(loadedRecordView({ ...recordPayload, preacherOptions }, null).preacherOptions).toBe(preacherOptions)
   })
 
   it("keeps a source the fixed list does not have", () => {

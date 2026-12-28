@@ -257,6 +257,10 @@ function parseContactPatch(payload: unknown): ManageContactPatch {
         patch.locationIds = locationIds
         break
       }
+      // Who may be chosen, and by whom, is the write's to check.
+      case "assignedPreacherId":
+        patch.assignedPreacherId = boundedText(value, "Assigned Preacher", MAX_NAME_LENGTH)
+        break
     }
   }
 

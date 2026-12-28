@@ -148,6 +148,15 @@ function PhotoValue({ state }: { state: ContactRecordViewState }) {
   )
 }
 
+/** Only an Admin is sent preachers to choose from; everybody else reads the name. */
+function canEditField(state: ContactRecordViewState, fieldId: ContactFieldId): boolean {
+  return (
+    state.capabilities.canEdit &&
+    isContactFieldEditable(fieldId) &&
+    (fieldId !== CONTACT_FIELD_IDS.assignedPreacher || state.preacherOptions.length > 0)
+  )
+}
+
 /** One field in the desktop frame: a 160px label column beside its value. */
 function DesktopFieldRow({
   state,
@@ -160,7 +169,7 @@ function DesktopFieldRow({
 }) {
   const inputId = useId()
   const Icon = FIELD_ICON[fieldId]
-  const editable = isContactFieldEditable(fieldId) && state.capabilities.canEdit
+  const editable = canEditField(state, fieldId)
 
   return (
     <div className="flex gap-4" data-contact-field={fieldId}>
@@ -189,6 +198,8 @@ function DesktopFieldRow({
             locationOptions={state.locationOptions}
             sourceOptions={state.sourceOptions}
             booksReadOptions={state.booksReadOptions}
+            preacherOptions={state.preacherOptions}
+            resolvers={state.resolvers}
             onCommit={onCommit}
             inputId={inputId}
             appearance="record"
@@ -212,7 +223,7 @@ function PhoneFieldRow({
   onCommit?: ContactRecordBodyProps["onCommit"]
 }) {
   const inputId = useId()
-  const editable = isContactFieldEditable(fieldId) && state.capabilities.canEdit
+  const editable = canEditField(state, fieldId)
   const Icon = FIELD_ICON[fieldId]
 
   return (
@@ -240,6 +251,8 @@ function PhoneFieldRow({
             locationOptions={state.locationOptions}
             sourceOptions={state.sourceOptions}
             booksReadOptions={state.booksReadOptions}
+            preacherOptions={state.preacherOptions}
+            resolvers={state.resolvers}
             onCommit={onCommit}
             inputId={inputId}
             appearance="field"
@@ -544,6 +557,7 @@ export function ContactRecordBody({
                 contact={state.contact}
                 fieldId={CONTACT_FIELD_IDS.name}
                 locations={state.locationOptions}
+                resolvers={state.resolvers}
                 onCommit={onCommit}
                 inputId={nameId}
                 appearance="record-title"
@@ -585,6 +599,7 @@ export function ContactRecordBody({
               contact={state.contact}
               fieldId={CONTACT_FIELD_IDS.name}
               locations={state.locations}
+              resolvers={state.resolvers}
               onCommit={onCommit}
               inputId={nameId}
               appearance="title"

@@ -57,6 +57,7 @@ export async function loadCallerContactRecord(
     // Only what names this contact's own locations.
     locations: locations.filter((location) => row.locationIds.includes(location.id)),
     locationOptions: [],
+    preacherOptions: [],
     staffNames,
     sourceOptions: [],
     booksReadOptions: [],
