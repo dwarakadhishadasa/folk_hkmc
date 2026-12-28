@@ -4,8 +4,8 @@ This is the operating runbook for the FOLK production deployment. It covers the
 Vercel project topology, the Supabase target, the Airtable data loader, the
 release gates, and the rollback path. Read it before touching production.
 
-Gita Life is not part of the current production cutover. Its app and data are
-deliberately left on the earlier baseline; see [Known constraints](#known-constraints).
+Gita Life runs from its own Vercel project and shares this database, so a
+migration applied here reaches both apps; see [Known constraints](#known-constraints).
 
 ## Production topology
 
@@ -253,6 +253,27 @@ If Airtable corrects an existing row, the loader will not update it. Either
 update that target row directly after a backup, or roll back the program and
 reload.
 
+#### Staff who were left out of an earlier load
+
+Before `20261228120000_staff_in_both_programs.sql` a person could have one staff
+row in all, so a load left out anyone who was already staff in the other
+program, and left empty every contact and session link that named them. Once that
+migration is applied, add them with:
+
+```bash
+node scripts/migrate-airtable-data.mjs --repair-staff --program gita-life --dry-run
+node scripts/migrate-airtable-data.mjs --repair-staff --program gita-life
+```
+
+It adds only those people and fills only links that are still empty, so nothing
+staff have changed since is overwritten and nothing they deleted comes back. It
+can be run again, for example after inviting someone it reports as having no
+sign-in. It needs the loader's own `airtable_id_map` rows and stops if the
+program has none.
+
+Do not re-run the full load for this on a database in use: it inserts again any
+row staff have deleted, and replaces every photo.
+
 ### 6. Verify the result
 
 The loader's own reconciliation is the authority. It must print
@@ -424,6 +445,11 @@ wipe again. Do not leave fixtures in production.
 If the database is the problem, restore the pre-migration dump; the preview
 project is not a production fallback.
 
+App versions older than `20261228120000_staff_in_both_programs.sql` work with that
+migration in place, so leave it applied when rolling the code back. Someone added
+to a second program meanwhile can use only their first one until the new version
+returns.
+
 **Data:** the loader's rollback deletes exactly the rows named by
 `airtable_id_map`, their storage objects, and the map rows. It does not touch
 auth users, the preview project, or Airtable.
@@ -441,10 +467,11 @@ replaced by the current schema, so it is not a production fallback. See
 
 ## Known constraints
 
-- **Gita Life is not migrated.** Its target data remains at the earlier baseline
-  and the single-location CHECK is deferred. Do not run the loader for
-  `gita-life` or apply `20261019000000` until its multi-location contacts are
-  resolved.
+- **Gita Life's data was loaded in December 2026 and is in use.** Do not run the
+  full loader for `gita-life` again. Staff who were already in FOLK could not be
+  part of that load; see [Staff who were left out](#staff-who-were-left-out-of-an-earlier-load).
+  The single-location CHECK (`20261019000000`) was deferred for it, so check
+  whether the target has it before relying on it.
 - **SMTP is Mailtrap sandbox.** Staff sign-in and invite mail lands in a test
   inbox. Replace it with a delivering sender before relying on email in
   production.

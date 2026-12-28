@@ -183,6 +183,19 @@ Every path below is verified to exist. Counts are from `pnpm test:e2e:list`
 Asserts: role landing paths, live `storageState` per role, 401 on a dead
 session, 403 for a Volunteer, and that a failed sign-in provisions nothing.
 
+### One person on the staff of both programs — `pnpm test:unit`
+
+| Source | Test | Tests |
+|---|---|---|
+| `lib/authz.ts`, `upsertStaffUser` in `lib/supabase/data.ts`, `lib/supabase/auth-users.ts` | `lib/staff-in-both-programs.test.ts` (unit) | 9 |
+| `lib/supabase/server.ts` | `lib/supabase/server.test.ts` (unit) | 2 |
+| `public.caller_*()` and the read policies | `node scripts/verify-rls.mjs` (needs a database) | 30 of its checks |
+
+The first runs an invite and then a sign-in against staff tables held in memory
+that refuse the same clashes the database does. The second proves that every read
+names its program: without that header a person in both would be shown FOLK's rows
+inside Gita Life. No e2e spec signs such a person in to both apps.
+
 ### Manage contacts — data and grid behaviour — `pnpm test:e2e:manage`
 
 | Source | Spec | Tests |

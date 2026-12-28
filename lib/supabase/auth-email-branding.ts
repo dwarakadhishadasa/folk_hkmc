@@ -3,6 +3,7 @@ import "server-only"
 import { getServerProgramProfile } from "@hkmc/program-config/server"
 import type { User } from "@supabase/supabase-js"
 import { createSupabaseAdminClient } from "@/lib/supabase/admin"
+import { findSupabaseUserByEmail } from "@/lib/supabase/auth-users"
 
 type SupabaseAdminClient = ReturnType<typeof createSupabaseAdminClient>
 
@@ -19,33 +20,10 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value && typeof value === "object" && !Array.isArray(value))
 }
 
-function normalizeEmail(email: string): string {
-  return email.trim().toLowerCase()
-}
-
 function mergeUserMetadata(user: User, metadata: AuthEmailBrandingMetadata): Record<string, unknown> {
   return {
     ...(isRecord(user.user_metadata) ? user.user_metadata : {}),
     ...metadata,
-  }
-}
-
-async function findSupabaseUserByEmail(supabaseAdmin: SupabaseAdminClient, email: string): Promise<User | null> {
-  const normalizedEmail = normalizeEmail(email)
-  let page = 1
-
-  while (true) {
-    const { data, error } = await supabaseAdmin.auth.admin.listUsers({ page, perPage: 1000 })
-    if (error) {
-      throw error
-    }
-
-    const user = data.users.find((candidate) => candidate.email?.trim().toLowerCase() === normalizedEmail)
-    if (user || !data.nextPage) {
-      return user || null
-    }
-
-    page = data.nextPage
   }
 }
 

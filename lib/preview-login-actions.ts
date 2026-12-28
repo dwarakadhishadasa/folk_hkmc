@@ -68,7 +68,7 @@ export async function signInWithPreviewPassword(formData: FormData) {
     supabaseUserId: signIn.data.user.id,
     email: signedInEmail,
   }).catch(async (syncError: unknown) => {
-    await supabase.auth.signOut()
+    await supabase.auth.signOut({ scope: "local" })
     if (syncError instanceof AuthzError && syncError.status === 403) {
       redirect(errorPath("not-staff", redirectTo, email))
     }

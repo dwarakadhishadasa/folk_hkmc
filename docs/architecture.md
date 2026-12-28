@@ -45,18 +45,20 @@ The repository does not have a separate backend service. Server-only modules in 
 
 1. Staff enters email on `/login`.
 2. `POST /api/auth/signin` looks the email up in `public.users` via `findStaffUserByEmail()` and rejects anything that is not `Active` with `403`.
-3. The route ensures a Supabase Auth user exists (`ensureSupabaseAuthUser()`) and loads the staff context (`syncStaffProfileByEmail()`), which returns the `public.users.id` UUID for that email and program.
+3. The route ensures a Supabase Auth user exists (`ensureSupabaseAuthUser()`) and loads the staff context (`syncStaffProfileByEmail()`), which returns the person's `public.users` row for that sign-in and program.
 4. Browser calls `supabase.auth.signInWithOtp`.
 5. Staff enters email OTP, or follows an invite/callback link.
 6. `POST /api/auth/complete-implicit` or `GET /auth/confirm` re-resolves the staff context from `public.users`.
 7. Client stores no custom local session. Supabase cookies represent the session.
 8. `GET /api/auth/me` returns the current `StaffContext`.
 
-There is no sync step and no external identity lookup: `public.users.id` references `auth.users(id)`, so the auth account and the staff record share one UUID.
+There is no sync step and no external identity lookup. A person has one auth account, shared by FOLK and Gita Life, and one `public.users` row in each program they work in; `public.users.auth_user_id` references `auth.users(id)`. Role, status, locations and assigned Preacher are set per program, so switching someone off in one app leaves the other alone.
+
+Signing out uses `scope: "local"`. The default ends every session the person has, which would sign them out of the other app and of their other devices.
 
 ### Staff Context
 
-`getStaffContext()` in `lib/authz.ts` is the protected server boundary. It reads the Supabase user from cookies, resolves the current program from `PROGRAM_ID`/`NEXT_PUBLIC_PROGRAM_ID`, loads the caller's row from `public.users`, validates `status` and `role`, and returns:
+`getStaffContext()` in `lib/authz.ts` is the protected server boundary. It reads the Supabase user from cookies, resolves the current program from `PROGRAM_ID`/`NEXT_PUBLIC_PROGRAM_ID`, loads the caller's `public.users` row for that program, validates `status` and `role`, and returns:
 
 ```ts
 interface StaffContext {
@@ -103,7 +105,7 @@ Supabase Postgres is the operational store. `lib/supabase/data.ts` is the single
 - `attendance`: per-contact-per-session rows, unique on `(contact_id, session_id)`
 - `sessions`: program sessions with attendance windows, `preacher_id`, `location_id`, `created_by`
 - `locations`: program locations
-- `users`: **the staff source of truth** for Admin, Preacher, Volunteer, and Assistant, with `id` referencing `auth.users(id)`
+- `users`: **the staff source of truth** for Admin, Preacher, Volunteer, and Assistant: one row per person per program, with `auth_user_id` referencing `auth.users(id)`
 - `programs`: known program IDs, currently `folk` and `gita-life`
 
 ### Views
@@ -125,7 +127,7 @@ Supabase migrations live under `supabase/migrations/`. The service-role key is u
 
 ### Row-Level Security
 
-RLS is the authenticated-read scope layer; all writes are service-role only. Scope resolves through the caller's `public.users` row and only when that row is `Active`. The per-role, per-table contract and the `public.caller_*()` helper functions are documented in `docs/data-models.md` and defined in `rls-policy-matrix.md`. `node scripts/verify-rls.mjs` exercises all 75 checks.
+RLS is the authenticated-read scope layer; all writes are service-role only. Scope resolves through the caller's `public.users` row in the program the app names (`x-program-id`, set in `lib/supabase/server.ts`), and only when that row is `Active`. The per-role, per-table contract and the `public.caller_*()` helper functions are documented in `docs/data-models.md` and defined in `rls-policy-matrix.md`. `node scripts/verify-rls.mjs` checks every role in both programs, and one person who is staff in both.
 
 ## Key Flows
 

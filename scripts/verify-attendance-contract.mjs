@@ -304,7 +304,7 @@ async function loadFixtures() {
   if (!outOfScope) fail(`No out-of-scope fixture contact for ${PROGRAM}. Run scripts/seed-preview-fixtures.mjs first.`)
 
   const users = await unwrap(
-    db.from("users").select("id,email,role,status,assigned_preacher_id,location_ids").eq("program_id", PROGRAM).like("email", `${TAG}%`),
+    db.from("users").select("id,auth_user_id,email,role,status,assigned_preacher_id,location_ids").eq("program_id", PROGRAM).like("email", `${TAG}%`),
     `reading ${PROGRAM} fixture staff`,
   )
   if (!users?.some((user) => user.role === "Preacher")) {
@@ -330,9 +330,9 @@ async function loadFixtures() {
     if (!authUser) {
       fail(`DW-3: ${user.email} has a public.users row but no auth.users row. Re-run scripts/seed-preview-fixtures.mjs.`)
     }
-    if (authUser.id !== user.id) {
+    if (authUser.id !== user.auth_user_id) {
       fail(
-        `DW-3: ${user.email} public.users.id ${user.id} != auth.users.id ${authUser.id}. ` +
+        `DW-3: ${user.email} public.users.auth_user_id ${user.auth_user_id} != auth.users.id ${authUser.id}. ` +
           "The sign-in route no longer self-heals a mismatch; delete the public.users row and re-seed.",
       )
     }

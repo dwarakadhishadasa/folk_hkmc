@@ -3,6 +3,7 @@ import "server-only"
 import { revalidateTag, unstable_cache } from "next/cache"
 import { programDay } from "@/lib/program-day"
 import { createSupabaseAdminClient } from "@/lib/supabase/admin"
+import { findSupabaseUserByEmail } from "@/lib/supabase/auth-users"
 import { resolveProgramId } from "@hkmc/program-config/server"
 import { PostgrestError } from "@supabase/supabase-js"
 
@@ -203,6 +204,7 @@ type ContactRow = {
 }
 type UsersRow = {
   id: string
+  auth_user_id: string
   program_id: string
   email: string
   name: string | null
@@ -314,6 +316,9 @@ export function normalizeMobile(value: unknown): string | null {
   return digits.length === 10 ? digits : null
 }
 
+const STAFF_USER_COLUMNS =
+  "id,auth_user_id,program_id,email,name,role,status,location_ids,invited_by,assigned_preacher_id"
+
 function mapStaffUser(row: UsersRow): StaffUser | null {
   const email = normalizeString(row.email)?.toLowerCase()
   const role = row.role
@@ -336,7 +341,7 @@ function mapStaffUser(row: UsersRow): StaffUser | null {
     locationIds: Array.isArray(row.location_ids) ? row.location_ids : [],
     invitedByUserId: row.invited_by ?? undefined,
     assignedPreacherUserId: row.assigned_preacher_id ?? undefined,
-    supabaseUserId: row.id,
+    supabaseUserId: row.auth_user_id,
   }
 }
 
@@ -349,7 +354,7 @@ export async function findStaffUserByEmail(email: string): Promise<StaffUser | n
   const supabaseAdmin = createSupabaseAdminClient()
   const { data, error } = await supabaseAdmin
     .from("users")
-    .select("id,program_id,email,name,role,status,location_ids,invited_by,assigned_preacher_id")
+    .select(STAFF_USER_COLUMNS)
     .eq("program_id", programScopedFilter())
     .eq("email", normalizedEmail)
     .maybeSingle()
@@ -365,7 +370,7 @@ export async function findStaffUserById(recordId: string): Promise<StaffUser | n
   const supabaseAdmin = createSupabaseAdminClient()
   const { data, error } = await supabaseAdmin
     .from("users")
-    .select("id,program_id,email,name,role,status,location_ids,invited_by,assigned_preacher_id")
+    .select(STAFF_USER_COLUMNS)
     .eq("program_id", programScopedFilter())
     .eq("id", recordId)
     .maybeSingle()
@@ -384,7 +389,7 @@ export async function listActivePreachers(): Promise<StaffUser[]> {
   const supabaseAdmin = createSupabaseAdminClient()
   const { data, error } = await supabaseAdmin
     .from("users")
-    .select("id,program_id,email,name,role,status,location_ids,invited_by,assigned_preacher_id")
+    .select(STAFF_USER_COLUMNS)
     .eq("program_id", programScopedFilter())
     .eq("role", "Preacher")
     .eq("status", "Active")
@@ -408,7 +413,7 @@ export async function findActivePreacherForLocation(locationId: string): Promise
   const supabaseAdmin = createSupabaseAdminClient()
   const { data, error } = await supabaseAdmin
     .from("users")
-    .select("id,program_id,email,name,role,status,location_ids,invited_by,assigned_preacher_id")
+    .select(STAFF_USER_COLUMNS)
     .eq("program_id", programScopedFilter())
     .eq("role", "Preacher")
     .eq("status", "Active")
@@ -448,7 +453,7 @@ export async function listAssignablePreachers(): Promise<StaffUser[]> {
   const supabaseAdmin = createSupabaseAdminClient()
   const { data, error } = await supabaseAdmin
     .from("users")
-    .select("id,program_id,email,name,role,status,location_ids,invited_by,assigned_preacher_id")
+    .select(STAFF_USER_COLUMNS)
     .eq("program_id", programScopedFilter())
     .in("role", ["Admin", "Preacher"])
     .eq("status", "Active")
@@ -508,7 +513,7 @@ export async function upsertStaffUser(data: {
       .update(updatePayload)
       .eq("program_id", programId)
       .eq("id", existing.id)
-      .select("id,program_id,email,name,role,status,location_ids,invited_by,assigned_preacher_id")
+      .select(STAFF_USER_COLUMNS)
       .single()
 
     if (error) {
@@ -529,14 +534,13 @@ export async function upsertStaffUser(data: {
 
   const supabaseAdmin = createSupabaseAdminClient()
 
+  // FOLK and Gita Life share one sign-in per person, so someone who is already
+  // staff in the other program keeps that sign-in and gains a record here.
   let authUserId: string | undefined = data.supabaseUserId
   if (!authUserId) {
-    const listResult = await supabaseAdmin.auth.admin.listUsers({ page: 1, perPage: 200 })
-    const match = listResult.data?.users?.find(
-      (user) => typeof user.email === "string" && user.email.toLowerCase() === normalizedEmail,
-    )
-    if (match) {
-      authUserId = match.id
+    const signIn = await findSupabaseUserByEmail(supabaseAdmin, normalizedEmail)
+    if (signIn) {
+      authUserId = signIn.id
     } else {
       const createResult = await supabaseAdmin.auth.admin.createUser({
         email: normalizedEmail,
@@ -552,8 +556,22 @@ export async function upsertStaffUser(data: {
     }
   }
 
+  // A first record reuses the sign-in id, so an app version from before
+  // `auth_user_id` still finds it. That id is taken when the person has a record
+  // in the other program, and the database gives this one an id of its own.
+  const { data: firstRecord, error: firstRecordError } = await supabaseAdmin
+    .from("users")
+    .select("id")
+    .eq("id", authUserId)
+    .maybeSingle()
+
+  if (firstRecordError) {
+    throw firstRecordError
+  }
+
   const insertPayload: Record<string, unknown> = {
-    id: authUserId,
+    ...(firstRecord ? {} : { id: authUserId }),
+    auth_user_id: authUserId,
     program_id: programId,
     email: normalizedEmail,
     name: data.name,
@@ -569,7 +587,7 @@ export async function upsertStaffUser(data: {
   const { data: inserted, error } = await supabaseAdmin
     .from("users")
     .insert(insertPayload)
-    .select("id,program_id,email,name,role,status,location_ids,invited_by,assigned_preacher_id")
+    .select(STAFF_USER_COLUMNS)
     .single()
 
   if (error) {

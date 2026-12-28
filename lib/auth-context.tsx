@@ -175,7 +175,7 @@ export function AuthProvider({ children, initialStaff }: { children: ReactNode; 
     setIsHydrated(true)
 
     const supabase = createSupabaseBrowserClient()
-    const clientSignOut = supabase.auth.signOut().catch(() => undefined)
+    const clientSignOut = supabase.auth.signOut({ scope: "local" }).catch(() => undefined)
     const signOutTimeout = new Promise<void>((resolve) => window.setTimeout(resolve, 1500))
 
     void Promise.race([clientSignOut, signOutTimeout]).finally(() => {

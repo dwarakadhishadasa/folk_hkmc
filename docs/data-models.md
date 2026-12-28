@@ -120,7 +120,8 @@ Source types: `UserFields`, `StaffUser`. Table `public.users` — **the staff so
 
 | Column | Type | Notes |
 | --- | --- | --- |
-| `id` | uuid | Primary key; `REFERENCES auth.users(id) ON DELETE CASCADE` |
+| `id` | uuid | Primary key; the id contacts, sessions and campaigns point at |
+| `auth_user_id` | uuid | The person's sign-in; `REFERENCES auth.users(id) ON DELETE CASCADE`, `UNIQUE (auth_user_id, program_id)` |
 | `program_id` | text | Program scope |
 | `email` | text | Trimmed and lowercased; `UNIQUE (program_id, email)` |
 | `name` | text nullable | Staff display name |
@@ -132,7 +133,9 @@ Source types: `UserFields`, `StaffUser`. Table `public.users` — **the staff so
 | `created_at` | timestamptz | Default `now()` |
 | `updated_at` | timestamptz | Default `now()` |
 
-`role` and `status` are `TEXT` with `CHECK` constraints, not Postgres enums. Because `id` references `auth.users(id)`, the auth account and the staff record share one UUID — there is no separate identity table and no sync step.
+`role` and `status` are `TEXT` with `CHECK` constraints, not Postgres enums. There is no separate identity table and no sync step.
+
+A person has one row in each program they work in, all with the same `auth_user_id`. Their first row reuses the sign-in id as its `id`; a row in a second program gets an id of its own (`upsertStaffUser()` in `lib/supabase/data.ts`). So `id` and `auth_user_id` are often equal and must never be used for one another: find a person by `auth_user_id` **and** `program_id`, and link records to `id`. An insert without `auth_user_id`, as app versions before `20261228120000_staff_in_both_programs.sql` do, takes it from `id`.
 
 RLS is enabled. Authenticated users may read their own row, or every row in their own program when Admin. There are no authenticated write policies; server routes write with the service role.
 
@@ -215,7 +218,9 @@ preview project no longer holds those legacy public tables.
 
 RLS is the scope enforcement layer for authenticated reads. Writes are service-role only, so RLS never governs an insert or update. The scope contract is defined in `_bmad-output/initiative-folk-hkmc/tickets/epic-airtable-to-supabase/rls-policy-matrix.md`.
 
-Scope resolves through the caller's `public.users` row keyed by `auth.uid()`, and **only when that row is `status = 'Active'`**. A missing or non-Active row yields `NULL`/empty scope and therefore zero visible rows.
+Scope resolves through the caller's own `public.users` row, and **only when that row is `status = 'Active'`**. A missing or non-Active row yields `NULL`/empty scope and therefore zero visible rows.
+
+`public.caller_user_id()` finds that row, and is the only place that reads `auth.uid()`. A person can have a row in each program, so the app names its own in the `x-program-id` request header (`lib/supabase/server.ts`). The header only picks between the caller's own rows; naming a program they are not staff in shows them nothing. Without the header the first row is used, which is what app versions older than the header expect.
 
 ### Helper functions
 
@@ -223,11 +228,15 @@ All are `STABLE`, `SECURITY DEFINER`, pinned to `search_path = public, pg_temp`,
 
 | Function | Returns | Meaning |
 | --- | --- | --- |
+| `public.caller_user_id()` | uuid | Caller's `Active` `users.id` in the program the request names, `NULL` when there is none. Use this in a policy, never `auth.uid()` |
 | `public.caller_role()` | text | Caller's role, `NULL` when the caller has no `Active` `users` row |
 | `public.caller_program_id()` | text | Caller's program under the same condition |
 | `public.caller_assigned_preacher_id()` | uuid | Caller's assigned Preacher, `NULL` unless both rows are `Active`, in the same programme, and the assigned row is `Admin` or `Preacher` |
 | `public.caller_effective_location_ids()` | uuid[] | Preacher's own `location_ids`; a Volunteer/Assistant's active assigned Admin/Preacher's `location_ids`; `{}` otherwise |
-| `public.caller_can_read_attendance_session(session_id)` | boolean | TRUE when the session matches the caller's session predicate: Admin any session in the programme; Preacher `preacher_id`/`created_by = caller` or `created_by` in active staff assigned to them; Assistant the assigned Admin/Preacher's sessions or `created_by = caller` |
+| `public.caller_attendance_session_ids()` | uuid[] | Sessions whose attendance the caller may read: Admin every session in the programme; Preacher `preacher_id`/`created_by = caller` or `created_by` in active staff assigned to them; Assistant the assigned Admin/Preacher's sessions or `created_by = caller` |
+| `public.caller_can_read_attendance_session(session_id)` | boolean | Whether one session is in that list. No policy uses it any more |
+
+In a policy, wrap each call in its own select, as in `program_id = (SELECT public.caller_program_id())`. Postgres then asks once per query instead of once per row.
 
 ### Read policies
 
@@ -236,12 +245,12 @@ All are `STABLE`, `SECURITY DEFINER`, pinned to `search_path = public, pg_temp`,
 | `public.users` | "Users can read own row or program rows as admin" | Own row always; all rows in own program when Admin |
 | `public.contacts` | "Contacts are scoped by caller role and program" | Program **and** (Admin ∨ Preacher with `assigned_preacher_id = caller` ∨ Assistant with `assigned_preacher_id = caller's active assigned preacher`) |
 | `public.sessions` | "Sessions are scoped by creator, preacher and program" | Program **and** (Admin ∨ Preacher with `preacher_id`/`created_by = caller` or `created_by` in active staff assigned to them ∨ Assistant with `preacher_id`/`created_by` = the assigned Admin/Preacher or `created_by = caller`) |
-| `public.attendance` | "Attendance is scoped by session preacher and program" | Program **and** (Admin ∨ (Preacher/Assistant ∨ Assistant) where `caller_can_read_attendance_session(session_id)`) |
+| `public.attendance` | "Attendance is scoped by session preacher and program" | Program **and** (Admin ∨ `session_id = ANY(caller_attendance_session_ids())`) |
 | `public.locations` | "Locations are scoped by effective locations and program" | Program **and** (Admin ∨ `id = ANY(caller_effective_location_ids())`) |
 
 A Volunteer with an assigned preacher falls through to zero rows on contacts, sessions, and attendance; their location scope is the assigned preacher's.
 
-`node scripts/verify-rls.mjs` exercises the fixture matrix against the local stack, including Admin-supervised Assistants, a wrong-role assignee and a cross-programme assignee.
+`node scripts/verify-rls.mjs` exercises the fixture matrix against the local stack, including Admin-supervised Assistants, a wrong-role assignee, a cross-programme assignee, and one person who is staff in both programs.
 
 ## In-Memory And Client State
 
@@ -326,5 +335,5 @@ This path is not active because `OfflineSyncProvider` is not mounted. The servic
 - Session attendance requires an open eligible session.
 - One contact per phone per program is enforced by the `idx_contacts_phone_program` unique index, not by application code.
 - One attendance row per contact per session is enforced by the `idx_attendance_contact_session` unique index.
-- Staff access requires an `Active` `public.users` row matching the caller's `auth.uid()` and program; a missing or non-Active row resolves to zero visible rows.
+- Staff access requires an `Active` `public.users` row matching the caller's sign-in and program; a missing or non-Active row resolves to zero visible rows.
 - Preacher session access is limited to sessions they created or lead (`created_by` or `preacher_id` = their `users` row), matching the attendance scope on the same session's `preacher_id`.

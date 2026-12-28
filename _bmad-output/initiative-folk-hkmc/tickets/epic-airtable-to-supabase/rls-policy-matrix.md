@@ -37,6 +37,8 @@ Role-by-entity visibility contract for CAP-3. Scoping semantics are lifted from 
 
 Every policy is additionally constrained by `program_id`: a folk staff JWT must never resolve rows for gita-life and vice versa. The `public.users` row binds auth user → program → role, and policies resolve scope through it.
 
+A person who is staff in both programs has one auth user and one `public.users` row per program (2026-12-28, `20261228120000_staff_in_both_programs.sql`). The app names its program in the `x-program-id` request header, and `caller_user_id()` picks the caller's Active row in that program. The header chooses between a person's own rows and never grants one: naming a program they are not staff in resolves to nothing. With no header, the person's first row is used. "Own row" and "their `users` row" in the table above mean that row.
+
 ## Decided scoping notes
 
 - Contacts scope key is **`assigned_preacher_id`** (decided 2026-10-05): Preacher → contacts assigned to them; Assistant → contacts of their assigned preacher; Admin → all in program; Volunteer → no list read. `collected_by_id` is retained as data (audit/routing) but is not an RLS scope key.

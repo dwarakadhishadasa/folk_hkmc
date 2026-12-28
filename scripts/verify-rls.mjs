@@ -8,12 +8,17 @@
  * matrix per role per table. Prints a pass/fail matrix and exits non-zero on
  * any failure.
  *
+ * Every read names its program in `x-program-id`, as the apps do. One fixture
+ * person is staff in both programs, to prove that each app shows them only that
+ * app's record and rows.
+ *
  * Modes (auto-detected; force with --http / --sql):
  *   http — primary: fixtures created via the service-role admin API
  *          (email_confirm: true), real user JWTs via signInWithPassword.
  *   sql  — fallback when HTTP to the project host is blocked: fixtures are
  *          inserted via SQL and probes run via psql with
- *          SET ROLE authenticated + request.jwt.claims = {sub: <fixture id>}.
+ *          SET ROLE authenticated + request.jwt.claims = {sub: <sign-in id>}
+ *          + request.headers = {x-program-id: <program>}.
  *
  * Usage:
  *   node scripts/verify-rls.mjs            # seed + verify + cleanup
@@ -49,8 +54,13 @@ const ROLES = ["admin", "preacher", "volunteer", "assistant"]
 const EXTRA_ROLES = ["assistant_admin", "assistant_wrong_role", "assistant_cross_program"]
 const FIXTURE_PASSWORD = `Rls-Fixture-${crypto.randomUUID()}!`
 const EMAIL = (role, program) => `rls-fixture-${role}-${program}@example.com`
+// One sign-in with a staff record in each program, and a different role in each.
+// The first record reuses the sign-in id; the second has an id of its own.
+const SHARED_EMAIL = "rls-fixture-shared@example.com"
+const SHARED_ROLE = { folk: "Preacher", "gita-life": "Admin" }
 const TAG = "RLS-FIXTURE"
 const TABLES = ["contacts", "sessions", "attendance", "locations", "users"]
+const FIXTURE_CONTACTS = 6 // three in each program
 
 // ---------------------------------------------------------------------------
 // Result bookkeeping
@@ -73,14 +83,21 @@ function fmt(actual) {
 }
 
 function buildFixtureIds() {
-  const fx = {}
+  const fx = { sharedSignIn: crypto.randomUUID() }
   for (const program of PROGRAMS) {
     fx[program] = {
-      users: Object.fromEntries(
-        [...ROLES, ...EXTRA_ROLES].map((r) => [r, crypto.randomUUID()]),
-      ),
+      users: {
+        ...Object.fromEntries(
+          [...ROLES, ...EXTRA_ROLES].map((r) => [r, crypto.randomUUID()]),
+        ),
+        shared: program === PROGRAMS[0] ? fx.sharedSignIn : crypto.randomUUID(),
+      },
       locations: { loc1: crypto.randomUUID(), loc2: crypto.randomUUID() },
-      contacts: { c_in: crypto.randomUUID(), c_out: crypto.randomUUID() },
+      contacts: {
+        c_in: crypto.randomUUID(),
+        c_out: crypto.randomUUID(),
+        c_shared: crypto.randomUUID(),
+      },
       sessions: {
         s1: crypto.randomUUID(),
         s2: crypto.randomUUID(),
@@ -262,6 +279,60 @@ async function assertStatusCollapse(fx, get, setStatus) {
   }
 }
 
+/**
+ * `read(signIn, table, header)` returns { ids } or { error } for a sign-in
+ * calling with that `x-program-id`, or with none when `header` is null. A
+ * sign-in is "shared", or a program name for that program's own Admin.
+ */
+const SHARED_READS = [
+  ...[...PROGRAMS, null, "unknown-program"].flatMap((header) =>
+    TABLES.map((table) => ["shared", table, header]),
+  ),
+  ...TABLES.map((table) => [PROGRAMS[0], table, PROGRAMS[1]]),
+  ...TABLES.map((table) => [PROGRAMS[1], table, PROGRAMS[0]]),
+]
+
+async function assertSharedPerson(fx, read) {
+  const [first, second] = PROGRAMS
+  const f = fx[first]
+  const g = fx[second]
+  const all = (obj) => Object.values(obj)
+
+  // A Preacher in the first program. A request with no header comes from an app
+  // version older than the header, which only knows the first record.
+  for (const [header, label] of [[first, first], [null, "no header"]]) {
+    const own = { users: [f.users.shared], contacts: [f.contacts.c_shared], sessions: [], attendance: [], locations: [f.locations.loc2] }
+    for (const table of TABLES) {
+      const r = await read("shared", table, header)
+      check(`[shared] ${label}: ${table} as a ${SHARED_ROLE[first]} there`,
+        !r.error && eqSet(r.ids, new Set(own[table])), r.error?.message ?? fmt(r.ids))
+    }
+  }
+
+  // An Admin in the second.
+  for (const table of TABLES) {
+    const r = await read("shared", table, second)
+    check(`[shared] ${second}: ${table} as an ${SHARED_ROLE[second]} there, none from ${first}`,
+      !r.error && containsAll(r.ids, all(g[table])) && containsNone(r.ids, all(f[table])),
+      r.error?.message ?? fmt(r.ids))
+  }
+
+  for (const table of TABLES) {
+    const r = await read("shared", table, "unknown-program")
+    check(`[shared] unknown program: ${table} zero rows`,
+      !r.error && r.ids.size === 0, r.error?.message ?? fmt(r.ids))
+  }
+
+  // Naming a program does not grant it.
+  for (const [own, other] of [[first, second], [second, first]]) {
+    for (const table of TABLES) {
+      const r = await read(own, table, other)
+      check(`[${own}] Admin naming ${other}: ${table} zero rows`,
+        !r.error && r.ids.size === 0, r.error?.message ?? fmt(r.ids))
+    }
+  }
+}
+
 // ===========================================================================
 // HTTP mode (primary): admin-API fixtures + real user JWTs
 // ===========================================================================
@@ -362,7 +433,27 @@ async function httpSeed(admin, fx) {
       if (uErr) throw new Error(`seed users ${program}/${role}: ${uErr.message}`)
     }
 
-    for (const [key, id, assignee] of [["c_in", f.contacts.c_in, f.users.preacher], ["c_out", f.contacts.c_out, f.users.admin]]) {
+    // The first program's pass creates the sign-in; the second adds a record to it.
+    if (program === PROGRAMS[0]) {
+      const { error } = await admin.auth.admin.createUser({
+        id: fx.sharedSignIn,
+        email: SHARED_EMAIL,
+        password: FIXTURE_PASSWORD,
+        email_confirm: true,
+      })
+      if (error) throw new Error(`createUser ${SHARED_EMAIL} failed: ${error.message}`)
+    }
+    const { error: sharedErr } = await admin.from("users").insert({
+      id: f.users.shared, auth_user_id: fx.sharedSignIn, program_id: program, email: SHARED_EMAIL,
+      name: `${TAG} shared ${program}`, role: SHARED_ROLE[program], status: "Active", location_ids: [f.locations.loc2],
+    })
+    if (sharedErr) throw new Error(`seed users ${program}/shared: ${sharedErr.message}`)
+
+    for (const [key, id, assignee] of [
+      ["c_in", f.contacts.c_in, f.users.preacher],
+      ["c_out", f.contacts.c_out, f.users.admin],
+      ["c_shared", f.contacts.c_shared, f.users.shared],
+    ]) {
       const { error } = await admin.from("contacts").insert({
         id, program_id: program, name: `${TAG} Contact ${program} ${key}`,
         phone: `rls-fixture-${program}-${key}`, assigned_preacher_id: assignee,
@@ -417,15 +508,22 @@ async function httpSeed(admin, fx) {
   }
 }
 
+async function httpSignIn(email, programHeader) {
+  const client = createClient(SUPABASE_URL, ANON_KEY, {
+    auth: { autoRefreshToken: false, persistSession: false },
+    global: { headers: programHeader ? { "x-program-id": programHeader } : {} },
+  })
+  const { error } = await client.auth.signInWithPassword({ email, password: FIXTURE_PASSWORD })
+  if (error) throw new Error(`signIn ${email} failed: ${error.message}`)
+  return client
+}
+
 async function httpVerify(admin, fx) {
   const clients = {}
   for (const program of PROGRAMS) {
     clients[program] = {}
     for (const role of [...ROLES, ...EXTRA_ROLES]) {
-      const client = createClient(SUPABASE_URL, ANON_KEY, { auth: { autoRefreshToken: false, persistSession: false } })
-      const { error } = await client.auth.signInWithPassword({ email: EMAIL(role, program), password: FIXTURE_PASSWORD })
-      if (error) throw new Error(`signIn ${EMAIL(role, program)} failed: ${error.message}`)
-      clients[program][role] = client
+      clients[program][role] = await httpSignIn(EMAIL(role, program), program)
     }
   }
 
@@ -441,6 +539,16 @@ async function httpVerify(admin, fx) {
 
   await assertReadMatrix(fx, get)
   await assertStatusCollapse(fx, get, setStatus)
+
+  const sharedClients = new Map()
+  await assertSharedPerson(fx, async (signIn, table, header) => {
+    const key = `${signIn}|${header}`
+    if (!sharedClients.has(key)) {
+      sharedClients.set(key, await httpSignIn(signIn === "shared" ? SHARED_EMAIL : EMAIL("admin", signIn), header))
+    }
+    const { data, error } = await sharedClients.get(key).from(table).select("id")
+    return error ? { error } : { ids: new Set(data.map((r) => r.id)) }
+  })
 
   // Authenticated write rejection (preacher persona)
   for (const program of PROGRAMS) {
@@ -475,7 +583,7 @@ async function httpVerify(admin, fx) {
   // Service role unaffected (bypasses RLS)
   const svc = await admin.from("contacts").select("id").like("phone", "rls-fixture-%")
   check("service role reads all fixture contacts (bypasses RLS)",
-    !svc.error && svc.data.length === 4, svc.error?.message ?? `got ${svc.data?.length}`)
+    !svc.error && svc.data.length === FIXTURE_CONTACTS, svc.error?.message ?? `got ${svc.data?.length}`)
   const roundtrip = await admin.from("contacts").insert({ program_id: "folk", name: `${TAG} svc roundtrip`, phone: "rls-fixture-svc-roundtrip" }).select("id").single()
   check("service role INSERT succeeds", !roundtrip.error, roundtrip.error?.message ?? "ok")
   if (!roundtrip.error) await admin.from("contacts").delete().eq("id", roundtrip.data.id)
@@ -576,7 +684,15 @@ function sqlSeedScript(fx) {
       stmts.push(`INSERT INTO public.users (id, program_id, email, name, role, status, location_ids, assigned_preacher_id)
         VALUES ('${f.users[role]}', '${program}', '${email}', '${TAG} ${role} ${program}', 'Assistant', 'Active', '{}'::uuid[], ${assigned});`)
     }
-    for (const [key, assignee] of [["c_in", f.users.preacher], ["c_out", f.users.admin]]) {
+    // The first program's pass creates the sign-in; the second adds a record to it.
+    if (program === PROGRAMS[0]) {
+      stmts.push(`INSERT INTO auth.users (id, instance_id, aud, role, email, email_confirmed_at, created_at, updated_at)
+        VALUES ('${fx.sharedSignIn}', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', '${SHARED_EMAIL}', now(), now(), now());`)
+    }
+    stmts.push(`INSERT INTO public.users (id, auth_user_id, program_id, email, name, role, status, location_ids)
+        VALUES ('${f.users.shared}', '${fx.sharedSignIn}', '${program}', '${SHARED_EMAIL}', '${TAG} shared ${program}', '${SHARED_ROLE[program]}', 'Active', ARRAY['${f.locations.loc2}']::uuid[]);`)
+
+    for (const [key, assignee] of [["c_in", f.users.preacher], ["c_out", f.users.admin], ["c_shared", f.users.shared]]) {
       stmts.push(`INSERT INTO public.contacts (id, program_id, name, phone, assigned_preacher_id)
         VALUES ('${f.contacts[key]}', '${program}', '${TAG} Contact ${program} ${key}', 'rls-fixture-${program}-${key}', '${assignee}');`)
     }
@@ -613,11 +729,13 @@ function sqlSeedScript(fx) {
   return stmts.join("\n")
 }
 
-function sqlProbe(key, sub, table) {
+function sqlProbe(key, sub, table, header) {
   const claims = `{"sub":"${sub}","role":"authenticated","aud":"authenticated"}`
+  const headers = header ? `{"x-program-id":"${header}"}` : "{}"
   return `BEGIN;
 SET LOCAL ROLE authenticated;
 SET LOCAL request.jwt.claims = '${claims}';
+SET LOCAL request.headers = '${headers}';
 SELECT '${key}', COALESCE(json_agg(id::text)::text, '[]') FROM public.${table};
 COMMIT;`
 }
@@ -635,7 +753,7 @@ function sqlVerify(fx) {
       const r = psql(tmp, { file: true })
       if (!r.ok) throw new Error(`probes failed: ${r.err.trim()}`)
       const map = new Map()
-      for (const line of r.out.split("\n")) {
+      for (const line of r.out.split(/\r?\n/)) {
         const m = line.match(/^((?:folk|gita-life)\|[a-z_]+\|[a-z]+(?:\|[a-z-]+)?)\|(\[.*\])$/)
         if (!m) continue
         map.set(m[1], new Set(JSON.parse(m[2])))
@@ -649,7 +767,7 @@ function sqlVerify(fx) {
   const keyOf = (role, table, program, label = "") =>
     [program, role, table, ...(label ? [label] : [])].join("|")
   const probeBlock = (role, table, program, label = "") =>
-    sqlProbe(keyOf(role, table, program, label), fx[program].users[role], table)
+    sqlProbe(keyOf(role, table, program, label), fx[program].users[role], table, program)
 
   const allBlocks = []
   for (const program of PROGRAMS) {
@@ -680,13 +798,31 @@ function sqlVerify(fx) {
   }
   const collapseMap = runProbes(collapseBlocks)
 
-  return { baseMap, collapseMap, getFrom }
+  // The probe key borrows the matrix's shape: program | role | table | label.
+  const sharedKey = (signIn, table, header) => keyOf("shared", table, "folk", `${signIn}-calls-${header ?? "none"}`)
+  const sharedMap = runProbes(
+    SHARED_READS.map(([signIn, table, header]) =>
+      sqlProbe(
+        sharedKey(signIn, table, header),
+        signIn === "shared" ? fx.sharedSignIn : fx[signIn].users.admin,
+        table,
+        header,
+      ),
+    ),
+  )
+  const readShared = async (signIn, table, header) => {
+    const ids = sharedMap.get(sharedKey(signIn, table, header))
+    return ids ? { ids } : { error: new Error(`probe ${sharedKey(signIn, table, header)} missing`) }
+  }
+
+  return { baseMap, collapseMap, getFrom, readShared }
 }
 
 async function sqlRunAssertions(fx, maps) {
-  const { baseMap, collapseMap, getFrom } = maps
+  const { baseMap, collapseMap, getFrom, readShared } = maps
 
   await assertReadMatrix(fx, getFrom(baseMap))
+  await assertSharedPerson(fx, readShared)
 
   for (const program of PROGRAMS) {
     const tag = `[${program}]`
@@ -740,7 +876,7 @@ function sqlWriteProbes(fx) {
   // Service role (postgres connection bypasses RLS) unaffected
   const svc = psql(`SELECT count(*) FROM public.contacts WHERE phone LIKE 'rls-fixture-%';`)
   check("service role reads all fixture contacts (bypasses RLS)",
-    svc.ok && svc.out.trim() === "4", svc.ok ? `got ${svc.out.trim()}` : svc.err.trim())
+    svc.ok && svc.out.trim() === String(FIXTURE_CONTACTS), svc.ok ? `got ${svc.out.trim()}` : svc.err.trim())
   const rt = psql(`INSERT INTO public.contacts (id, program_id, name, phone) VALUES (gen_random_uuid(), 'folk', '${TAG} svc roundtrip', 'rls-fixture-svc-roundtrip');`)
   check("service role INSERT succeeds", rt.ok, rt.ok ? "ok" : rt.err.trim())
   psql(`DELETE FROM public.contacts WHERE phone = 'rls-fixture-svc-roundtrip';`)

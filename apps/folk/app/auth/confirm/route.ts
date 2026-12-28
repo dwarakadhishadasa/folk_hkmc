@@ -43,7 +43,7 @@ export async function GET(request: Request) {
     try {
       staff = await syncStaffProfileByEmail({ supabaseUserId: data.user.id, email })
     } catch {
-      await supabase.auth.signOut()
+      await supabase.auth.signOut({ scope: "local" })
       redirect("/auth/error?code=staff-authorization-failed")
     }
 
@@ -77,7 +77,7 @@ export async function GET(request: Request) {
   try {
     staff = await syncStaffProfileByEmail({ supabaseUserId: data.user.id, email })
   } catch {
-    await supabase.auth.signOut()
+    await supabase.auth.signOut({ scope: "local" })
     redirect("/auth/error?code=staff-authorization-failed")
   }
 

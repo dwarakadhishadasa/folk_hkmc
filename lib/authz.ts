@@ -15,11 +15,16 @@ export type { StaffRole, StaffStatus, StaffUser } from "@/lib/supabase/data"
 
 export interface StaffContext {
   programId: ProgramId
+  /**
+   * `auth.users.id`: the sign-in. FOLK and Gita Life share it, so it is the same
+   * for a person who is staff in both. Only audit and invite logs store it.
+   */
   supabaseUserId: string
   email: string
   /**
-   * `public.users.id` (UUID) — the primary key of the staff row, which also
-   * references `auth.users(id)`.
+   * `public.users.id`: this person's staff record in this program, and the id
+   * every contact, session and campaign points at. A first record has the same
+   * value as `supabaseUserId`; a record in a second program does not.
    */
   userId: string
   name: string
@@ -72,6 +77,9 @@ export function requireRole(context: StaffContext, allowedRoles: readonly StaffR
 }
 
 type UsersRow = Database["public"]["Tables"]["users"]["Row"]
+
+const STAFF_ROW_COLUMNS =
+  "id,auth_user_id,program_id,email,name,role,status,location_ids,assigned_preacher_id"
 
 interface StaffContextOptions {
   programId?: ProgramId
@@ -140,7 +148,7 @@ function mapUsersRowToStaffContext(
 
   return {
     programId: row.program_id,
-    supabaseUserId: row.id,
+    supabaseUserId: row.auth_user_id,
     email,
     userId: row.id,
     name: row.name?.trim() || email,
@@ -154,48 +162,42 @@ function mapUsersRowToStaffContext(
   }
 }
 
+/**
+ * The person's staff record in this program, found by their sign-in.
+ *
+ * Their active caller profile comes back in the same read. It points at the
+ * staff record, whose id is not known until that record is found, and every
+ * page waits for this. A failed read is an error, never "not a caller", which
+ * would silently hide their Campaign entry.
+ */
 async function loadStaffContextForUser(params: {
   authUserId: string
   programId: ProgramId
 }): Promise<StaffContext> {
   const supabaseAdmin = createSupabaseAdminClient()
-  const [userResult, callerResult] = await Promise.all([
-    supabaseAdmin
-      .from("users")
-      .select("id,program_id,email,name,role,status,location_ids,assigned_preacher_id")
-      .eq("id", params.authUserId)
-      .eq("program_id", params.programId)
-      .maybeSingle(),
-    supabaseAdmin
-      .from("dialer_callers")
-      .select("id")
-      .eq("user_id", params.authUserId)
-      .eq("program_id", params.programId)
-      .eq("is_active", true)
-      .maybeSingle(),
-  ])
+  const { data, error } = await supabaseAdmin
+    .from("users")
+    .select(`${STAFF_ROW_COLUMNS},dialer_callers!dialer_callers_user_id_fkey(id)`)
+    .eq("auth_user_id", params.authUserId)
+    .eq("program_id", params.programId)
+    .eq("dialer_callers.is_active", true)
+    .maybeSingle()
 
-  if (userResult.error) {
+  if (error) {
     throw new AuthzError(500, "staff_user_read_failed", "Unable to read the staff user.")
   }
 
-  if (!userResult.data) {
+  if (!data) {
     throw new AuthzError(403, "staff_not_found", "No staff user is linked to this email.")
   }
 
-  // Refusing to answer is the honest failure here: defaulting to `false` would
-  // silently hide a caller's Campaign entry behind a broken read.
-  if (callerResult.error) {
-    throw new AuthzError(500, "staff_caller_profile_read_failed", "Unable to read the staff caller profile.")
-  }
-
-  const callerRow = userResult.data as UsersRow
-  const assignedRow = await loadAssignedSupervisorRow(callerRow, params.programId)
+  const staffRow = data as unknown as UsersRow & { dialer_callers: Array<{ id: string }> }
+  const assignedRow = await loadAssignedSupervisorRow(staffRow, params.programId)
 
   return mapUsersRowToStaffContext(
-    callerRow,
-    Boolean(callerResult.data),
-    resolvePatchOwner(toPatchOwnerRow(callerRow), assignedRow ? toPatchOwnerRow(assignedRow) : null),
+    staffRow,
+    staffRow.dialer_callers.length > 0,
+    resolvePatchOwner(toPatchOwnerRow(staffRow), assignedRow ? toPatchOwnerRow(assignedRow) : null),
   )
 }
 
@@ -226,7 +228,7 @@ async function loadAssignedSupervisorRow(
   const supabaseAdmin = createSupabaseAdminClient()
   const { data, error } = await supabaseAdmin
     .from("users")
-    .select("id,program_id,email,name,role,status,location_ids,assigned_preacher_id")
+    .select(STAFF_ROW_COLUMNS)
     .eq("id", callerRow.assigned_preacher_id)
     .eq("program_id", programId)
     .maybeSingle()

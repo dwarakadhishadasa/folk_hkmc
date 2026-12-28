@@ -11,8 +11,8 @@
  * SELECT on the source produces exactly the columns, and an INSERT on the target
  * re-creates them under the same `id`.
  *
- * Why ids must be preserved rather than re-created: `public.users.id` is an FK
- * to `auth.users(id)`, `audit_events.actor_supabase_user_id` references it, and
+ * Why ids must be preserved rather than re-created: `public.users.auth_user_id` is
+ * an FK to `auth.users(id)`, `audit_events.actor_supabase_user_id` references it, and
  * attendance links and session cookies name it. A re-created user with a new id
  * silently orphans all of them. So email is the join key and `id` is copied.
  *
@@ -613,7 +613,7 @@ async function main() {
       const before = {
         identities: await count(targetRef, `select count(*)::int as c from auth.identities where user_id = ${quoteLiteral(target.id)}`),
         sessions: await count(targetRef, `select count(*)::int as c from auth.sessions where user_id = ${quoteLiteral(target.id)}`),
-        publicUsers: await count(targetRef, `select count(*)::int as c from public.users where id = ${quoteLiteral(target.id)}`),
+        publicUsers: await count(targetRef, `select count(*)::int as c from public.users where auth_user_id = ${quoteLiteral(target.id)}`),
       }
       const referenced = []
       for (const row of setNullColumns) {

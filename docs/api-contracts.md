@@ -26,7 +26,7 @@ Responses:
 - `200 { staff: null }` when unauthenticated
 - `403/500 { error, code? }` for authorization/profile errors
 
-`StaffContext` carries `userId` (`public.users.id`) and `assignedPreacherUserId` (`public.users.assigned_preacher_id`) — both UUIDs.
+`StaffContext` carries `userId` (`public.users.id`, the staff record in this program), `supabaseUserId` (the sign-in, the same in both programs) and `assignedPreacherUserId` (`public.users.assigned_preacher_id`) — all UUIDs.
 
 Headers include no-store cache controls and `Vary: Cookie`.
 
@@ -78,7 +78,7 @@ Errors redirect to `/auth/error?code=...`.
 
 ### `GET|POST /auth/signout`
 
-Signs out through Supabase server client and redirects to `/login?signedOut=1` with no-store headers.
+Signs this app out on this device through the Supabase server client and redirects to `/login?signedOut=1` with no-store headers. The person's other sessions stay signed in, including the other program's app.
 
 ## Public Registration And Attendance
 
@@ -311,6 +311,7 @@ Rules:
 - Assistant invites require an active Admin or Preacher in the same programme. The picker is labelled "Assigned Preacher" and shows each person's role; `/volunteers` is the Preacher's self-only surface, and an Admin invites from `/admin/invite`.
 - Non-Volunteer/Assistant roles may receive location access.
 - The route upserts the `public.users` row, sending a Supabase invite or existing-user sign-in link, and writes `invite_log`.
+- Someone who is already staff in the other program can be invited with the same email. They keep their sign-in and get a separate `public.users` row here; their row in the other program is not touched.
 
 `upsertStaffUser()` maps the `assignedPreacherUserId` and inviter identifiers onto `public.users.assigned_preacher_id` and `invited_by`.
 
