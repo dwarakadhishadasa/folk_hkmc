@@ -197,15 +197,3 @@ Both dynamic routes take `context: { params: Promise<{ campaignId: string }> }` 
 - `pnpm test:airtable-removal` was not run. It is a known pre-existing failure on this branch and is unrelated to these files.
 
 **Post-run state:** `dialer_campaigns`, `dialer_callers` and `dialer_assignments` hold zero rows; the sweep wrote nothing.
-
-**Scope note:** this story record sits at
-`_bmad-output/specs/spec-autodialer/stories/1-4-campaign-lifecycle-api.md`,
-which the packet's ALLOWED SCOPE does not list (the schema and server layers
-both list it; the api layer's entry in `.hedgehog/core.yaml` omits it).
-`hedgehog verify` therefore needs the path granted before it runs:
-
-```bash
-hedgehog override add STORY-1-4-CAMPAIGN-LIFECYCLE-API \
-  --scope '_bmad-output/specs/spec-autodialer/stories/**' \
-  --reason 'api layer records its story beside the code, as every prior layer did'
-```

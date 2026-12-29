@@ -632,18 +632,6 @@ The routes are correct as thin delegates; the fix is a migration grant (or a SEC
 
 **Post-run state:** `dialer_campaigns`, `dialer_survey_questions` and `dialer_survey_options` hold zero rows after both the gated run and the manual probe.
 
-**Scope note:** this story record sits at
-`_bmad-output/initiative-folk-hkmc/archive-v6/specs/spec-autodialer/stories/1-5-survey-builder-api.md`,
-which the packet's ALLOWED SCOPE does not list (the schema and server layers both list it;
-the api layer's entry in `.hedgehog/core.yaml` omits it). `hedgehog verify` therefore needs
-the path granted before it runs:
-
-```bash
-hedgehog override add STORY-1-5-SURVEY-BUILDER-API \
-  --scope '_bmad-output/initiative-folk-hkmc/tickets/**' \
-  --reason 'api layer records its story beside the code, as every prior layer did'
-```
-
 ### 1-5-survey-builder-server.md
 
 ```yaml

@@ -65,21 +65,7 @@ with `uv --version`. If it is missing, ask the user before installing it:
 
 Open a new terminal afterwards so that `uv` is found.
 
-## 5. Refresh the local Hedgehog database
-
-`.hedgehog/hedgehog.db` is not in Git, so each computer's copy still holds the
-old story folders. Skip this step if this computer has no such file.
-
-```
-hedgehog status
-hedgehog plan --recompile --dry-run
-```
-
-If the preview changes only `_bmad-output/` scopes, run
-`hedgehog plan --recompile`. Finished tasks keep their old scopes, which is
-expected. For a task that is `building`, `verifying` or `blocked`, ask the user.
-
-## 6. Remove leftovers
+## 5. Remove leftovers
 
 - `_bmad/config.user.toml` is no longer read. If this computer still has one,
   move any personal answers to `_bmad/custom/config.user.toml`, which Git
@@ -92,7 +78,7 @@ expected. For a task that is `building`, `verifying` or `blocked`, ask the user.
 You do not need to set `active_initiative`. There is one initiative, so BMAD
 finds it by itself.
 
-## 7. Check the result
+## 6. Check the result
 
 ```
 uv run .claude/skills/bmad/scripts/setup.py --project-root . --skill .claude/skills/bmad --status

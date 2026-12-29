@@ -47,7 +47,6 @@ Approved and carried out on 2026-12-23. Results are at the end. Backup (449 file
 
 - `scripts/verify-program-readiness.mjs` reads a PRD path. CI runs it, so it must change in the same commit.
 - `scripts/verify-local-stack-readiness.mjs`, `scripts/seed-local-fixtures.mjs`, `lib/contacts/metrics.ts`, `lib/contacts/metrics.test.ts`: paths in comments and messages.
-- `.hedgehog/core.yaml`, `.hedgehog/intents/`, `.hedgehog/overrides/`: story scopes.
 - `AGENTS.md`, `CLAUDE.md`, `docs/`: documented paths.
 - Comments in applied `supabase/migrations/` files stay unchanged.
 
@@ -93,7 +92,7 @@ Of 449 v6 files, 38 are archived unchanged, 213 moved and 198 stayed in place. E
 | 9 | Requirement coverage | Pass, with 3 parked: keyboard CAP-8 and date-types CAP-6 (no v6 story names them), premium-grid CAP-5 (withdrawn in v6) |
 | 10 | No 6.13 pre-release spec folders | Not applicable |
 | 11 | Live paths resolve | Pass. 44 references were already dead in v6, mostly to `_bmad-output/project-context.md` |
-| 12 | External readers | Pass for `verify-program-readiness.mjs` and the guardrails. The others are comments, messages or Hedgehog scopes. Hedgehog itself is not installed here and was not run |
+| 12 | External readers | Pass for `verify-program-readiness.mjs` and the guardrails. The others are comments or messages |
 | 13 | Active initiative | Pass. Also found without the setting |
 | 14 | Module paths | Pass. None pointed inside the moved folder |
 | 15 | Git | Changes are uncommitted in the project repository |
@@ -102,5 +101,5 @@ Of 449 v6 files, 38 are archived unchanged, 213 moved and 198 stayed in place. E
 
 ### To look at
 
-- Campaign story 1-2, epic 2 and epic 4 have no v6 build record, so they read as planned. The commit log and Hedgehog notes show that work on 1-2 and epic 2 was done. Correct the statuses after a check.
+- Campaign story 1-2, epic 2 and epic 4 have no v6 build record, so they read as planned. The commit log shows that work on 1-2 and epic 2 was done. Correct the statuses after a check.
 - `sprint-status-archive-2026-06.yaml` calls Airtable stories 7-6 and 7-8 done, while their story files say `awaiting-operator`. The story files were followed.

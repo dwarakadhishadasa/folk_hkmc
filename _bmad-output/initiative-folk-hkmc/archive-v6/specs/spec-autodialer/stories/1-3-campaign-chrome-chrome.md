@@ -98,11 +98,7 @@ context:
 
 ### The root matcher is inert, and still kept in sync
 
-`apps/folk/proxy.ts` and `apps/gita-life/proxy.ts` are the matchers Next actually reads; each declares its own `config.matcher` and delegates the handler to the root `proxy.ts`. The root matcher therefore changes nothing at runtime, but Story 1.3's acceptance criteria keep it in sync as the shared source, and a stale mirror is how a later route gets "added everywhere" and still missed. The root file is outside this layer's compiled scope, so it is covered by a recorded scope override:
-
-```
-hedgehog override add STORY-1-3-CAMPAIGN-CHROME-CHROME --scope proxy.ts --reason "..."
-```
+`apps/folk/proxy.ts` and `apps/gita-life/proxy.ts` are the matchers Next actually reads; each declares its own `config.matcher` and delegates the handler to the root `proxy.ts`. The root matcher therefore changes nothing at runtime, but Story 1.3's acceptance criteria keep it in sync as the shared source, and a stale mirror is how a later route gets "added everywhere" and still missed.
 
 ### The service worker is one file
 

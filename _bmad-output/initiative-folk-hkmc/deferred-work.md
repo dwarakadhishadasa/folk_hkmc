@@ -330,6 +330,62 @@ severity: low
 reason: `manage-favorites-view.tsx:559`'s `??` alone would render `""` as an empty gap; the blank case is closed upstream by `normalizeString()` (`lib/supabase/data.ts:234-236`) and `text()` (`lib/supabase/manage.ts:180-187`), which today collapse any non-string or blank to `undefined`/`null`. Nothing pins either. After this change most rows take that path, so a future edit letting either mapper pass blanks through would silently restore the empty-gap rendering AC #3 forbids with no gate firing. Distinct from the Favorites deferral, which is about the panel never being opened. Settled by a unit assertion on both mappers, or by normalising blanks at the display site instead of relying on them.
 status: open
 
+### DW-41: The survey of a completed or cancelled campaign can still be changed through the API; only the screen makes it read-only.
+origin: campaign build notes of October 2026, checked against the code on 2026-12-29
+location: lib/dialer/surveys.ts
+source_spec: `story-the-per-campaign-survey-builder-plan.md`
+severity: medium
+reason: createQuestion, updateQuestion, reorderQuestions, retireQuestion and deleteQuestion check that the campaign is visible (`getCampaign`) and never look at its status. Settled by a status check in the service.
+status: open
+
+### DW-42: No test proves that a contact with call history is refused when someone tries to delete it from /manage.
+origin: campaign build notes of October 2026, checked against the code on 2026-12-29
+location: lib/supabase/manage.ts:1681
+source_spec: `story-campaign-is-a-first-class-plan.md`
+severity: low
+reason: `manage_contact_has_dialer_history` appears in no spec or unit test. Settled by a spec that seeds an assignment and deletes the contact through /manage.
+status: open
+
+### DW-43: The callers roster is not tested as an Assistant sees it, nor its performance columns as anyone but an Admin.
+origin: campaign build notes of October 2026, checked against the code on 2026-12-29
+location: e2e/specs/campaign-callers.spec.ts, e2e/specs/campaign-overview.spec.ts
+source_spec: `story-the-caller-roster-and-auto-promotion-plan.md`
+severity: low
+reason: No test opens /campaigns/callers as an Assistant, and the call counts are asserted only for an Admin. The empty roster message is untested too. The scoping itself is in `lib/dialer/callers.ts` and `getRosterProgress`.
+status: open
+
+### DW-44: Two campaign refusals are not tested: `campaign_scope_missing` and `campaign_progress_read_failed`.
+origin: campaign build notes of October 2026, checked against the code on 2026-12-29
+location: lib/dialer/scope.ts, lib/dialer/progress.ts
+source_spec: `story-campaign-overview-and-the-one-plan.md`
+severity: low
+reason: The first needs an Assistant without an assigned preacher, which the shared fixtures do not have; the second needs a database fault. Neither name appears in `e2e/` or a unit test.
+status: open
+
+### DW-45: `assign-contacts-types.ts` copies the service's types by hand, so a field added to the service does not reach the browser until the copy is changed.
+origin: campaign build notes of October 2026, checked against the code on 2026-12-29
+location: components/campaign/assign-contacts-types.ts
+source_spec: `story-assign-contacts-selection-surface-plan.md`
+severity: low
+reason: `lib/dialer/assignments.ts` is server-only, so the client cannot import its types. Settled by moving the shared types to `packages/data-contracts`.
+status: open
+
+### DW-46: Overview and Callers ask the database once per campaign.
+origin: campaign build notes of October 2026, checked against the code on 2026-12-29
+location: lib/dialer/progress.ts
+source_spec: `story-campaign-overview-and-the-one-plan.md`
+severity: low
+reason: `readCampaignProgressBatch` calls `campaign_progress` for each visible campaign. That is fine for tens of campaigns; beyond that both pages need one combined query.
+status: open
+
+### DW-47: Running the dialer route sweep can make the next `pnpm typecheck:workspace` fail on a file that no longer exists.
+origin: campaign build notes of October 2026, checked against the code on 2026-12-29
+location: e2e/specs/dialer-route-sweep.spec.ts:1155
+source_spec: `story-create-a-campaign-and-move-it-plan.md`
+severity: low
+reason: The sweep writes a temporary route while `next dev` runs, and Next records it in `.next/dev/types/validator.ts`. Seen 2026-10-26. Deleting `.next/dev/types` clears it.
+status: open
+
 - source_spec: `_bmad-output/initiative-folk-hkmc/tickets/epic-contacts-date-types/tickets/story-migrate-the-four-date-columns-to-plan.md`
   summary: No committed spec pins the new date rules (contacts 400s, sessions POST slice, four-column DATE cast)
   evidence: Review demonstrated a validator revert ships with the suite green (grid-editors rejection is client-side; manage-contacts-api rows never send dates; grid commit passes on TEXT or DATE; no sessions-create spec exists). Temp 5-assertion API proof ran green but was deleted per the story's temp-dir rule. Committing spec files is reserved to Dwaraka (this story and story 2).

@@ -55,7 +55,7 @@ HKMC program-operations monorepo for the FOLK Chennai and Gita Life web apps. Ne
 
 ## Checkouts from before BMAD v7
 
-If `_bmad-output/specs/` still holds story files in your branch, `uv` is missing, or your local Hedgehog tasks point at `_bmad-output/specs/`, follow [`docs/bmad-v7-other-computers.md`](docs/bmad-v7-other-computers.md) before other work. Do not run the BMAD installer or migration again.
+If `_bmad-output/specs/` still holds story files in your branch, or `uv` is missing, follow [`docs/bmad-v7-other-computers.md`](docs/bmad-v7-other-computers.md) before other work. Do not run the BMAD installer or migration again.
 
 ## Testing policy (mandatory)
 

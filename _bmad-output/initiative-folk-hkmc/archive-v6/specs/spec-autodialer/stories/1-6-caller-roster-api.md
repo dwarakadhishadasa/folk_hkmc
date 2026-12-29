@@ -181,17 +181,6 @@ The absent id is valid in shape and absent by construction — `dialer_callers.i
 
 **Post-run state:** the seeded database is unchanged — no caller profile was created or toggled, and the fixture campaign is the existing sweep's own row, created and removed per run.
 
-**Scope note:** this story record sits at
-`_bmad-output/specs/spec-autodialer/stories/1-6-caller-roster-api.md`, which the api layer's
-entry in `.hedgehog/core.yaml` does not list (the schema and server layers both do). `hedgehog
-verify` needs the path granted before it runs:
-
-```bash
-hedgehog override add STORY-1-6-CALLER-ROSTER-API \
-  --scope '_bmad-output/specs/spec-autodialer/stories/**' \
-  --reason 'api layer records its story beside the code, as every prior layer did'
-```
-
 The packet's FIRST ARRIVAL block says `apps/folk/app/api/dialer`, `e2e/auth` and `e2e/fixtures`
 do not exist yet; all three were already present (campaign routes, role setups and fixtures), so
 no package shell was created and nothing outside the packet's ALLOWED SCOPE was written.

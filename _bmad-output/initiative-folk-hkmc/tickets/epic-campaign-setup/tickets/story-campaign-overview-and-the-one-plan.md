@@ -660,17 +660,6 @@ None.
 
 **Post-run state:** `public.dialer_campaigns` holds zero rows after the runs (`SELECT count(*) … WHERE name LIKE 'e2e-dialer-fixture-%'` → `0`), so all four fixture campaigns were removed in `afterAll`. No assignment, caller or contact row was created or changed.
 
-**Scope note:** this story record sits at
-`_bmad-output/initiative-folk-hkmc/archive-v6/specs/spec-autodialer/stories/1-9-campaign-overview-api.md`, which the api layer's
-entry in `.hedgehog/core.yaml` does not list (the schema layer's does). `hedgehog verify`
-needs the path granted before it runs:
-
-```bash
-hedgehog override add STORY-1-9-CAMPAIGN-OVERVIEW-API \
-  --scope '_bmad-output/initiative-folk-hkmc/tickets/**' \
-  --reason 'api layer records its story beside the code, as every prior layer did'
-```
-
 The packet's FIRST ARRIVAL block lists `apps/folk/app/api/dialer`, `e2e/auth` and `e2e/fixtures`
 as absent; all three were already present, so no package shell was created and nothing outside
 the packet's ALLOWED SCOPE was written.
