@@ -22,8 +22,8 @@ to `apps/folk`, build command `pnpm build`, and Node 24.x. It serves the app at
 
 `folk-hkmc-bdnv` is the earlier preview project and runs on the preview
 database. Its Production environment is not part of this runbook; leave it
-untouched. It used to build from `main`, so it has to be disconnected from Git;
-see [Moving production from `master` to `main`](#moving-production-from-master-to-main).
+untouched. It was disconnected from Git on 2026-12-29, because it built from
+`main`; do not reconnect it.
 
 The Vercel organization/team is `team_VyUTSoRnf2uz8IBsMVyZhOS4`.
 
@@ -58,36 +58,6 @@ Do not push `dev` directly, and push `main` only as a promotion. Preview work is
 merged through `feature/*` into `dev`, then fast-forwarded to `preview`; see
 [Preview Environment](./preview-environment.md). Production promotion is an
 owner-approved fast-forward of `main` to the `dev` tip.
-
-### Moving production from `master` to `main`
-
-**Status 2026-12-29: the files in this repository are ready; the steps below are
-not done yet.** Until they are, both live sites still follow `master`. Every step
-needs owner approval. In this order the live sites keep running throughout:
-
-1. GitHub, Settings, Rules, "Protect main": it requires a pull request, a
-   code-owner review and the `Validate PR branches` check, so it refuses the
-   fast-forward push that a promotion is. Add whoever promotes to its bypass list.
-2. Vercel, `folk-hkmc-bdnv`, Settings, Git: disconnect the repository. Otherwise
-   every push to `main` also rebuilds that old site.
-3. Fast-forward `main` to the release commit and push it. Vercel builds it as a
-   preview, because production still follows `master`. Do this before step 4: the
-   `main` of October 2026 holds the old Airtable-based app, which must not become
-   the production branch.
-4. Vercel, `folk-hkmc` and then `gita-life`, Settings, Environments, Production,
-   Branch Tracking: change `master` to `main`.
-5. In both projects, create a deployment from `main` (or push the next release).
-   Confirm that it is a Production deployment from `main`, then run
-   [Verify](#verify).
-6. Check that nothing is left behind, then delete the old branch:
-
-   ```bash
-   git fetch --prune origin
-   git merge-base --is-ancestor origin/master origin/main && git push origin --delete master
-   ```
-
-Afterwards, delete this section. Nobody should push `master` again: that would only
-recreate a branch that publishes nothing.
 
 ### Data stores
 

@@ -4,7 +4,7 @@
 
 This repository uses a branch-and-review workflow.
 
-- `main` is the Vercel production branch for the `folk-hkmc` and `gita-life` projects, so a push to it publishes both live sites. It is promoted by an owner-approved fast-forward from `dev`. It replaces `master`; see [Moving production from `master` to `main`](./deployment-guide.md#moving-production-from-master-to-main).
+- `main` is the Vercel production branch for the `folk-hkmc` and `gita-life` projects, so a push to it publishes both live sites. It is promoted by an owner-approved fast-forward from `dev`.
 - `dev` is the shared development branch.
 - `preview` is deployment-only: it tracks `dev`, deploys the Vercel Preview environment, and is never a PR source or target. See [Preview Environment](./preview-environment.md).
 - Normal work must happen on `feature/*` or `fix/*` branches.
