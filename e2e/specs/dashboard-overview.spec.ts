@@ -8,7 +8,7 @@
  * names in its focus lists.
  */
 
-import { expect, test } from "@playwright/test"
+import { expect, test } from "../fixtures/test"
 
 import {
   buildDashboardFixture,
@@ -24,8 +24,8 @@ test.use({ serviceWorkers: "block" })
 
 let fixture: DashboardFixture
 
-test.beforeAll(async ({ request }) => {
-  fixture = await buildDashboardFixture(request)
+test.beforeAll(async () => {
+  fixture = await buildDashboardFixture()
 })
 
 test.afterAll(async () => {

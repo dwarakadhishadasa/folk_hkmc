@@ -9,7 +9,7 @@
  * worker is blocked because it would answer that request first.
  */
 
-import { expect, test, type Page } from "@playwright/test"
+import { expect, test, type Page } from "../fixtures/test"
 
 import { chooseCenter } from "./register-form-helpers"
 

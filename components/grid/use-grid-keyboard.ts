@@ -350,6 +350,15 @@ export function useGridKeyboard<TData>({
   const touchedRef = useRef(false)
 
   /**
+   * Whether an editor is open right now, not as of the last render.
+   *
+   * `Enter` and `Tab` commit and then move focus in the same event. Moving it
+   * blurs the editor, and `editing` is still set until React renders, so without
+   * this the blur commits the same draft a second time.
+   */
+  const editorOpenRef = useRef(false)
+
+  /**
    * Set by `cancelEditing`, read and cleared by the close/blur path.
    *
    * `OptionSearch` and the date input intercept `Escape` themselves, so Radix
@@ -806,6 +815,7 @@ export function useGridKeyboard<TData>({
   }, [focusCellIfGridHasFocus, revealCell, scrollToIndex, selectionAnchor, visibleRows])
 
   const exitEditing = useCallback(() => {
+    editorOpenRef.current = false
     setEditing(null)
     setDraft("")
   }, [])
@@ -1010,6 +1020,7 @@ export function useGridKeyboard<TData>({
         return true
       }
 
+      editorOpenRef.current = true
       setEditing({ rowId: row.id, columnId })
 
       // Reset before seeding, and never through `setEditorDraft`: the draft is
@@ -1385,7 +1396,7 @@ export function useGridKeyboard<TData>({
    * `select` that was opened and closed without a pick must not write.
    */
   const commitEditingOnBlur = useCallback(() => {
-    if (!editing) {
+    if (!editing || !editorOpenRef.current) {
       return
     }
 

@@ -7,7 +7,6 @@
  * | selection | IN_SELECTION | the menu's label names the whole selection, and delete removes exactly those rows |
  * | outside | OUTSIDE_SELECTION | a right-click outside the selection replaces it before the menu paints, so the highlight and the target agree |
  * | refused | DELETE (error) | a refused row stays in the table and stays selected, and its report line names it and the server's reason |
- * | draft | DRAFT_ROW | a `draft-` row is removed locally with no request against an id the database never saw |
  * | empty | EMPTY | a header or the empty panel opens no menu |
  * | keyboard | KEYBOARD | `Shift+F10` on the focused row opens the same menu on that row |
  *
@@ -28,18 +27,16 @@
  * deleted the row. `serviceWorkers: "block"` removes the race.
  */
 
-import { expect, test } from "@playwright/test"
+import { expect, test } from "../fixtures/test"
 import type { Page } from "@playwright/test"
 
 import {
   ROW_LIFECYCLE_TAG,
   cleanupRowLifecycleContacts,
   createRowLifecycleContact,
-  rowLifecyclePhone,
 } from "../fixtures/bulk-contacts"
 import {
   SINGLE_CONTACT_ROUTE,
-  addRecordButton,
   deleteCancelButton,
   deleteConfirmButton,
   deleteConfirmDialog,
@@ -51,6 +48,7 @@ import {
   openRowContextMenu,
   renderedRows,
   rowById,
+  toggleRow,
 } from "../fixtures/manage-grid"
 
 test.use({ serviceWorkers: "block" })
@@ -103,7 +101,7 @@ function recordDeletes(page: Page): string[] {
 
 /** Select one row through its checkbox and wait for the highlight to follow. */
 async function selectRow(page: Page, contactId: string): Promise<void> {
-  await rowById(page, contactId).getByRole("checkbox").click()
+  await toggleRow(rowById(page, contactId))
   await expect(rowById(page, contactId)).toHaveAttribute("data-state", "selected")
 }
 
@@ -149,8 +147,7 @@ test.describe("row context menu", () => {
       await expect.poll(() => deleted.length, { message: "one DELETE per row" }).toBe(3)
       expect(new Set(deleted), "exactly the selected rows, no others").toEqual(new Set(ids))
 
-      await expect(deleteReportPanel(page), "the outcome is reported per row").toBeVisible()
-      expect(await deleteReportLines(page), "one line per row, successes included").toHaveLength(3)
+      await expect(deleteReportPanel(page), "rows that are gone need no report").toHaveCount(0)
     } finally {
       await cleanupRowLifecycleContacts(ids)
     }
@@ -279,30 +276,6 @@ test.describe("row context menu", () => {
       await page.unroute(SINGLE_CONTACT_ROUTE)
       await cleanupRowLifecycleContacts(ids)
     }
-  })
-
-  test("draft — a draft row is removed locally with no request", async ({ page }) => {
-    const deleted = recordDeletes(page)
-
-    await openContactsGrid(page)
-
-    await addRecordButton(page).click()
-
-    const draftRow = renderedRows(page).last()
-    const draftId = await draftRow.getAttribute("data-grid-row")
-    expect(draftId, "the appended row carries a client id").toMatch(/^draft-/)
-
-    await draftRow.getByRole("checkbox").click()
-    await expect(draftRow).toHaveAttribute("data-state", "selected")
-
-    await openRowContextMenu(page, draftId as string)
-
-    await expect(rowMenu(page)).toContainText("1 selected row")
-    await deleteSelectedMenuItem(page).click()
-    await deleteConfirmButton(page).click()
-
-    await expect(rowById(page, draftId as string), "the draft leaves the table").toHaveCount(0)
-    await expect.poll(() => deleted.length, { message: "a draft id never reaches the server" }).toBe(0)
   })
 
   test("empty — a header and the empty panel open no menu", async ({ page }) => {

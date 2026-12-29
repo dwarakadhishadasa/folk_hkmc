@@ -25,7 +25,7 @@
  * `paste` event, which carries the text without a permission prompt.
  */
 
-import { expect, test, type Page } from "@playwright/test"
+import { expect, test, type Page } from "../fixtures/test"
 
 import {
   cellAt,
@@ -44,8 +44,10 @@ async function grantClipboard(page: Page): Promise<void> {
 }
 
 /** Read the OS clipboard back, which is what the copy path wrote. */
+/** Windows hands a copied line break back as `\r\n`, whatever the page wrote. */
 async function readClipboard(page: Page): Promise<string> {
-  return page.evaluate(() => navigator.clipboard.readText())
+  const text = await page.evaluate(() => navigator.clipboard.readText())
+  return text.replaceAll("\r\n", "\n")
 }
 
 /**

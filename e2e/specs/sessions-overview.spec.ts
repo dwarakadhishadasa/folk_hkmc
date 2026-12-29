@@ -12,7 +12,7 @@
  * separates "the page re-rendered" from "the page reloaded".
  */
 
-import { expect, test } from "@playwright/test"
+import { expect, test } from "../fixtures/test"
 import type { SupabaseClient } from "@supabase/supabase-js"
 
 import {

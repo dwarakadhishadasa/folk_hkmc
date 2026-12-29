@@ -10,9 +10,7 @@
  * Two properties make this cheap:
  *
  *   - **Idempotent.** `--count` is a floor, not a truncate, and row names are
- *     deterministic, so a second invocation inserts 0. Every suite run is
- *     therefore a live idempotence check, which is why `bulk-fixtures.spec.ts`
- *     can assert `Total created: 0` in-process rather than trusting this file.
+ *     deterministic, so a second invocation inserts 0.
  *   - **Outside the timed tests.** Playwright's global setup budget is not the
  *     60s test timeout, so a cold `supabase status` or a first insert of 250 rows
  *     cannot show up as an unexplained spec timeout.
@@ -30,11 +28,6 @@ import { repoRoot } from "./fixtures/roles"
  * a bulk insert of 250 rows is a few seconds. This ceiling exists so a hang
  * surfaces as a setup failure with a message rather than as a run that never
  * finishes.
- *
- * It is deliberately *larger* than `GENERATOR_TIMEOUT_MS` in
- * `bulk-fixtures.spec.ts`: that one bounds a single spec's spawn, this one bounds
- * a whole cold generation before any test starts. Collapsing them into one
- * constant would force the tighter per-test budget onto the setup path.
  */
 const GENERATOR_TIMEOUT_MS = 300_000
 

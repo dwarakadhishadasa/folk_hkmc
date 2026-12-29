@@ -3,14 +3,15 @@
  * a custom window with no activity. The URL is the state throughout.
  */
 
-import { expect, test } from "@playwright/test"
+import { expect, test } from "../fixtures/test"
 
+import { calendarDay, monthDate } from "../fixtures/calendar-dates"
 import { buildDashboardFixture, cleanupDashboardFixture, type DashboardFixture } from "../fixtures/dashboard"
 
 let fixture: DashboardFixture
 
-test.beforeAll(async ({ request }) => {
-  fixture = await buildDashboardFixture(request)
+test.beforeAll(async () => {
+  fixture = await buildDashboardFixture()
 })
 
 test.afterAll(async () => {
@@ -54,16 +55,17 @@ test("the Custom item opens the range calendar inside the same control", async (
   const calendar = page.locator("[data-dashboard-date-range]")
   await expect(calendar).toBeVisible()
 
-  // The calendar opens on the programme month; step back to October and pick
-  // a fresh span. First click drafts a start, the second commits.
+  // The calendar opens on the programme month; step back one and pick a fresh
+  // span. First click drafts a start, the second commits.
+  const [from, to] = [monthDate(-1, 10), monthDate(-1, 15)]
   await calendar.locator(".rdp-button_previous").click()
-  await calendar.locator('button[data-day="10/10/2026"]').click()
-  await calendar.locator('button[data-day="10/15/2026"]').click()
+  await calendar.locator(`button[data-day="${calendarDay(from)}"]`).click()
+  await calendar.locator(`button[data-day="${calendarDay(to)}"]`).click()
 
   await expect(calendar).toHaveCount(0)
   await expect(page).toHaveURL(/period=custom/)
-  await expect(page).toHaveURL(/from=2026-10-10/)
-  await expect(page).toHaveURL(/to=2026-10-15/)
+  await expect(page).toHaveURL(new RegExp(`from=${from}`))
+  await expect(page).toHaveURL(new RegExp(`to=${to}`))
 })
 
 test("a custom range names itself and stays editable in the same control", async ({ page }) => {

@@ -42,7 +42,7 @@
  *   never from the number being removed.
  *
  * The one place a *source* assertion is right is the reversed decision itself.
- * `harness-guards.spec.ts` bans the `vh` unit outright under `components/grid/`,
+ * `tests/source-guards.test.ts` bans the `vh` unit outright under `components/grid/`,
  * because the unit is the thing that must never come back and no rendered
  * measurement distinguishes `max-h-[70vh]` from `min-h-0 flex-1` in a frame that
  * happens to be 70vh tall.
@@ -76,7 +76,7 @@
  * so it needs no narrowing at all.
  */
 
-import { expect, test, type Locator, type Page } from "@playwright/test"
+import { expect, test, type Locator, type Page } from "../fixtures/test"
 
 import {
   cellAt,
@@ -424,27 +424,18 @@ test.describe("the grid's scroll surface", () => {
     // `max-h-[70vh]` cap in a frame taller than 70vh leaves a visible gap below
     // the container, and this equality is what fails.
     //
-    // **Every sibling, not just the toolbar.** At rest that used to be the same
-    // single sibling it always was; the status strip below the container is a
-    // second one, and with rows selected the contextual selection band was once
-    // a third. The claim being protected is "no leftover gap", which is a
-    // property of the whole stack around the container — so naming one sibling
-    // would have made the assertion silently weaker the moment a second band
-    // appeared, which is precisely when it needs to hold.
-    const consumed = await container.evaluate((element) => {
+    // Every band up to the frame counts, not just the toolbar, or a band added
+    // later would weaken this without failing it.
+    const consumed = await container.evaluate((element: HTMLElement) => {
       let total = element.offsetHeight
-      let sibling: Element | null = element.previousElementSibling
+      let level: HTMLElement = element
 
-      while (sibling) {
-        total += (sibling as HTMLElement).offsetHeight
-        sibling = sibling.previousElementSibling
-      }
-
-      sibling = element.nextElementSibling
-
-      while (sibling) {
-        total += (sibling as HTMLElement).offsetHeight
-        sibling = sibling.nextElementSibling
+      while (!level.hasAttribute("data-grid-root")) {
+        const parent = level.parentElement!
+        for (const band of parent.children) {
+          if (band !== level) total += (band as HTMLElement).offsetHeight
+        }
+        level = parent
       }
 
       return total

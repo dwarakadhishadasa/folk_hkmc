@@ -276,7 +276,7 @@ export function GridToolbar({
            *
            * The active ink lands on the **label and the glyph**, and is carried
            * through `style` rather than a class because it is a token value read
-           * at runtime — `components/grid/` stays hex-free per `harness-guards`,
+           * at runtime — `components/grid/` stays hex-free per `source-guards`,
            * and a consumer can re-tint the report without touching this
            * component.
            *

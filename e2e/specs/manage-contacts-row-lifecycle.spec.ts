@@ -19,7 +19,7 @@
  * `docs/architecture/testing.md:804`.
  */
 
-import { expect, test, type Page } from "@playwright/test"
+import { expect, test, type Page } from "../fixtures/test"
 
 import {
   ROW_LIFECYCLE_TAG,

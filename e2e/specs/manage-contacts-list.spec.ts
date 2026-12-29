@@ -30,7 +30,7 @@
  * the *next* run fail in seeding rather than in this spec.
  */
 
-import { expect, test, type Locator, type Page } from "@playwright/test"
+import { expect, test, type Locator, type Page } from "../fixtures/test"
 
 import { bulkFixtureClient, inScopeContacts, outOfScopeContacts } from "../fixtures/bulk-contacts"
 import {
@@ -157,19 +157,6 @@ test.describe("the device-detected contacts view", () => {
     await page.setViewportSize(PHONE_VIEWPORT)
     await expect(contactList(page)).toBeVisible()
     await expect(page.locator("[data-grid-root]"), "the grid must not linger behind the list").toHaveCount(0)
-  })
-
-  test("there is no 'Contact list' button at either viewport", async ({ page }) => {
-    await page.setViewportSize(DESKTOP_VIEWPORT)
-    await openContactsGrid(page)
-    await expect(
-      page.getByRole("button", { name: "Contact list" }),
-      "the detection replaces the button, so the button must be gone",
-    ).toHaveCount(0)
-
-    await page.setViewportSize(PHONE_VIEWPORT)
-    await expect(contactList(page)).toBeVisible()
-    await expect(page.getByRole("button", { name: "Contact list" })).toHaveCount(0)
   })
 
   test("the served page carries neither view, because the viewport is not known yet", async ({

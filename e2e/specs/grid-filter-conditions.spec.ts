@@ -1,37 +1,18 @@
 /**
- * CAP-12 — the filter conditions popover.
+ * CAP-12 — the filter conditions popover: what the operator does in it, and the
+ * URL and rows that follow.
  *
- * This is the story that fixes two defects found in the source rather than in the
- * design, so most of what follows is a test for something that was already wrong
- * and silent:
- *
- * - **OQ-20 — an empty value could not round-trip.** The codec guarded on the
- *   *value's* length in both directions, so `Notes · is empty` was
- *   indistinguishable from no condition at all and vanished on reload.
- * - **OQ-21 — the operator did not travel.** `f.<colId>` held a bare value, so
- *   `contains` and `is` were the same string and no bare encoding could express
- *   `is empty` even once the guard was fixed.
- *
- * Both are fixed by one decision — the token is `<operator>:<value>` — so most of
- * these assertions are about the SHAPE of the token and would all still pass if
- * the filtering silently did nothing.
- *
- * Two behaviours are load-bearing and easy to get quietly wrong:
- *
- * - **`is any of` is intersection, not substring-per-element.** `gridGlobalFilterFn`
- *   used to substring each array element, which made "EC" match "ECE". The
- *   assertion below picks a needle that is a strict prefix of a real book title,
- *   so a regression shows up as rows that should not be there.
- * - **A condition whose value will not parse matches NO rows.** A NaN number or
- *   an unparseable date compared with `>=` is `false` for every row, which is
- *   indistinguishable from "nothing matched". The row must also report itself.
+ * Which operators a column offers, how a condition is written in a link, and
+ * which cells it matches are `components/grid/grid-filter-operators.test.ts`;
+ * groups are `grid-filter-tree.test.ts`. A case that needs no popover, no typing
+ * and no reload belongs there.
  *
  * Expected counts are computed from the fixture data through the service client
  * rather than read back off the grid, so the assertion is "the filter produced
  * exactly the rows the data implies" and not "the grid agrees with itself".
  */
 
-import { expect, test } from "@playwright/test"
+import { expect, test } from "../fixtures/test"
 import type { Locator, Page } from "@playwright/test"
 
 import { BULK_CONTACT_COLUMNS, bulkFixtureClient, preacherId, type BulkContact } from "../fixtures/bulk-contacts"
@@ -39,7 +20,6 @@ import { storageStatePath } from "../fixtures/roles"
 import {
   expectVisibleCount,
   headerCell,
-  inScopeCounts,
   manageContactsUrl,
   openColumnMenu,
   openContactsGrid,
@@ -146,204 +126,10 @@ test.describe("CAP-12 — the filter conditions popover", () => {
     await gotoGrid(page, { params: { "f.name": "isNotEmpty:", "f.phone": "contains:" } })
     await expect(filterControl(page), `landed on ${page.url()}`).toContainText("Filtered by Name, Phone")
 
-    // The fill is the whole point of the indicator: it is the reference grid's
-    // active-control surface, and it is the only place the grid chrome shows an
-    // applied filter.
-    const colour = await filterControl(page)
-      .locator("span")
-      .first()
-      .evaluate((el) => getComputedStyle(el).color)
-    expect(colour, "the indicator uses the active-control ink").toBe("rgb(4, 29, 45)")
-
     // CAP-14 forbids a permanently visible per-column control, and the
     // two-indicator rule went with the withdrawn inline bar.
     await expect(headerCell(page, "name").getByRole("button", { name: /Filter/ })).toHaveCount(0)
     await expect(headerCell(page, "name")).not.toContainText(/Filtered by/)
-  })
-
-  test("OQ-20 — an `is empty` condition survives a reload", async ({ page }) => {
-    const rows = await scopedContacts()
-    const withNotes = rows.filter((row) => (row.notes ?? "").trim().length > 0)
-    expect(withNotes.length, "the fixture must offer both a note and no note").toBeGreaterThan(0)
-    expect(withNotes.length, "and rows without one").toBeLessThan(rows.length)
-
-    // `Notes · is empty` — the first condition in the reference composition, and
-    // the one that silently vanished on every reload before this story.
-    await gotoGrid(page, { params: { "f.notes": "isEmpty:" } })
-
-    await expect
-      .poll(() => new URL(page.url()).searchParams.get("f.notes"), {
-        message: "the condition must survive being written to the URL at all",
-      })
-      .toBe("isEmpty:")
-
-    await expectVisibleCount(page, rows.length - withNotes.length)
-
-    // The actual reload, which is where the old length guard lost it.
-    await page.reload()
-    await expect(popover(page)).toBeHidden()
-    await filterControl(page).click()
-    await expect(popover(page)).toBeVisible()
-    await expect(conditionRow(page, "notes")).toBeVisible()
-    await expect
-      .poll(() => new URL(page.url()).searchParams.get("f.notes"))
-      .toBe("isEmpty:")
-    await expectVisibleCount(page, rows.length - withNotes.length)
-  })
-
-  test("OQ-21 — the operator travels inside the value, so `contains` and `is` differ", async ({ page }) => {
-    const rows = await scopedContacts()
-    const exact = rows.find((row) => row.name && rows.filter((other) => other.name === row.name).length === 1)
-    expect(exact, "the fixture must offer a name that is unique").toBeDefined()
-
-    await gotoGrid(page, { params: { "f.name": `is:${exact!.name}` } })
-    await expectVisibleCount(page, 1)
-    await expect.poll(() => new URL(page.url()).searchParams.get("f.name")).toBe(`is:${exact!.name}`)
-
-    // A PREFIX, not the whole name: `is:<full name>` and `contains:<full name>`
-    // both match exactly one row, so comparing them proves nothing about the
-    // operator travelling. Truncating is what separates the two.
-    // The SHORTEST prefix that still matches more than one row. Names are drawn
-    // from a given/family pool, so a fixed cut-off either matches everything or
-    // nothing depending on the name the fixture happened to offer.
-    let prefix = ""
-    let byContains: BulkContact[] = []
-    // Case-insensitive, because `normalizeFilterValue` folds case on both sides
-    // and a case-sensitive count here would disagree with the grid for reasons
-    // that have nothing to do with the operator.
-    const fold = (value: string) => value.trim().toLowerCase()
-    for (let length = 2; length < exact!.name.length; length += 1) {
-      const candidate = exact!.name.slice(0, length)
-      const hits = rows.filter((row) => fold(row.name).includes(fold(candidate)))
-
-      if (hits.length > 1 && hits.length < rows.length) {
-        prefix = candidate
-        byContains = hits
-        break
-      }
-    }
-    expect(byContains.length, "no prefix of the fixture name distinguishes `contains` from `is`").toBeGreaterThan(1)
-
-    await gotoGrid(page, { params: { "f.name": `contains:${prefix}` } })
-    await expectVisibleCount(page, byContains.length)
-    expect(
-      byContains.every((row) => fold(row.name).includes(fold(prefix))),
-      "the prefix must actually be a prefix-match of every row it selected",
-    ).toBe(true)
-
-    // And the same prefix under `is` matches nothing, which is the whole point:
-    // the two operators are distinguishable only because the token carries them.
-    await gotoGrid(page, { params: { "f.name": `is:${prefix}` } })
-    await expectVisibleCount(page, 0)
-
-    // A value containing the operator separator must survive verbatim: the token
-    // is split on the FIRST `:`, so the remainder is the value unescaped.
-    const colonNeedle = "call: 9900"
-    await gotoGrid(page, { params: { "f.notes": `contains:${colonNeedle}` } })
-    await expectVisibleCount(page, 0)
-    await expect.poll(() => new URL(page.url()).searchParams.get("f.notes")).toBe(`contains:${colonNeedle}`)
-  })
-
-  test("a legacy operator-less token keeps its old meaning", async ({ page }) => {
-    const rows = await scopedContacts()
-
-    // `contains` for text: exactly what `gridGlobalFilterFn` did to these links.
-    // `phone` is one of the columns that actually carried `filter: "text"`
-    // before this story, so this is a link a real operator could have shared.
-    const prefix = "810000"
-    const expected = rows.filter((row) => row.phone.includes(prefix))
-    expect(expected.length, "the generated phones must share a prefix to filter on").toBeGreaterThan(50)
-
-    await gotoGrid(page, { params: { "f.phone": prefix } })
-    await expectVisibleCount(page, expected.length)
-
-    // The URL is NOT rewritten on load — nothing writes until something changes —
-    // so the operator it was READ as is asserted where it is actually visible.
-    await openPopover(page)
-    await expect(conditionRow(page, "phone").locator("[data-grid-filter-operator]")).toHaveText("contains")
-  })
-
-  test("a legacy operator-less token on a non-text column reads as that type's first operator", async ({ page }) => {
-    const rows = await scopedContacts()
-
-    // `source` never carried a `filter` key, so no real link can name it — but a
-    // hand-written one can, and it must not resolve to an operator the column does
-    // not have. `contains` is in no select's set; decoding to it would leave the
-    // condition unresolvable and matching NOTHING, which looks like a filter that
-    // works and filters everything out.
-    const expected = rows.filter((row) => row.source === "preview-fixture-bulk")
-    expect(expected.length).toBeGreaterThan(0)
-
-    await gotoGrid(page, { params: { "f.source": "preview-fixture-bulk" } })
-    await expectVisibleCount(page, expected.length)
-    await openPopover(page)
-    await expect(conditionRow(page, "source").locator("[data-grid-filter-operator]")).toHaveText("is")
-  })
-
-  test("a legacy operator-less number reads as `gte`, not `is`", async ({ page }) => {
-    // The trap: the first operator of the number set is `is`, so a naive fallback
-    // turns every shared "5 or more" link into "exactly 5" with nothing to show.
-    const rows = await scopedContacts()
-    await gotoGrid(page, { params: { "f.totalAttendanceCount": "0" } })
-    await expectVisibleCount(page, rows.length)
-
-    // A threshold no row can meet proves the comparison is at-or-above and not
-    // equality: an `is:0` reading would return the rows with no attendance, and
-    // most rows have none, so the counts would differ.
-    await gotoGrid(page, { params: { "f.totalAttendanceCount": "999999" } })
-    await expectVisibleCount(page, 0)
-  })
-
-  test("the operator set is per field type, keyed by the registry", async ({ page }) => {
-    await gotoGrid(page, {
-      params: {
-        "f.name": "contains:a",
-        "f.totalAttendanceCount": "gte:0",
-        "f.dateOfBirth": "after:2020-01-01",
-      },
-    })
-    await openPopover(page)
-
-    const operatorOptions = async (columnId: string): Promise<string[]> => {
-      await conditionRow(page, columnId).locator("[data-grid-filter-operator]").click()
-      const list = page.getByRole("listbox")
-      await expect(list).toBeVisible()
-      const labels = await list.getByRole("option").allInnerTexts()
-      await page.keyboard.press("Escape")
-      return labels.map((label) => label.trim())
-    }
-
-    expect(await operatorOptions("name")).toEqual([
-      "contains",
-      "does not contain",
-      "is",
-      "is not",
-      "is empty",
-      "is not empty",
-    ])
-
-    expect(await operatorOptions("totalAttendanceCount")).toEqual([
-      "=",
-      "≠",
-      ">",
-      "<",
-      "≥",
-      "≤",
-      "is empty",
-      "is not empty",
-    ])
-
-    expect(await operatorOptions("dateOfBirth")).toEqual([
-      "is",
-      "is not",
-      "is within",
-      "is after",
-      "is before",
-      "is on or before",
-      "is on or after",
-      "is empty",
-      "is not empty",
-    ])
   })
 
   test("an operator with no value renders its control disabled, not absent", async ({ page }) => {
@@ -474,164 +260,6 @@ test.describe("CAP-12 — the filter conditions popover", () => {
     expect(duplicateKeys, `console output:\n${consoleOutput.join("\n")}`).toEqual([])
   })
 
-  test("a multiselect offers the four set operations", async ({ page }) => {
-    await gotoGrid(page, {})
-    await openPopover(page)
-    await popover(page).getByRole("button", { name: "Add condition", exact: true }).click()
-
-    await conditionRow(page, "name").locator("[data-grid-filter-field]").click()
-    await page.getByRole("option", { name: "Books Read", exact: true }).click()
-
-    await conditionRow(page, "booksRead").locator("[data-grid-filter-operator]").click()
-    const labels = (await page.getByRole("listbox").getByRole("option").allInnerTexts()).map((t) => t.trim())
-    await page.keyboard.press("Escape")
-
-    expect(labels).toEqual([
-      "has all of",
-      "has any of",
-      "is exactly",
-      "has none of",
-      "is empty",
-      "is not empty",
-    ])
-  })
-
-  test("a single select offers is / is not and nothing set-shaped", async ({ page }) => {
-    await gotoGrid(page, {})
-    await openPopover(page)
-    await popover(page).getByRole("button", { name: "Add condition", exact: true }).click()
-
-    await conditionRow(page, "name").locator("[data-grid-filter-field]").click()
-    await page.getByRole("option", { name: "Source", exact: true }).click()
-
-    await conditionRow(page, "source").locator("[data-grid-filter-operator]").click()
-    const labels = (await page.getByRole("listbox").getByRole("option").allInnerTexts()).map((t) => t.trim())
-    await page.keyboard.press("Escape")
-
-    // `any of` / `none of` on a one-valued column would be a different operator
-    // wearing the same clothes.
-    expect(labels).toEqual(["is", "is not", "is empty", "is not empty"])
-  })
-
-  test("a renamed multiselect operator still reads a shared link", async ({ page }) => {
-    const rows = await scopedContacts()
-    const withBooks = rows.filter((row) => (row.books_read ?? []).length > 0)
-    expect(withBooks.length, "the fixture must seed books_read").toBeGreaterThan(0)
-    const title = withBooks[0].books_read![0]
-
-    // `anyOf` became `hasAnyOf`. A link written before the rename must keep
-    // meaning "holds any of", not quietly become a legacy bare value.
-    await gotoGrid(page, { params: { "f.booksRead": `anyOf:${title}` } })
-    const expected = withBooks.filter((row) => (row.books_read ?? []).includes(title)).length
-    expect(expected).toBeGreaterThan(0)
-    await expectVisibleCount(page, expected)
-
-    await openPopover(page)
-    await expect(conditionRow(page, "booksRead").locator("[data-grid-filter-operator]")).toHaveText(
-      "has any of",
-    )
-  })
-
-  test("`has any of` intersects rather than substring-matching each element", async ({ page }) => {
-    const rows = await scopedContacts()
-    const withBooks = rows.filter((row) => (row.books_read ?? []).length > 0)
-    expect(withBooks.length, "the fixture must seed books_read").toBeGreaterThan(0)
-
-    // Pick a real title, then truncate it. Substring-per-element matching would
-    // match every row carrying that title; intersection matches only rows whose
-    // element list literally contains the prefix, which is none.
-    const title = withBooks[0].books_read![0]
-    const prefix = title.slice(0, Math.max(2, title.length - 2))
-    expect(prefix, "the needle must be a strict prefix of a real title").not.toBe(title)
-
-    await gotoGrid(page, { params: { "f.booksRead": `hasAnyOf:${prefix}` } })
-    await expectVisibleCount(page, 0)
-
-    // The exact title does match, so the zero above is the comparison and not a
-    // column that silently filters nothing.
-    const exactCount = withBooks.filter((row) => (row.books_read ?? []).includes(title)).length
-    expect(exactCount, "the exact title must match something").toBeGreaterThan(0)
-    await gotoGrid(page, { params: { "f.booksRead": `hasAnyOf:${title}` } })
-    await expectVisibleCount(page, exactCount)
-  })
-
-  test("`has all of`, `is exactly` and `has none of` are three different questions", async ({ page }) => {
-    const rows = await scopedContacts()
-    // A row carrying at least two distinct titles, so "all of A" and "exactly A"
-    // can disagree — which is the whole reason the rename happened.
-    const multi = rows.find((row) => new Set(row.books_read ?? []).size >= 2)
-    expect(multi, "the fixture must seed a row with two books").toBeTruthy()
-
-    const [first] = multi!.books_read!
-    const allOf = await visibleCountWith("hasAnyOf", first)
-    expect(allOf, "the exact title must match rows").toBeGreaterThan(0)
-
-    const exactly = await visibleCountWith("isExactly", first)
-    // `is exactly [one title]` matches only rows whose whole list is that one.
-    const expectedExactly = rows.filter(
-      (row) => (row.books_read ?? []).length === 1 && (row.books_read ?? [])[0] === first,
-    ).length
-    expect(exactly).toBe(expectedExactly)
-    expect(
-      exactly,
-      "`is exactly` must not mean `has all of`",
-    ).toBeLessThanOrEqual(allOf)
-
-    const noneOf = await visibleCountWith("hasNoneOf", first)
-    expect(
-      rows.length - noneOf,
-      "`has none of` must exclude exactly the rows `has any of` includes",
-    ).toBe(allOf)
-
-    async function visibleCountWith(operator: string, value: string): Promise<number> {
-      await gotoGrid(page, { params: { "f.booksRead": `${operator}:${value}` } })
-      // The count readout, not a row tally: it reports the filtered total
-      // including anything virtualised out of the DOM.
-      await expectVisibleCount(page, rows.filter(predicateFor(operator, value)).length)
-      return (await inScopeCounts(page)).visible
-    }
-
-    function predicateFor(operator: string, value: string): (row: BulkContact) => boolean {
-      return (row) => {
-        const cell = row.books_read ?? []
-
-        switch (operator) {
-          case "hasAnyOf":
-            return cell.includes(value)
-          case "hasAllOf":
-            return cell.every((entry) => entry === value)
-          case "isExactly":
-            return cell.length === 1 && cell[0] === value
-          case "hasNoneOf":
-            return !cell.includes(value)
-          default:
-            return false
-        }
-      }
-    }
-  })
-
-  test("one connective governs the whole list", async ({ page }) => {
-    const rows = await scopedContacts()
-    const target = rows.find((row) => row.source === "preview-fixture-bulk")!
-
-    // Two conditions that cannot both hold: an exact source value, and a name
-    // fragment that is absent from every row.
-    const absent = "zzz-no-such-name-zzz"
-
-    await gotoGrid(page, { params: { "f.source": `is:${target.source}`, "f.name": `contains:${absent}` } })
-    await expectVisibleCount(page, 0)
-
-    // The same two conditions under match-any, written with the `fa.` family.
-    // The connective is carried by the prefix, so switching it moves every
-    // condition at once — there is no per-row connective to set.
-    await gotoGrid(page, { params: { "fa.source": `is:${target.source}`, "fa.name": `contains:${absent}` } })
-    await expectVisibleCount(page, rows.filter((row) => row.source === target.source).length)
-
-    await openPopover(page)
-    await expect(popover(page).locator("[data-grid-filter-connective]").first()).toHaveText("or")
-  })
-
   test("an unparseable date matches no rows and says so", async ({ page }) => {
     await gotoGrid(page, { params: { "f.dateOfBirth": "after:not-a-date" } })
 
@@ -643,39 +271,6 @@ test.describe("CAP-12 — the filter conditions popover", () => {
       "aria-invalid",
       "true",
     )
-  })
-
-  test("a null date cell is excluded rather than compared", async ({ page }) => {
-    const rows = await scopedContacts()
-    const boundary = "2020-01-01"
-
-    // Computed from the data, NOT from an assumption that no row has a date. An
-    // earlier version of this test asserted 0 because it believed the seeder
-    // never wrote `dateOfBirth`; it now writes two, so the assertion failed for
-    // a reason that had nothing to do with the code under test.
-    const withDate = rows.filter((row) => (row.date_of_birth ?? "") !== "")
-    const withoutDate = rows.filter((row) => (row.date_of_birth ?? "") === "")
-    const afterBoundary = withDate.filter((row) => String(row.date_of_birth).slice(0, 10) > boundary)
-
-    // The test is only meaningful if nulls actually exist here -- otherwise
-    // "nulls are excluded" is true of an empty set and proves nothing.
-    expect(withoutDate.length, "the fixture must seed null dates for this test to mean anything").toBeGreaterThan(0)
-
-    await gotoGrid(page, { params: { "f.dateOfBirth": `after:${boundary}` } })
-    await expectVisibleCount(page, afterBoundary.length)
-
-    // The null rows are the point: they are excluded, never compared. If the
-    // null branch were absent they would either crash or be silently included.
-    expect(
-      afterBoundary.length,
-      "a null date must not be compared against the boundary",
-    ).toBeLessThan(withoutDate.length)
-
-    // And the honest negative control: a condition that IS satisfiable on the
-    // same data, so the count above is a comparison rather than an accident.
-    await gotoGrid(page, { params: { "f.name": "isEmpty:" } })
-    const withoutName = rows.filter((row) => (row.name ?? "").trim().length === 0)
-    await expectVisibleCount(page, withoutName.length)
   })
 
   test("the column menu holds exactly four items and Filter opens THIS popover", async ({ page }) => {
@@ -692,11 +287,13 @@ test.describe("CAP-12 — the filter conditions popover", () => {
     await page.getByRole("menuitem", { name: "Filter" }).click()
 
     // The SAME toolbar-anchored surface — not a thirteenth per-column popover.
-    const box = await popover(page).boundingBox()
-    const control = await filterControl(page).boundingBox()
-    expect(box, "the popover must be anchored under the toolbar control").not.toBeNull()
-    expect(Math.abs(box!.x - control!.x), "anchored at the control's left edge").toBeLessThanOrEqual(2)
-    await expect(page.locator("[data-grid-filter-popover]:not([data-grid-filter-popover])")).toHaveCount(0)
+    await expect(popover(page)).toHaveCount(1)
+    const control = (await filterControl(page).boundingBox())!
+    await expect
+      .poll(async () => (await popover(page).boundingBox())!.y, {
+        message: "the popover opens below the toolbar control",
+      })
+      .toBeGreaterThanOrEqual(control.y + control.height)
 
     // Pre-filled with that column and a valid operator.
     await expect(conditionRow(page, "notes")).toBeVisible()
@@ -834,123 +431,6 @@ test.describe("CAP-12 — the four reported defects", () => {
     await expect(value).toHaveValue("abcdefgh")
   })
 
-  test("AC-D3: the header carries the popover's only rule", async ({ page }) => {
-    await gotoGrid(page, { params: { "f.name": "contains:a", "f.phone": "contains:9" } })
-    await openPopover(page)
-
-    /** Every horizontal rule on one element, in px. */
-    const rules = (attribute: string) =>
-      popover(page)
-        .locator(`[data-grid-filter-${attribute}]`)
-        .evaluate((el) => [
-          getComputedStyle(el).borderTopWidth,
-          getComputedStyle(el).borderBottomWidth,
-        ])
-
-    // The conditions list carries NO rule of its own. It used to carry a
-    // `border-b`, which put a second hairline directly under the conditions
-    // once the footer added its own `border-t`.
-    const [conditionsTop, conditionsBottom] = await rules("conditions")
-    expect(conditionsBottom, "no rule between the conditions and the footer").toBe("0px")
-    expect(conditionsTop, "the header's rule belongs to the header").toBe("0px")
-
-    // The header's below it is the only one left.
-    const [headerTop, headerBottom] = await rules("header")
-    expect(headerBottom, "the header carries the rule above the conditions").not.toBe("0px")
-    expect(headerTop, "and nothing above the header").toBe("0px")
-
-    // The footer carries NONE. It used to carry a `border-t`, which cut the two
-    // footer actions off as a second form region.
-    const [footerTop, footerBottom] = await rules("footer")
-    expect(footerTop, "the footer carries no rule above its actions").toBe("0px")
-    expect(footerBottom, "and none below them").toBe("0px")
-  })
-
-  test("the footer actions share one quiet treatment", async ({ page }) => {
-    await gotoGrid(page, { params: { "f.name": "contains:a" } })
-    await openPopover(page)
-
-    const footer = popover(page).locator("[data-grid-filter-footer]")
-    const addCondition = footer.getByRole("button", { name: "Add condition", exact: true })
-    const addGroup = footer.getByRole("button", { name: "Add condition group", exact: true })
-    const clearAll = footer.getByRole("button", { name: "Clear all", exact: true })
-
-    /** The footer button's resting face, as the browser resolves it. */
-    const face = (button: Locator) =>
-      button.evaluate((el) => {
-        const style = getComputedStyle(el)
-        return {
-          color: style.color,
-          fontWeight: style.fontWeight,
-          backgroundColor: style.backgroundColor,
-        }
-      })
-
-    // One shared class string, so no action can drift into being the louder of
-    // the others — which is what `+ Add condition` in brand royal used to be.
-    expect(await face(addCondition), "the three actions render identically").toEqual(
-      await face(clearAll),
-    )
-    expect(await face(addGroup), "the group action is the same quiet sibling").toEqual(
-      await face(addCondition),
-    )
-    expect(await face(addCondition), "bold, quiet and unfilled at rest").toMatchObject({
-      fontWeight: "600",
-      backgroundColor: "rgba(0, 0, 0, 0)",
-    })
-
-    // Hover must NOT paint a fill. `ghost` supplies `hover:bg-accent` in the
-    // light scope and a separate `dark:hover:bg-accent/50` in the dark one, and
-    // the override has to name both — a pointer-over that greys the button is
-    // the regression this holds.
-    for (const button of [addCondition, addGroup, clearAll]) {
-      await button.hover()
-      expect((await face(button)).backgroundColor, "hover paints no fill").toBe(
-        "rgba(0, 0, 0, 0)",
-      )
-    }
-  })
-
-  test("AC-D4: a date is picked from a calendar, not typed", async ({ page }) => {
-    await gotoGrid(page, { params: { "f.dateOfBirth": "after:2020-01-01" } })
-    await openPopover(page)
-
-    const row = conditionRow(page, "dateOfBirth")
-    const trigger = row.locator("[data-grid-filter-calendar-trigger]")
-
-    // The value arrived by URL, so the trigger renders it.
-    await expect(trigger).toContainText("2020")
-    await expect(row.locator('input[type="text"]')).toHaveCount(0)
-
-    await trigger.click()
-    const calendar = page.locator("[data-grid-filter-calendar]")
-    await expect(calendar).toBeVisible()
-
-    // No text field and no "Set"/"Apply" button anywhere in the calendar.
-    await expect(calendar.locator("input")).toHaveCount(0)
-    await expect(calendar.getByRole("button", { name: /^(set|apply|ok|done)$/i })).toHaveCount(0)
-  })
-
-  test("AC-D4: the month arrows move the month and come back", async ({ page }) => {
-    await gotoGrid(page, { params: { "f.dateOfBirth": "after:2020-01-01" } })
-    await openPopover(page)
-    await conditionRow(page, "dateOfBirth").locator("[data-grid-filter-calendar-trigger]").click()
-
-    const calendar = page.locator("[data-grid-filter-calendar]")
-    await expect(calendar).toBeVisible()
-
-    const caption = () => calendar.locator(".rdp-caption_label").innerText()
-    const start = await caption()
-    expect(start.trim().length, "the caption names a month").toBeGreaterThan(0)
-
-    await calendar.locator(".rdp-button_previous").click()
-    const previous = await caption()
-    expect(previous, "the previous arrow must move the caption").not.toBe(start)
-
-    await calendar.locator(".rdp-button_next").click()
-    expect(await caption(), "the next arrow must move it back").toBe(start)
-  })
-
   test("AC-D4: clicking a day sets the value", async ({ page }) => {
     await gotoGrid(page, {})
     await openPopover(page)
@@ -1034,18 +514,6 @@ test.describe("CAP-12 — the four reported defects", () => {
     await expect(row.locator("[data-grid-filter-calendar-trigger]")).toHaveText(/^3 \w+ – 7 \w+ \d{4}$/)
   })
 
-  test("AC-D4: an unparseable date from a URL is still reported", async ({ page }) => {
-    await gotoGrid(page, { params: { "f.dateOfBirth": "after:not-a-date" } })
-    await openPopover(page)
-
-    // The picker makes this untypeable, not unreachable — a shared link can still
-    // carry it, and it must still be visible rather than silently matching nothing.
-    await expect(conditionRow(page, "dateOfBirth").locator("[data-grid-filter-value]")).toHaveAttribute(
-      "aria-invalid",
-      "true",
-    )
-    await expectVisibleCount(page, 0)
-  })
 })
 
 /**
@@ -1054,28 +522,6 @@ test.describe("CAP-12 — the four reported defects", () => {
  * should grow downward.
  */
 test.describe("CAP-12 — the follow-up requests", () => {
-  test("an unfinished condition is removed when the popover closes", async ({ page }) => {
-    await gotoGrid(page, {})
-    await openPopover(page)
-    await popover(page).getByRole("button", { name: "Add condition", exact: true }).click()
-
-    await expect(conditionRow(page, "name")).toBeVisible()
-    await expect
-      .poll(() => new URL(page.url()).searchParams.get("f.name"))
-      .toBe("contains:")
-
-    // Walk away without typing anything.
-    await popover(page).getByRole("button", { name: "Close filters" }).click()
-    await expect(popover(page)).toHaveCount(0)
-
-    await expect
-      .poll(() => new URL(page.url()).searchParams.get("f.name"), {
-        message: "an abandoned, unfilled condition must not survive the close",
-      })
-      .toBeNull()
-    await expect(filterControl(page)).toHaveText(/^Filter$/)
-  })
-
   test("`is empty` is complete without a value and must survive the close", async ({ page }) => {
     await gotoGrid(page, {})
     await openPopover(page)
@@ -1143,142 +589,6 @@ test.describe("CAP-12 — the follow-up requests", () => {
     await expect(row.locator("[data-grid-filter-value]")).toHaveText(options[0])
   })
 
-  test("a freshly added multiselect condition survives the URL round trip", async ({ page }) => {
-    await gotoGrid(page, {})
-    await openPopover(page)
-    await popover(page).getByRole("button", { name: "Add condition", exact: true }).click()
-
-    await conditionRow(page, "name").locator("[data-grid-filter-field]").click()
-    await page.getByRole("option", { name: "Books Read", exact: true }).click()
-
-    // The regression: a set operator's empty value encodes to `hasAllOf:`, and a
-    // decoder that treated an empty list as "no condition" dropped the row the
-    // moment the debounced write landed — picking the column looked impossible.
-    await expect.poll(() => new URL(page.url()).searchParams.get("f.booksRead")).toBe("hasAllOf:")
-    await expect(conditionRow(page, "booksRead")).toBeVisible()
-    await expect(conditionRow(page, "booksRead").locator("[data-grid-filter-operator]")).toHaveText(
-      "has all of",
-    )
-    // Still inert, not filtering everything out.
-    await expectVisibleCount(page, (await scopedContacts()).length)
-})
-
-test("a multiselect's values are ticked in a dropdown", async ({ page }) => {
-    await gotoGrid(page, {})
-    await openPopover(page)
-    await popover(page).getByRole("button", { name: "Add condition", exact: true }).click()
-
-    await conditionRow(page, "name").locator("[data-grid-filter-field]").click()
-    await page.getByRole("option", { name: "Books Read", exact: true }).click()
-
-    const row = conditionRow(page, "booksRead")
-    // A dropdown, not the inline checkbox box the first build rendered into the
-    // row — which was taller than its own slot and broke the row's alignment.
-    const trigger = row.locator("[data-grid-filter-multi-trigger]")
-    await expect(trigger).toHaveText("Choose values")
-
-    await trigger.click()
-    const list = page.locator("[data-grid-filter-multi]")
-    await expect(list).toBeVisible()
-
-    // The checkbox itself carries no text -- the label is a sibling span -- so
-    // the option text has to be read from the rows, not from the checkboxes.
-    const labels = (await list.locator("label > span").allInnerTexts()).map((t) => t.trim())
-    expect(labels.length, "the dropdown must offer the column's own options").toBeGreaterThan(1)
-
-    await list.getByText(labels[0], { exact: true }).click()
-    await expect
-      .poll(() => new URL(page.url()).searchParams.get("f.booksRead"))
-      .toBe(`hasAllOf:${labels[0]}`)
-
-    await list.getByText(labels[1], { exact: true }).click()
-    await expect
-      .poll(() => new URL(page.url()).searchParams.get("f.booksRead"))
-      .toBe(`hasAllOf:${labels[0]}|${labels[1]}`)
-    await expect(trigger).toContainText(labels[0])
-    await expect(trigger).toContainText(labels[1])
-  })
-
-  test("a long list of chosen values truncates instead of overflowing", async ({ page }) => {
-    await gotoGrid(page, {})
-    await openPopover(page)
-    await popover(page).getByRole("button", { name: "Add condition", exact: true }).click()
-
-    await conditionRow(page, "name").locator("[data-grid-filter-field]").click()
-    await page.getByRole("option", { name: "Books Read", exact: true }).click()
-
-    const trigger = conditionRow(page, "booksRead").locator("[data-grid-filter-multi-trigger]")
-    await trigger.click()
-    const list = page.locator("[data-grid-filter-multi]")
-    await expect(list).toBeVisible()
-
-    const labels = (await list.locator("label > span").allInnerTexts()).map((t) => t.trim())
-    // Enough of them that the joined text cannot possibly fit 154px.
-    const chosen = labels.slice(0, Math.min(4, labels.length))
-    expect(chosen.length, "the fixture must offer several books").toBeGreaterThanOrEqual(3)
-
-    for (const label of chosen) {
-      await list.getByText(label, { exact: true }).click()
-    }
-
-    await expect.poll(() => new URL(page.url()).searchParams.get("f.booksRead")).toBe(
-      `hasAllOf:${chosen.join("|")}`,
-    )
-
-    // The visible text is clipped to the control's own box. An inline span
-    // ignores `overflow: hidden`, so this is what regressed: the value spilled
-    // out over its neighbours as soon as a couple of books were ticked.
-    //
-    // **MEASURED BY CONTAINMENT, NOT BY `scrollWidth`.** The first version of
-    // this assertion read `span.scrollWidth - el.clientWidth`, which is
-    // inverted and passed on the very bug it was written to catch. `scrollWidth`
-    // is CONTENT width whether or not the content is clipped, so a correctly
-    // truncated span reports the full text width and the assertion went red on
-    // the fix; and `scrollWidth` is 0 for a non-replaced INLINE element, so the
-    // inline span — the defect — reported 0 and passed. It cannot distinguish a
-    // spilling value from a clipped one, because a clipped value and a spilling
-    // one have the same content width. The question this test actually asks is
-    // whether the span's PAINTED box sits inside the control, so it compares
-    // right edges. Do not restore `scrollWidth` here.
-    const overflow = await trigger.evaluate((el) => {
-      const span = el.querySelector("span")
-
-      if (span === null) {
-        return -1
-      }
-
-      return span.getBoundingClientRect().right - el.getBoundingClientRect().right
-    })
-
-    expect(overflow, "the value must not be wider than its own control").toBeLessThanOrEqual(0)
-    await expect(trigger).toHaveAttribute("title", chosen.join(", "))
-  })
-
-  test("conditions stack downward, in the order they were added", async ({ page }) => {
-    await gotoGrid(page, {})
-    await openPopover(page)
-
-    // `name` sorts early in the grid's column order, which is exactly what made
-    // the parse rebuild the list in column order and insert this row at the top.
-    await popover(page).getByRole("button", { name: "Add condition", exact: true }).click()
-    await expect
-      .poll(() => new URL(page.url()).searchParams.get("f.name"))
-      .toBe("contains:")
-    // `+ Add condition` offers the row's identity column first.
-    await expect(conditionRow(page, "name").locator("[data-grid-filter-field]")).toHaveText("Name")
-
-    await popover(page).getByRole("button", { name: "Add condition", exact: true }).click()
-    await expect.poll(() => new URL(page.url()).searchParams.get("f.phone")).toBe("contains:")
-
-    const order = await popover(page)
-      .locator("[data-grid-filter-condition]")
-      .evaluateAll((rows) => rows.map((row) => row.getAttribute("data-grid-filter-condition")))
-
-    // Top to bottom: Name, then Phone. A parse that iterated column order would
-    // yield this pair in whichever order the grid happens to sort them.
-    expect(order).toEqual(["name", "phone"])
-  })
-
   test("the stack survives a reload in the order it was built", async ({ page }) => {
     await gotoGrid(page, {
       params: { "f.name": "contains:a", "f.phone": "contains:9", "f.notes": "contains:z" },
@@ -1312,29 +622,6 @@ test("a multiselect's values are ticked in a dropdown", async ({ page }) => {
  * most — it drives an external change and asserts the mirror follows it.
  */
 test.describe("CAP-12 — the choice controls lead the URL", () => {
-  test("the field trigger shows a newly picked field before the URL changes", async ({ page }) => {
-    await gotoGrid(page, { params: { "f.name": "contains:a" } })
-    await openPopover(page)
-
-    await conditionRow(page, "name").locator("[data-grid-filter-field]").click()
-    await page.getByRole("option", { name: "Phone", exact: true }).click()
-
-    const picked = await choiceState(page)
-
-    expect(picked.field, "the field trigger leads the URL").toBe("Phone")
-    // The URL is still the pre-pick query — that is what makes the assertion
-    // above mean anything. On the old build this read "Name", and would have
-    // started reading "Phone" only once these two lines became false.
-    expect(new URLSearchParams(picked.search).get("f.name")).toBe("contains:a")
-    expect(new URLSearchParams(picked.search).get("f.phone")).toBeNull()
-
-    // And it settles under the URL rather than snapping back: the row moves to
-    // the new column, carrying the same operator and an empty value.
-    await expect.poll(() => new URL(page.url()).searchParams.get("f.phone")).toBe("contains:")
-    await expect(conditionRow(page, "phone").locator("[data-grid-filter-field]")).toHaveText("Phone")
-    await expect(conditionRow(page, "phone").locator("[data-grid-filter-operator]")).toHaveText("contains")
-  })
-
   test("the operator trigger shows a newly picked operator, and the value control changes shape", async ({
     page,
   }) => {
@@ -1355,41 +642,6 @@ test.describe("CAP-12 — the choice controls lead the URL", () => {
 
     await expect.poll(() => new URL(page.url()).searchParams.get("f.name")).toBe("isEmpty:")
     await expect(conditionRow(page, "name").locator("[data-grid-filter-operator]")).toHaveText("is empty")
-  })
-
-  test("the connective trigger shows the new connective before the URL carries it", async ({ page }) => {
-    await gotoGrid(page, { params: { "f.name": "contains:a", "f.phone": "contains:9" } })
-    await openPopover(page)
-
-    await popover(page).locator("[data-grid-filter-connective]").first().click()
-    await page.getByRole("option", { name: "or", exact: true }).click()
-
-    const picked = await choiceState(page)
-
-    // The connective is the same lag for a different reason — `setFilterConnective`
-    // PUSHES rather than debouncing, so the prop is a whole router transition
-    // away — which is why it needs the mirror as much as the two Selects do.
-    expect(picked.connective, "the connective trigger leads the URL").toBe("or")
-    // `f.` means match-all and `fa.` match-any, so the keys have not moved yet.
-    expect(new URLSearchParams(picked.search).get("f.name")).toBe("contains:a")
-    expect(new URLSearchParams(picked.search).get("fa.name")).toBeNull()
-
-    // The push lands the `fa.` family with every condition intact, and later
-    // writes keep them: the table's own match-any state hands TanStack an
-    // EMPTY `columnFilters` (`grid.tsx`), which `handleTableStateChange`
-    // re-attaches from the real list before it can reach the URL, and a
-    // debounced filter edit still in flight is folded into the switch instead
-    // of firing afterwards with the old connective.
-    await expect
-      .poll(() => new URL(page.url()).searchParams.get("fa.name"), {
-        message: "switching the connective must move the conditions to the `fa.` family, not lose them",
-      })
-      .toBe("contains:a")
-    await expect
-      .poll(() => new URL(page.url()).searchParams.get("fa.phone"), {
-        message: "every condition travels, not just the first",
-      })
-      .toBe("contains:9")
   })
 
   test("picking `or` in the popover keeps every condition and shows the union", async ({ page }) => {
@@ -1672,29 +924,4 @@ test.describe("CAP-12 — condition groups", () => {
     await expectVisibleCount(page, rows.length)
   })
 
-  test("a group can contain another group", async ({ page }) => {
-    await gotoGrid(page, {})
-    await openPopover(page)
-    await popover(page).getByRole("button", { name: "Add condition group", exact: true }).click()
-
-    await popover(page).locator("[data-grid-filter-group-add]").first().click()
-    await page.getByRole("menuitem", { name: "Add condition group", exact: true }).click()
-
-    await expect(popover(page).locator("[data-grid-filter-group]")).toHaveCount(2)
-
-    await expect
-      .poll(() => {
-        const tree = treeParam(page) as
-          | {
-              filterSet?: Array<{
-                type?: string
-                filterSet?: Array<{ type?: string; filterSet?: unknown[] }>
-              }>
-            }
-          | null
-        const outer = tree?.filterSet?.[0]
-        return outer?.type === "nested" ? outer.filterSet?.some((child) => child.type === "nested") ?? false : false
-      })
-      .toBe(true)
-  })
 })

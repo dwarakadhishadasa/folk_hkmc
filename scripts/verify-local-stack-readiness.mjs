@@ -45,10 +45,10 @@
  *   --timeout-ms <n>      Per-request timeout (default: 8000).
  */
 
-import { spawnSync } from "node:child_process"
 import { existsSync, readdirSync, readFileSync } from "node:fs"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
+import { spawnPnpmSync } from "./local-supabase-credentials.mjs"
 import { endpointsAgree, parseSupabaseStatusEnv, unquoteEnvValue } from "./local-supabase-target.mjs"
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
@@ -202,7 +202,7 @@ function pass(message) {
  * failure without it makes the reader reach for the CLI themselves.
  */
 function supabaseStatusOutput() {
-  const result = spawnSync("pnpm", ["dlx", "supabase@2.98.2", "status"], { cwd: repoRoot, encoding: "utf8", timeout: STATUS_TIMEOUT_MS })
+  const result = spawnPnpmSync(["dlx", "supabase@2.98.2", "status"], { cwd: repoRoot, encoding: "utf8", timeout: STATUS_TIMEOUT_MS })
   const output = `${result.stdout ?? ""}${result.stderr ?? ""}`.trim()
   return output || "(no output — the CLI could not be run)"
 }
@@ -223,9 +223,8 @@ function reportFailure() {
 
 /**
  * Fetches and **drains** the body. A response whose body is never read leaves a
- * socket open, and this script ends in `process.exit(0)` — Node would be killed
- * with the connection still held. Story 2's Playwright `webServer` runs this as
- * a `dependsOn`, so a hang here is a hang there.
+ * socket open, and this script passes by simply ending, so it would hang, and
+ * `pnpm test:e2e` with it.
  */
 async function probe(url, { timeoutMs, headers = {} } = {}) {
   const controller = new AbortController()
@@ -313,7 +312,7 @@ function describeExit(result) {
 }
 
 function resolveLocalCredentials() {
-  const result = spawnSync("pnpm", ["dlx", "supabase@2.98.2", "status", "-o", "env"], { cwd: repoRoot, encoding: "utf8", timeout: STATUS_TIMEOUT_MS })
+  const result = spawnPnpmSync(["dlx", "supabase@2.98.2", "status", "-o", "env"], { cwd: repoRoot, encoding: "utf8", timeout: STATUS_TIMEOUT_MS })
   if (result.error || result.status !== 0) {
     recordFailure(`Could not read local Supabase credentials from \`supabase status -o env\` (${describeExit(result)}). Start the stack with \`pnpm supabase:start\`.`)
     return null
@@ -485,7 +484,8 @@ async function main() {
 
   console.log("")
   console.log(`Local stack readiness PASSED${warnings.length > 0 ? ` with ${warnings.length} warning(s)` : ""}.`)
-  process.exit(0)
+  // No `process.exit(0)`: on Windows, exiting while a finished request is still
+  // closing crashes Node, and the passing check would read as a failure.
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

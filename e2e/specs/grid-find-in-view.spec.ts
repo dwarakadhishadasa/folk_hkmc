@@ -6,7 +6,7 @@
  * focuses it from the grid.
  */
 
-import { expect, test } from "@playwright/test"
+import { expect, test } from "../fixtures/test"
 
 import {
   findInViewControl,

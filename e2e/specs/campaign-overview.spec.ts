@@ -17,7 +17,7 @@
  * is removed before the run ends.
  */
 
-import { expect, test, type APIRequestContext, type Page } from "@playwright/test"
+import { expect, test, type APIRequestContext, type Page } from "../fixtures/test"
 import { createClient, type SupabaseClient } from "@supabase/supabase-js"
 
 import { isLocalSupabaseUrl } from "../../scripts/local-supabase-target.mjs"
@@ -543,10 +543,10 @@ test.describe("the campaign overview — an Admin with one campaign", () => {
 
       const row = categoryRow(page, fixture.campaignName)
       await expect(row).toHaveCount(1)
-      await expect(row.getByRole("cell").nth(3)).toHaveText("3")
-      await expect(row.getByRole("cell").nth(4)).toHaveText("1")
+      await expect(row.getByRole("cell").nth(4)).toHaveText("3")
       await expect(row.getByRole("cell").nth(5)).toHaveText("1")
-      await expect(row.getByRole("cell").nth(6)).toHaveText("2")
+      await expect(row.getByRole("cell").nth(6)).toHaveText("1")
+      await expect(row.getByRole("cell").nth(7)).toHaveText("2")
 
       await expect(page.getByText("1 campaign · 1 draft · 0 cancelled", { exact: true })).toBeVisible()
       await expect(
@@ -745,10 +745,10 @@ test.describe("the campaign overview — a Preacher", () => {
 
       const row = categoryRow(page, campaignName)
       await expect(row, "the campaign row stays visible").toHaveCount(1)
-      await expect(row.getByRole("cell").nth(3), "only the in-scope assignment counts").toHaveText("1")
-      await expect(row.getByRole("cell").nth(4)).toHaveText("0")
+      await expect(row.getByRole("cell").nth(4), "only the in-scope assignment counts").toHaveText("1")
       await expect(row.getByRole("cell").nth(5)).toHaveText("0")
-      await expect(row.getByRole("cell").nth(6)).toHaveText("1")
+      await expect(row.getByRole("cell").nth(6)).toHaveText("0")
+      await expect(row.getByRole("cell").nth(7)).toHaveText("1")
 
       await expect(statTile(page, "Assigned").getByText("1", { exact: true })).toBeVisible()
       await expect(statTile(page, "Never attempted").getByText("1", { exact: true })).toBeVisible()

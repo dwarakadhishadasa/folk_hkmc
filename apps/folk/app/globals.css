@@ -132,7 +132,7 @@
   --input: #fde68a;
   --ring: #b45309;
   /* Selected-row surface for the shared manage grid. A token rather than a
-     literal so `components/grid/` stays hex-free per harness-guards, and so
+     literal so `components/grid/` stays hex-free per tests/source-guards, and so
      both themes stay legible through one switch. */
   --grid-selected: rgba(180, 83, 9, 0.06);
   /* Select / multiselect label palette. Ten slots; a label's slot is a stable
@@ -170,7 +170,7 @@
      which is the one piece of grid state an operator can forget they set: a
      hidden field simply leaves the grid, so nothing else in the frame reports it.
      A token rather than a Tailwind palette class so `components/grid/` stays
-     hex-free per harness-guards.
+     hex-free per tests/source-guards.
      **One hue in both themes, on purpose.** The hue *is* the signal, so a
      theme-stepped pair would make "2 hidden fields" mean two different severities;
      each theme uses the step that clears its own canvas. */

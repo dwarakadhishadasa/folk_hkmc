@@ -19,7 +19,7 @@
  * the zero-selection guard, and neither is duplicated here.
  */
 
-import { expect, test, type APIRequestContext, type Page } from "@playwright/test"
+import { expect, test, type APIRequestContext, type Page } from "../fixtures/test"
 import { createClient, type SupabaseClient } from "@supabase/supabase-js"
 
 import { isLocalSupabaseUrl } from "../../scripts/local-supabase-target.mjs"
@@ -500,10 +500,16 @@ test.describe("the assignment write — an Admin", () => {
 // The screen
 // ---------------------------------------------------------------------------
 
+async function readCampaignStatus(page: Page, campaignId: string): Promise<string> {
+  const response = await page.request.get(`/api/dialer/admin/campaigns/${campaignId}`)
+  expect(response.status(), await response.text()).toBe(200)
+  return ((await response.json()) as { campaign: { status: string } }).campaign.status
+}
+
 test.describe("the assign-contacts screen — an Admin", () => {
   test.use({ storageState: storageStatePath("admin"), viewport: { width: 1440, height: 1000 } })
 
-  test("assigns a selection, reviews the survey and starts the campaign", async ({ page }) => {
+  test("Submit assigns the selection, starts the draft and returns to the campaign list", async ({ page }) => {
     const campaignId = await createDisposableCampaign(page.request, "assign write screen")
     const callersBefore = await readCallerUserIds()
 
@@ -522,11 +528,6 @@ test.describe("the assign-contacts screen — an Admin", () => {
 
       await expect(page.getByText(selectedLine(2, page1.total), { exact: true })).toBeVisible()
 
-      // The campaign cannot be started from the assign view: Start campaign is
-      // inside the call-outcome survey, which is not in view yet.
-      await expect(page.getByRole("button", { name: "Start campaign", exact: true })).toHaveCount(0)
-      await expect(page.getByRole("region", { name: "Call-outcome survey" })).toHaveCount(0)
-
       await page.getByRole("button", { name: "Add caller", exact: true }).click()
       await page.getByRole("menuitem", { name: caller.name, exact: true }).click()
 
@@ -534,16 +535,7 @@ test.describe("the assign-contacts screen — an Admin", () => {
       await expect(assign).toBeEnabled()
       await assign.click()
 
-      // Pressing Assign ends the selection immediately; the write and the
-      // conflict dialog carry their own snapshot of the rows.
-      await expect(page.getByText(selectedLine(0, page1.total), { exact: true })).toBeVisible()
-
-      // Assigning keeps the reader on the screen and slides the call-outcome
-      // survey into view; starting is a separate, review-gated action.
-      // The grid keeps its search in `?q=`, so the path is the assertion.
-      await expect(page).toHaveURL((url) => url.pathname.endsWith("/assign-contacts"))
-      await expect(page.getByRole("region", { name: "Call-outcome survey" })).toBeVisible()
-      await expect(page.getByRole("button", { name: "Start campaign", exact: true })).toBeVisible()
+      await expect(page).toHaveURL((url) => url.pathname === "/campaigns")
 
       const landed = await precheck(
         page.request,
@@ -557,22 +549,7 @@ test.describe("the assign-contacts screen — an Admin", () => {
         targets.map((target) => target.contactId).sort(),
       )
 
-      const beforeStart = await page.request.get(`/api/dialer/admin/campaigns/${campaignId}`)
-      expect(beforeStart.status(), await beforeStart.text()).toBe(200)
-      expect(((await beforeStart.json()) as { campaign: { status: string } }).campaign.status).toBe("DRAFT")
-
-      await page.getByRole("button", { name: "Start campaign", exact: true }).click()
-
-      await expect
-        .poll(async () => {
-          const campaign = await page.request.get(`/api/dialer/admin/campaigns/${campaignId}`)
-          if (!campaign.ok()) {
-            return null
-          }
-
-          return ((await campaign.json()) as { campaign: { status: string } }).campaign.status
-        })
-        .toBe("ACTIVE")
+      expect(await readCampaignStatus(page, campaignId), "Submit also starts a draft").toBe("ACTIVE")
     } finally {
       await deleteAssignments(campaignId)
       await deletePromotedCallers(callersBefore)
@@ -636,10 +613,7 @@ test.describe("the assign-contacts screen — an Admin", () => {
       await expect(page.getByText(selectedLine(0, page1.total), { exact: true })).toBeVisible()
       await decision.getByRole("button", { name: "Skip 1 and assign 1", exact: true }).click()
 
-      // The grid keeps its search in `?q=`, so the path is the assertion.
-      await expect(page).toHaveURL((url) => url.pathname.endsWith("/assign-contacts"))
-      await expect(page.getByRole("region", { name: "Call-outcome survey" })).toBeVisible()
-      await expect(page.getByRole("button", { name: "Start campaign", exact: true })).toBeVisible()
+      await expect(page).toHaveURL((url) => url.pathname === "/campaigns")
 
       const rows = await readAssignments(campaignId)
       const byContact = new Map(rows.map((row) => [row.contact_id, row]))
@@ -650,72 +624,7 @@ test.describe("the assign-contacts screen — an Admin", () => {
       )
       expect(byContact.get(unassigned.contactId)?.dialer_callers?.user_id).toBe(replacement.userId)
 
-      await page.getByRole("button", { name: "Start campaign", exact: true }).click()
-
-      await expect
-        .poll(async () => {
-          const campaign = await page.request.get(`/api/dialer/admin/campaigns/${campaignId}`)
-          if (!campaign.ok()) {
-            return null
-          }
-
-          return ((await campaign.json()) as { campaign: { status: string } }).campaign.status
-        })
-        .toBe("ACTIVE")
-    } finally {
-      await deleteAssignments(campaignId)
-      await deletePromotedCallers(callersBefore)
-      await deleteDisposableCampaign(campaignId)
-    }
-  })
-
-  test("reassigns the already-assigned contact when Reassign is chosen", async ({ page }) => {
-    const campaignId = await createDisposableCampaign(page.request, "assign write reassign")
-    const callersBefore = await readCallerUserIds()
-
-    try {
-      const [conflicted, unassigned] = await contactsFor(page.request, campaignId, 2)
-      const [owner, replacement] = await readCallers(page.request)
-
-      const seeded = await writeAssignments(page.request, campaignId, {
-        contactIds: [conflicted.contactId],
-        callers: [{ userId: owner.userId, weight: 1 }],
-        mode: "move",
-      })
-      expect(seeded.status, seeded.text).toBe(201)
-
-      const page1 = await readContactPage(page.request, campaignId)
-
-      await page.goto(`/campaigns/${campaignId}/assign-contacts`)
-      await expect(page.getByText(selectedLine(0, page1.total), { exact: true })).toBeVisible()
-
-      for (const target of [conflicted, unassigned]) {
-        await showContact(page, target.phone)
-        await selectContactRow(page, target.phone)
-      }
-
-      await page.getByRole("button", { name: "Add caller", exact: true }).click()
-      await page.getByRole("menuitem", { name: replacement.name, exact: true }).click()
-
-      const assign = page.getByRole("button", { name: "Submit", exact: true })
-      await expect(assign).toBeEnabled()
-      await assign.click()
-
-      const decision = page.getByRole("alertdialog")
-      await expect(decision).toBeVisible()
-      await decision.getByRole("button", { name: "Reassign all", exact: true }).click()
-
-      await expect(page.getByRole("region", { name: "Call-outcome survey" })).toBeVisible()
-
-      const rows = await readAssignments(campaignId)
-      const byContact = new Map(rows.map((row) => [row.contact_id, row]))
-
-      expect(rows, "a move updates the row, never inserts a second one").toHaveLength(2)
-      expect(
-        byContact.get(conflicted.contactId)?.dialer_callers?.user_id,
-        "the conflict was reassigned",
-      ).toBe(replacement.userId)
-      expect(byContact.get(unassigned.contactId)?.dialer_callers?.user_id).toBe(replacement.userId)
+      expect(await readCampaignStatus(page, campaignId), "Submit also starts a draft").toBe("ACTIVE")
     } finally {
       await deleteAssignments(campaignId)
       await deletePromotedCallers(callersBefore)
@@ -764,7 +673,7 @@ test.describe("the assign-contacts screen — an Admin", () => {
       await expect(decision.getByRole("button", { name: /Skip \d+ and assign/ })).toHaveCount(0)
       await decision.getByRole("button", { name: "Reassign all", exact: true }).click()
 
-      await expect(page.getByRole("region", { name: "Call-outcome survey" })).toBeVisible()
+      await expect(page).toHaveURL((url) => url.pathname === "/campaigns")
 
       const rows = await readAssignments(campaignId)
       expect(rows, "two moves update two rows, never four").toHaveLength(2)

@@ -20,7 +20,7 @@
  * what "no handle, no activator" is asserted against.
  */
 
-import { expect, test } from "@playwright/test"
+import { expect, test } from "../fixtures/test"
 
 import {
   clearSortButton,
@@ -54,6 +54,9 @@ const DEFAULT_ORDER = [
   "collectedBy",
   "favorite",
 ]
+
+/** Every column shown: `hide=` present and empty turns off the default field set. */
+const ALL_COLUMNS = { params: { hide: "" } }
 
 test.describe("column menu, drag-and-drop and the sort popover", () => {
   test("menu 1 — the column menu holds exactly Sort ascending, Sort descending, Hide column, Filter", async ({
@@ -145,13 +148,13 @@ test.describe("column menu, drag-and-drop and the sort popover", () => {
   test("drag 1 — a mouse drag commits once through cols and survives a reload", async ({
     page,
   }) => {
-    await openContactsGrid(page)
+    await openContactsGrid(page, ALL_COLUMNS)
 
-    // Phone (index 2) dropped onto source (index 4) lands immediately before
-    // it: select,name,location,phone,source,… — a visible, exact reorder.
+    // Moving right lands a column after the one it was dropped on, which is what
+    // the drag shows: select,name,location,source,phone,…
     const expected = [...DEFAULT_ORDER]
     expected.splice(2, 1)
-    expected.splice(expected.indexOf("source"), 0, "phone")
+    expected.splice(expected.indexOf("source") + 1, 0, "phone")
 
     await dragHeaderTo(page, "phone", "source")
 
@@ -171,7 +174,7 @@ test.describe("column menu, drag-and-drop and the sort popover", () => {
   test("drag 2 — a drop onto the pinned run is rejected and leaves the order unchanged", async ({
     page,
   }) => {
-    await openContactsGrid(page)
+    await openContactsGrid(page, ALL_COLUMNS)
 
     // Location dropped onto the pinned name header would interleave a
     // scrolling column into the run; the resulting order is invalid, so
@@ -194,7 +197,7 @@ test.describe("column menu, drag-and-drop and the sort popover", () => {
   test("drag 3 — a drag steps over a hidden column, which keeps its slot", async ({
     page,
   }) => {
-    await openContactsGrid(page)
+    await openContactsGrid(page, ALL_COLUMNS)
 
     // Hide source first; it still holds position 4 in columnOrder.
     await openColumnMenu(page, "source", "Source")
@@ -204,6 +207,8 @@ test.describe("column menu, drag-and-drop and the sort popover", () => {
         message: "hiding source must round-trip through hide",
       })
       .toBe("source")
+    // Until the menu has closed, the page takes no pointer input.
+    await expect(page.getByRole("menu")).toHaveCount(0)
 
     // Location dropped onto phone: remove location, insert at phone's slot.
     // The hidden source stays at index 4 rather than collapsing.
@@ -225,7 +230,7 @@ test.describe("column menu, drag-and-drop and the sort popover", () => {
   })
 
   test("drag 4 — a keyboard drag commits through cols", async ({ page }) => {
-    await openContactsGrid(page)
+    await openContactsGrid(page, ALL_COLUMNS)
 
     // dnd-kit's keyboard sensor: focus the activator, Space to lift, arrows
     // to move (~25px each; phone is 140px wide, so ten presses cross it),
@@ -288,23 +293,4 @@ test.describe("column menu, drag-and-drop and the sort popover", () => {
     await expect(headerCell(page, "phone")).toHaveAttribute("aria-sort", "none")
   })
 
-  test("hide — Hide column removes the header and round-trips", async ({ page }) => {
-    await openContactsGrid(page)
-
-    await openColumnMenu(page, "notes", "Notes")
-    await page.getByRole("menuitem", { name: "Hide column" }).click()
-
-    await expect(headerCell(page, "notes")).toHaveCount(0)
-    await expect
-      .poll(() => new URL(page.url()).searchParams.get("hide"), {
-        message: "hiding notes must round-trip through hide",
-      })
-      .toBe("notes")
-
-    // The menu carries all four items even on the last action: reopening
-    // elsewhere still shows the full surface.
-    await openColumnMenu(page, "phone", "Phone")
-    await expect(page.getByRole("menuitem")).toHaveCount(4)
-    await page.keyboard.press("Escape")
-  })
 })

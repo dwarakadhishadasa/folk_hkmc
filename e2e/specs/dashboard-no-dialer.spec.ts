@@ -14,7 +14,7 @@
  * --program gita-life`, which is the check that needs no second app.
  */
 
-import { expect, test } from "@playwright/test"
+import { expect, test } from "../fixtures/test"
 
 const gitaLifeUrl = process.env.E2E_GITA_LIFE_URL
 const gitaLifeState = process.env.E2E_GITA_LIFE_STORAGE_STATE

@@ -28,7 +28,7 @@
  * client bug actually produces.
  */
 
-import { expect, test, type APIRequestContext } from "@playwright/test"
+import { expect, test, type APIRequestContext } from "../fixtures/test"
 
 import { inScopeContacts } from "../fixtures/bulk-contacts"
 import { readFavoriteFlags, restoreFavoriteFlags } from "../fixtures/manage-grid"

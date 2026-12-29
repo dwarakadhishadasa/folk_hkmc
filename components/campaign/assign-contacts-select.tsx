@@ -508,6 +508,10 @@ export function AssignContactsSelect({
 
   /** Writes a config to the view it belongs to. */
   const saveViewConfig = useCallback(async (viewId: string, config: GridViewConfig) => {
+    // Kept here before the server answers: switching back to the view reads this
+    // list, and the old arrangement would undo the edit just made.
+    setViews((current) => current.map((view) => (view.id === viewId ? { ...view, config } : view)))
+
     try {
       const updated = await updateSavedViewRequest(CAMPAIGNS_VIEWS_ENDPOINT, viewId, { config })
 

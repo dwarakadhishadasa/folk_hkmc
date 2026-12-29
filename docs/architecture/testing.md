@@ -71,15 +71,18 @@ Mailpit up, everything marked *no* runs anywhere.
 | `pnpm test:unit` | The Vitest unit layer: package projects via turbo, then root code | no |
 | `pnpm test:seed-local-guard` | The seeder refuses non-local targets; the override routes work | no |
 | `pnpm test:program-readiness` | Program-scoped signin wiring in both apps | no |
-| `pnpm test:airtable-removal` | Airtable is gone: deletions, env/import grep, wire contracts | no — **currently failing, see §6** |
+| `pnpm test:airtable-removal` | Airtable is gone: deletions, env/import grep, wire contracts | no |
 | `pnpm test:attendance-contract` | 21 attendance-eligibility contract rows | **yes** |
 | `pnpm test:dashboard-contract` | 28 dashboard metric, scope and campaign-link invariants against direct SQL | **yes** |
 | `pnpm test:offline-queue` | 19 PWA offline-queue rows | **yes** |
 | `pnpm build:apps` | Both apps build | no |
 | `pnpm quality:ci` | `guardrails && typecheck:workspace && test:unit && build:apps && lint` | no |
 
-The two *yes* rows create and remove their own rows, so they leave the database
-as they found it — but they do need the stack running.
+The *yes* rows leave the database as they found it, but they do need the stack
+running. `test:attendance-contract` and `test:offline-queue` also need an app to
+talk to and, **without `--base-url`, they use the live site**. Against a local
+build, export the values in `apps/folk/.env.local` and pass
+`--base-url http://127.0.0.1:3000`.
 
 `pnpm lint` currently reports **0 errors**, with pre-existing warnings that do
 not fail the command; none are in the unit-test files.
@@ -98,25 +101,28 @@ The stack gate lives in the `test:e2e` script, **not** in `webServer`:
 a gate chained into `webServer` would silently never run on a developer's
 machine.
 
+`webServer` builds the folk app and serves the build. If something already answers
+on the port, that is used instead. Stop `pnpm dev` before a full run: it compiles
+each page on first visit, which makes the suite several times slower.
+
 ```bash
 pnpm dev:local     # once per machine session
 ```
 
 | Command | Scope | Measured cost |
 |---|---|---|
-| `pnpm test:e2e:guards` | `harness-guards` + `suite-determinism` + `mailpit-reader` | **21 s** (24 passed) |
-| `pnpm test:e2e:theme` | `theme-switch.spec.ts` | **38 s** (16 passed) |
-| `pnpm test:e2e:sessions` | The two `sessions-*.spec.ts` files | **1.7 min** (19 passed: 4 setup + 15 spec) |
-| `pnpm test:e2e:dashboard` | `dashboard-` files (the Gita Life file skips without its own stack) | ~2 min |
-| `pnpm test:e2e:manage` | The six `manage-contacts-*.spec.ts` files | **4.5 min** (35 tests: 32 spec + 3 setup) |
-| `pnpm test:e2e:grid` | The eleven `grid-*.spec.ts` files | **28 min observed** (181 tests) — green baseline 3.2 min predates the status strip; see §6 |
-| `pnpm test:e2e` | **Full suite.** 289 specs + 3 setup. | ~5–7 min |
-| `pnpm test:e2e:determinism` | Two full runs back to back, no reset | ~12 min |
+| `pnpm test:e2e:theme` | `theme-switch.spec.ts` | ~1.5 min |
+| `pnpm test:e2e:dashboard` | The six `dashboard-*.spec.ts` files (the Gita Life test skips without its own stack) | ~2 min |
+| `pnpm test:e2e:sessions` | The two `sessions-*.spec.ts` files | ~2 min |
+| `pnpm test:e2e:manage` | The seven `manage-contacts-*.spec.ts` files | ~2 min |
+| `pnpm test:e2e:grid` | The 14 `grid-*.spec.ts` files | ~4.5 min |
+| `pnpm test:e2e` | **Full suite.** 519 spec tests + 4 setup | **~12 min** |
+| `pnpm test:e2e:determinism` | Two full runs back to back, no reset | ~24 min |
 
-Costs are from a warm stack on this machine, one worker. Every run also pays
-the fixed setup cost — readiness gate, `globalSetup` fixture generation, three
-OTP sign-ins, and the `next dev` boot — which is why the three-spec
-`test:e2e:guards` and the 16-spec `test:e2e:theme` cost about the same.
+The full run was measured on 2026-12-29 on a Windows laptop with a warm stack and
+one worker. The slices are that run's own time for those files plus the fixed
+cost every run pays: about 1.2 min for the readiness gate, the fixtures, the
+build and four OTP sign-ins.
 
 Prefer `--list` when you only need to know scope; it costs seconds and starts
 no browser.
@@ -148,31 +154,29 @@ Positional args are **regexes matched against file paths, not shell globs**:
 
 ```bash
 pnpm test:e2e "e2e/specs/grid-*.spec.ts"   # ✗ Total: 0 tests in 0 files
-pnpm test:e2e grid-                        # ✓ 57 tests in 7 files
+pnpm test:e2e grid-                        # ✓ 140 tests in 18 files
 ```
 
 The glob form silently selects **nothing** and still exits 0 — the same class
 of false green as `pnpm test`. Measured scope for the filters the §3b scripts
-use, each including the 3 setup tests that every run pays for:
+use, each including the 4 setup tests that every run pays for:
 
 | Filter | Script | Tests |
 |---|---|---|
-| `grid-` | `test:e2e:grid` | 181 in 14 files |
-| `manage-contacts` | `test:e2e:manage` | 48 in 10 files |
-| `record-review-` | `test:e2e:attendance` | 9 in 4 files |
-| `theme-switch` | `test:e2e:theme` | 16 in 4 files |
-| `dashboard-` | `test:e2e:dashboard` | 6 files (the Gita Life file skips without `E2E_GITA_LIFE_URL`) |
-| `harness-guards suite-determinism mailpit-reader` | `test:e2e:guards` | 24 in 6 files |
+| `grid-` | `test:e2e:grid` | 140 in 18 files |
+| `manage-contacts` | `test:e2e:manage` | 45 in 11 files |
+| `record-review-` | `test:e2e:attendance` | 10 in 5 files |
+| `theme-switch` | `test:e2e:theme` | 16 in 5 files |
+| `dashboard-` | `test:e2e:dashboard` | 27 in 10 files (one skips without `E2E_GITA_LIFE_URL`) |
 
-Multiple positional filters are **OR**-ed, which is how `test:e2e:guards`
-selects three files in one run.
+Multiple positional filters are **OR**-ed: `pnpm test:e2e grid- theme-switch`.
 
 ---
 
 ## 4. Feature-to-test registry
 
 Every path below is verified to exist. Counts are from `pnpm test:e2e:list`
-(328 spec tests + 3 setup tests, 331 total).
+(519 spec tests + 4 setup tests, 523 total).
 
 ### Staff auth and session handling — `pnpm test:e2e smoke`
 
@@ -206,7 +210,7 @@ inside Gita Life. No e2e spec signs such a person in to both apps.
 | " | `e2e/specs/manage-contacts-bulk.spec.ts` | 2 |
 | " | `e2e/specs/manage-contacts-selection.spec.ts` | 6 |
 | " | `e2e/specs/manage-contacts-row-lifecycle.spec.ts` | 3 — the primitive's opt-in and the two delete guarantees; the inline-create cases retired with the control |
-| `components/manage/manage-contact-list.tsx`, `components/contacts/contact-record-phone.tsx`, `manage-contact-field-editor.tsx`, `manage-contact-fields.ts`, `hooks/use-mobile.ts` | `e2e/specs/manage-contacts-list.spec.ts` | 18 |
+| `components/manage/manage-contact-list.tsx`, `components/contacts/contact-record-phone.tsx`, `manage-contact-field-editor.tsx`, `manage-contact-fields.ts`, `hooks/use-mobile.ts` | `e2e/specs/manage-contacts-list.spec.ts` | 17 |
 
 These six are the specs for story 2's 19-row matrix; the row-to-verdict mapping
 lives in
@@ -442,17 +446,17 @@ real phone.
 | Source | Spec | Tests |
 |---|---|---|
 | `components/grid/use-grid-keyboard.ts` | `e2e/specs/grid-keyboard.spec.ts` | 8 |
-| `components/grid/grid-editors.tsx`, `components/grid/grid-editor-types.ts` | `e2e/specs/grid-editors.spec.ts` | 37 |
+| `components/grid/grid-editors.tsx`, `components/grid/grid-editor-types.ts` | `e2e/specs/grid-editors.spec.ts` | 14 |
 | `grid-editors.tsx` (`linked`), `grid-editor-types.ts`, `grid-filter-operators.ts`, `grid.tsx`; `components/manage/manage-contacts-table.tsx`, `manage-favorites-view.tsx`; `lib/supabase/manage.ts`, `lib/manage/api-handlers.ts`; `supabase/migrations/20261019000000_contacts_single_location.sql` | `e2e/specs/grid-linked-record-picker.spec.ts` | 11 |
 | `components/grid/grid.tsx`, `grid-row.tsx` | `e2e/specs/grid-cell-range.spec.ts` | 4 |
 | " | `e2e/specs/grid-clipboard.spec.ts` | 5 |
 | `components/grid/grid.tsx`, `grid-row.tsx`, `grid-cell-renderers.tsx` | `e2e/specs/grid-cell-renderers.spec.ts` | 12 |
-| " | `e2e/specs/grid-cell-metrics.spec.ts` | 6 |
+| " | `e2e/specs/grid-cell-metrics.spec.ts` | 5 |
 | `components/grid/grid-scroll-surface.spec.ts`'s surface: the frame, the scroll container, the status strip below it, and the column layout | `e2e/specs/grid-scroll-surface.spec.ts` | 10 |
-| `components/grid/grid-header-cell.tsx`, `grid-toolbar.tsx` (CAP-18's column menu), `grid.tsx` drag handling | `e2e/specs/grid-column-drag-menu.spec.ts` | 11 |
-| `components/grid/grid-edit-model.spec.ts`'s model: `use-grid-keyboard.ts`, `grid-editors.tsx`, the optimistic override | `e2e/specs/grid-edit-model.spec.ts` | 24 |
-| `components/grid/grid-filter-popover.tsx`, `grid-filter-tree.ts`, `grid-filter-operators.ts`, `grid-view-state.ts` (`f.`/`fa.`/`fg`) | `e2e/specs/grid-filter-conditions.spec.ts` | 51 |
-| `components/grid/grid-toolbar.tsx`, `grid-view-state.ts` (`hide`), `use-grid-view-state.ts`, `grid-sort-popover.tsx`, `grid-row-lifecycle.tsx` | `e2e/specs/grid-toolbar.spec.ts` | 18 |
+| `components/grid/grid-header-cell.tsx`, `grid-toolbar.tsx` (CAP-18's column menu), `grid.tsx` drag handling | `e2e/specs/grid-column-drag-menu.spec.ts` | 10 |
+| `components/grid/grid-edit-model.spec.ts`'s model: `use-grid-keyboard.ts`, `grid-editors.tsx`, the optimistic override | `e2e/specs/grid-edit-model.spec.ts` | 11 |
+| `components/grid/grid-filter-popover.tsx`, `grid-filter-tree.ts`, `grid-filter-operators.ts`, `grid-view-state.ts` (`f.`/`fa.`/`fg`) | `e2e/specs/grid-filter-conditions.spec.ts` | 25 |
+| `components/grid/grid-toolbar.tsx`, `grid-view-state.ts` (`hide`), `use-grid-view-state.ts`, `grid-sort-popover.tsx`, `grid-row-lifecycle.tsx` | `e2e/specs/grid-toolbar.spec.ts` | 12 |
 | " (contacts only — CAP-18's default field set and the status row) | `e2e/specs/manage-contacts-selection.spec.ts` | 6 |
 
 `components/grid/**` is a **shared primitive**: it is imported by
@@ -479,21 +483,33 @@ apps' routes against tables held in memory. The form in
 
 | Source | Spec | Tests |
 |---|---|---|
-| `components/theme-provider.tsx`, `components/theme-toggle.tsx`, `components/providers.tsx`, `apps/*/app/globals.css` | `e2e/specs/theme-switch.spec.ts` | 13 |
+| `components/theme-provider.tsx`, `components/theme-toggle.tsx`, `components/providers.tsx`, `apps/*/app/globals.css` | `e2e/specs/theme-switch.spec.ts` | 12 |
 
-### Harness integrity — `pnpm test:e2e:guards`
+### The suite's own guards — `pnpm test:unit`, no stack
 
-| Source | Spec | Tests |
+| Source | Test | Covers |
 |---|---|---|
-| `playwright.config.ts`, `package.json`, `.gitignore`, `components/grid/` boundaries | `e2e/specs/harness-guards.spec.ts` | 8 |
-| `scripts/verify-suite-determinism.mjs`, `playwright.config.ts` | `e2e/specs/suite-determinism.spec.ts` | 9 |
-| `e2e/fixtures/mailpit.ts` | `e2e/specs/mailpit-reader.spec.ts` | 4 |
+| `playwright.config.ts`, `package.json`, `e2e/**`, `components/grid/`, both apps' `globals.css` | `tests/source-guards.test.ts` | local-only target, readiness gate, one worker, fresh sign-ins, no fixed waits, theme tokens |
+| `scripts/verify-suite-determinism.mjs` | `tests/suite-determinism.test.ts` | the two-run gate goes red when either run does |
+| `e2e/fixtures/mailpit.ts` | `tests/mailpit-reader.test.ts` | the OTP reader's polling and its timeout message |
+| `scripts/bulk-contact-fixtures.mjs` | `pnpm test:seed-local-guard` | the bulk generator refuses anything but a local database |
 
-### Fixture generator — `pnpm test:e2e bulk-`
+`globalSetup` runs the bulk generator before every e2e run, so a generator that
+fails stops the run before the first test.
 
-| Source | Spec | Tests |
-|---|---|---|
-| `scripts/bulk-contact-fixtures.mjs`, `e2e/fixtures/bulk-contacts.ts` | `e2e/specs/bulk-fixtures.spec.ts` | 36 |
+### What a grid test needs a browser for
+
+These are unit tests, because each is a function of its arguments:
+
+| Rule | Test |
+|---|---|
+| Which operators a column offers, how a condition is written in a link, what it matches | `components/grid/grid-filter-operators.test.ts` |
+| Condition groups and the `f.`/`fa.`/`fg` keys | `components/grid/grid-filter-tree.test.ts` |
+| What each cell editor accepts and refuses | `components/grid/grid-editors.test.ts` |
+| The `hide` key and saved views | `components/grid/grid-view-config.test.ts` |
+
+Add a case there first. A browser test is for what those cannot show: a popover,
+focus, a drag, typing, a reload, or a row really changing in the database.
 
 ---
 
@@ -535,7 +551,7 @@ Two boundaries worth stating explicitly, because they are easy to assume wrong:
 - **`components/theme-provider.tsx` reaches every route through
   `providers.tsx`, but `components/grid/**` imports neither it nor
   `ThemeToggle`.** That separation is asserted offline by
-  `e2e/specs/harness-guards.spec.ts` — keep it true.
+  `tests/source-guards.test.ts` — keep it true.
 
 **Rule of thumb:** if the file you edited is in the table above, the targeted
 run is the *floor*, not the ceiling.
@@ -550,37 +566,8 @@ Establish the baseline before debugging. On a clean tree:
 
 ```bash
 git stash            # or work on a scratch branch
-pnpm test:e2e:guards # ~20 s, fastest real signal
+pnpm test:e2e smoke  # the fastest real signal
 ```
-
-**Known pre-existing failure — `pnpm test:airtable-removal` currently fails
-3 of 30 checks** on `main`/`dev` as of `44d9812`:
-
-- `no Airtable service reference, env read, or package import in source`
-- `every remaining Airtable mention is one of the accounted-for ones`
-- `/manage has no Airtable URL, redirect, or fallback card`
-
-Cause: the story 7-9 WIP `scripts/migrate-airtable-data.mjs` (`220eab5`) and a
-comment in `components/manage/manage-contacts-table.tsx:122` (`d401405`) are
-not in the script's accounted-for list. This is **not** a regression from your
-change — confirm with `git stash` and say so in your report rather than
-"fixing" it by editing the gate. Whether the migration script should be in the
-allowlist or the comment reworded is Dwaraka's call.
-
-**Known pre-existing failures — `manage-contacts-filter` rows 17/18 and 18
-`grid-*` tests**, confirmed by stash-cycle on `ec60255` (failures reproduce
-with the status-row change shelved):
-
-- Rows 17/18 fail on fixture-data drift, before any changed code runs: row 17's
-  `LOCATION_NEEDLE` (`"bulk-location-3"`) matches no location the current
-  generator writes (temple names), and row 18's renamed row cannot sort first
-  while seeded `"Anand …"` names exist under either collation.
-- `grid-column-drag-menu` (5), `grid-edit-model` (5), `grid-editors` (4),
-  `grid-cell-metrics` (1), `grid-cell-renderers` (1), `grid-filter-conditions`
-  (2): mostly 60 s actionability timeouts plus one stale `hide` expectation, in
-  specs and code paths (drag, keyboard, view-state, row rendering, filter
-  connective) owned by the other in-tree workstreams — all reproduce with this
-  change shelved.
 
 ### Then: read the actual failure
 

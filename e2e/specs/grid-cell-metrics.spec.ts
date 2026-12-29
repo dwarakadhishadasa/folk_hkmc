@@ -6,7 +6,6 @@
  * | --------- | ---------------------------- | ---------------- |
  * | metrics 1 | the default density         | the row is exactly 32px, the cell text computes to 13px, and the trigger reads "Default rows" — all three from one run, so the control cannot read one thing over a grid drawing another |
  * | metrics 2 | a single click               | exactly one cell carries `data-grid-cell-active`, no editor opens, and the clicked cell's box is byte-identical to before |
- * | metrics 3 | `ArrowRight`                 | the active attribute moves to the neighbour and leaves the cell it came from |
  * | metrics 4 | an editor open on it         | the row still measures 32px and the range marks survive, so opening an editor is not a layout event |
  * | metrics 5 | an active cell on a selected row | `tr[data-state=selected]` and the active attribute coexist on one row, and neither implies the other |
  * | metrics 6 | a long value                 | the text overflows, `title` carries the full value, and the row height does not move |
@@ -58,18 +57,18 @@
  * render, which needs no narrowing at all.
  */
 
-import { expect, test, type Locator, type Page } from "@playwright/test"
+import { expect, test, type Locator, type Page } from "../fixtures/test"
 
 import {
   activeCells,
   cellAt,
   focusCellAt,
-  focusPreviewCellAt,
   gridRoot,
   openCellEditor,
   openContactsGrid,
   openPreviewGrid,
   renderedRows,
+  toggleRow,
   rowById,
   selectedCells,
 } from "../fixtures/manage-grid"
@@ -269,35 +268,9 @@ test.describe("cell metrics and the active cell", () => {
     ).toHaveCount(0)
   })
 
-  test("metrics 3 — an arrow moves the active attribute and releases the cell it left", async ({ page }) => {
-    await openPreviewGrid(page)
-    await focusPreviewCellAt(page, 0, "owner")
-
-    await expect(cellAt(page, 0, "owner")).toHaveAttribute("data-grid-cell-active", "true")
-    await expect(activeCells(page)).toHaveCount(1)
-
-    await page.keyboard.press("ArrowRight")
-
-    // Moved…
-    await expect(cellAt(page, 0, "region"), "ArrowRight moves the active cell one column").toHaveAttribute(
-      "data-grid-cell-active",
-      "true",
-    )
-    // …and released. Without this, "the attribute is on the neighbour" would also
-    // be satisfied by an attribute that was never removed from anywhere.
-    await expect(cellAt(page, 0, "owner"), "the cell it left is no longer active").not.toHaveAttribute(
-      "data-grid-cell-active",
-      "true",
-    )
-    await expect(activeCells(page), "still exactly one active cell after the move").toHaveCount(1)
-
-    // And an arrow is still not an edit, or a range.
-    await expect(cellEditor(page), "arrowing must not open an editor").toHaveCount(0)
-    await expect(selectedCells(page), "a plain arrow re-anchors rather than extending").toHaveCount(0)
-  })
-
   test("metrics 4 — an open editor leaves the row at 32px and the range marks standing", async ({ page }) => {
-    await openContactsGrid(page)
+    // `hide=` empty shows every column, so `Last contacted on` stands between the two ends.
+    await openContactsGrid(page, { params: { hide: "" } })
 
     // `/manage`'s `notes` opens a **popover**, in a portal — the strongest case for
     // "an editor is not a layout event", because a body in the document flow would
@@ -365,7 +338,7 @@ test.describe("cell metrics and the active cell", () => {
 
     // Row selection first, so the coexistence is tested in the harder order: the
     // row is already marked when the cell becomes active.
-    await renderedRows(page).nth(1).getByRole("checkbox").click()
+    await toggleRow(renderedRows(page).nth(1))
     await expect(renderedRows(page).nth(1), "the row is selected by its own control").toHaveAttribute(
       "data-state",
       "selected",

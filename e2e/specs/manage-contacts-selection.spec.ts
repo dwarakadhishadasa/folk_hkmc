@@ -28,7 +28,7 @@
  * `matrix-coverage-map.md` row 12 carries the same note.
  */
 
-import { expect, test, type Locator, type Page } from "@playwright/test"
+import { expect, test, type Locator, type Page } from "../fixtures/test"
 
 import { bulkFixtureClient, preacherId } from "../fixtures/bulk-contacts"
 import { e2eProgramId, storageStatePath } from "../fixtures/roles"
@@ -42,6 +42,7 @@ import {
   inScopeCounts,
   openContactsGrid,
   renderedRows,
+  toggleRow,
   statusAggregate,
   statusCount,
   statusFooter,
@@ -87,11 +88,7 @@ const CENTRE_TOLERANCE_PX = 1
 
 /** Click the checkbox on the nth rendered row, in viewport order. */
 async function selectRenderedRow(page: Page, index: number): Promise<void> {
-  // The row's selection checkbox is revealed on hover — the serial number owns
-  // the slot at rest — so the row is hovered before its checkbox is resolved.
-  const row = renderedRows(page).nth(index)
-  await row.hover()
-  await row.getByRole("checkbox").click()
+  await toggleRow(renderedRows(page).nth(index))
 }
 
 /** Every rendered row's selection state, in DOM order. */
@@ -340,7 +337,7 @@ test.describe("row selection", () => {
 
           return {
             inFrame: parent?.getAttribute("data-grid-root") !== null,
-            underScroller: sibling?.getAttribute("data-grid-scroll") !== null,
+            underScroller: Boolean(sibling?.querySelector("[data-grid-scroll]")),
           }
         }),
       )

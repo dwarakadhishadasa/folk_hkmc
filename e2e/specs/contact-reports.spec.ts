@@ -7,7 +7,7 @@
  * Preacher so the personal scope has generated rows.
  */
 
-import { expect, test, type Page } from "@playwright/test"
+import { expect, test, type Page } from "../fixtures/test"
 
 import { storageStatePath } from "../fixtures/roles"
 import { gridRoot, inScopeCounts } from "../fixtures/manage-grid"
@@ -84,8 +84,8 @@ test.describe("contacts reports", () => {
     // in a sentence), so it is the subtitle and the period independence that
     // this spec can assert without inventing fixture dates.
     await expect(
-      page.getByText(/last twelve months, whatever the period select says/i).first(),
-    ).toBeVisible()
+      page.getByText(/last twelve months, whatever the period select says/i).filter({ visible: true }),
+    ).toHaveCount(1)
 
     await page.getByRole("combobox", { name: "Period" }).first().selectOption("last30")
     await expect(page).toHaveURL(/period=last30/)

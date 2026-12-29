@@ -9,12 +9,11 @@
  *
  * ## Why every value keeps the fixture tag
  *
- * The tag is load-bearing in four places, and dropping it would mean editing
+ * The tag is load-bearing in three places, and dropping it would mean editing
  * gates rather than seeding data:
  *
  * - `bulk-contact-fixtures.mjs --wipe` deletes by `like('preview-fixture-%')`.
  * - `e2e/fixtures/bulk-contacts.ts` selects locations by the same prefix.
- * - `bulk-fixtures.spec.ts` asserts every generated name carries it.
  * - `grid-editors.spec.ts`'s `secondBookFor` picks candidates by name.
  *
  * So the tag stays the first token and the *value* becomes real. A contact reads

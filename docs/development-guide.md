@@ -380,9 +380,11 @@ is not loopback, so the suite can never be pointed at the hosted project.
 Prerequisite: the local stack (Supabase on `:54321`, Mailpit on `:8025`) up and
 seeded — `pnpm supabase:start && pnpm mailpit:start && pnpm supabase:push &&
 pnpm supabase:env && pnpm seed:local`. `pnpm test:e2e` then runs
-`pnpm local:readiness` as its own gate and boots the folk app through Playwright's
-`webServer`, so you do not need `pnpm dev` running (if it is, Playwright reuses
-it and skips the boot). Use `pnpm test:e2e`, not `pnpm exec playwright test`:
+`pnpm local:readiness` as its own gate, then builds the folk app and serves it
+through Playwright's `webServer`, which takes about a minute. If something already
+answers on the port, Playwright uses that instead. Stop `pnpm dev` before a full
+run: it compiles each page on first visit, which makes the suite several times
+slower. Use `pnpm test:e2e`, not `pnpm exec playwright test`:
 the readiness gate lives in the script precisely because Playwright's
 `reuseExistingServer` short-circuits a command chained into `webServer`, so a
 direct `playwright test` runs against an unasserted stack.
@@ -394,13 +396,8 @@ not a truncate — so a warm database costs a no-op run and a suite that cannot 
 its data fails at that gate with the generator's own message instead of reporting
 green against 24 rows.
 
-`e2e/specs/bulk-fixtures.spec.ts` owns that fixture contract: one row per case in
-the story's matrix, from the batched-insert request count and the Preacher's
-widened `location_ids` through the non-local refusal, the `cleanupTaggedContacts`
-tag guard, and DW-3's id-mismatch clause. The
-CLI rows spawn the generator; the data rows read it back through
-`e2e/fixtures/bulk-contacts.ts`, which story 4's row specs also use so "in scope"
-and "the blank-phone row" mean one thing across both.
+`pnpm test:seed-local-guard` checks that the generator refuses any database that
+is not on this computer.
 
 `pnpm test` is the turbo task (`turbo run test`) for per-package `test` scripts.
 The e2e suite is not routed through turbo because it needs a live stack.
@@ -415,30 +412,21 @@ passes twice. Both are now committed mechanisms rather than habits:
   `supabase:reset`, no re-seed, no manual reset — and fails naming which run
   failed, echoing that run's own output. Pass counts are read from the run's
   reporter output, never estimated.
-- `e2e/specs/suite-determinism.spec.ts` asserts the rest offline, on every run:
-  no `waitForTimeout` anywhere under `e2e/`; `globalSetup` wired and each setup
-  project deleting its `storageState` before writing one; `fullyParallel: false`,
-  `workers: 1` and `retries: 0` when `CI` is unset, so a flake cannot hide behind
-  a retry; every `e2e/specs/*.spec.ts` appearing in `playwright test --list`; and
-  a deliberately failing generated spec exiting non-zero *with its name*, paired
-  with an identical passing spec that must exit 0 — the pair is what stops a
-  permanently-red harness from satisfying the red case.
+- `tests/source-guards.test.ts` checks the rest with the unit tests: no fixed
+  waits under `e2e/`, `globalSetup` wired, each role signed in afresh, one
+  worker, and no retries outside `CI`, so a flake cannot hide behind one.
 
 The double-run itself cannot live in the suite, because a spec cannot re-run the
 suite it is inside of. That is why it is a script.
 
-Recorded result: **86 passed on each of two consecutive runs**, script exit 0, with
-Playwright 1.62.0 — first at revision `c2cfaa6`, and re-measured on a working tree on
-top of `464b4ed` after this story's grid fix, with the same count and no `✘` in either
-run's output. Since then the contact list has added eleven tests
-(`e2e/specs/manage-contacts-list.spec.ts`) and the suite carries two known failures
-in `e2e/specs/manage-contacts-filter.spec.ts` (rows 17 and 18), both reproduced on a
-clean tree; the combined total has not been re-measured. Note
+Recorded result, 2026-12-29: **522 passed on each of two consecutive runs**, 12 to
+15 minutes each, with Playwright 1.62.0 and this suite on top of `2986d96`. One
+test is skipped, the Gita Life one that needs its own stack. Note
 `retries` is a determinism property here, not a CI preference — under `CI` the key
 becomes 1, so treat a CI number as a different measurement rather than this one.
 
 Nothing runs the e2e suite in CI (`.github/workflows/quality-gates.yml` covers
-guardrails, typecheck, build and lint). That is deliberate: a red or flaky suite in
+guardrails, typecheck, the unit tests, build and lint). That is deliberate: a red or flaky suite in
 CI blocks everyone, and wiring it in is a follow-up once the suite is stable.
 
 ### Claiming a matrix row
@@ -459,12 +447,10 @@ coverage map's "Claiming a matrix row" section.
   `:8025` (`GET /api/v1/messages`, then `GET /api/v1/message/{ID}`). The wait is
   condition-driven with a bounded budget — never an unconditional sleep — and it
   never stubs Supabase. On timeout it fails with the captured message ids,
-  subjects, recipients, probe URL and watermark; `e2e/specs/mailpit-reader.spec.ts`
+  subjects, recipients, probe URL and watermark; `tests/mailpit-reader.test.ts`
   asserts that diagnostic against an injected mailbox, so no real message is
   ever read or written by the assertion itself.
-  `e2e/specs/harness-guards.spec.ts` covers the harness's own boundaries the
-  same way — the two loopback refusals, the `test:e2e` gate wiring, and the
-  ignore rules for the directories a run leaves behind.
+  `tests/source-guards.test.ts` covers the harness's own boundaries.
 - On success the browser's `storageState` is written to `e2e/.auth/<role>.json`,
   and the setup asserts the file's `mtimeMs` is at or after the run's start — so
   "written by this run" is distinguishable from "survived from the last one".

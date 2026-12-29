@@ -62,10 +62,9 @@ const columnHelper = createColumnHelper<GridPreviewRow>()
  *
  * This harness is also where the *joined accessor* case is demonstrable. The
  * contacts table's `location` column cannot carry an unresolvable reference in a
- * test, because `bulk-fixtures.spec.ts:571` asserts every seeded contact's
- * location resolves to a real row — planting a dangling id there to prove a
- * display rule would break a live data invariant. `site` below is the same
- * shape, with the dangling case built in.
+ * test, because every seeded contact's location resolves to a real row and other
+ * specs rely on that. `site` below is the same shape, with the dangling case
+ * built in.
  */
 function buildPreviewColumns(users: readonly GridPreviewUser[]): GridColumnDef<GridPreviewRow>[] {
   return [

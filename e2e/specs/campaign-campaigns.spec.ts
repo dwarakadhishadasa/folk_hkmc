@@ -1,10 +1,11 @@
 /**
- * Story 1.4 — the campaign list, the create form and the lifecycle.
+ * Story 1.4 — the campaign list and the create form.
  *
  * The list is data-driven now, so the "Create campaign" empty state is a
  * **precondition** rather than a default: this spec establishes it by deleting
- * the program's campaigns, then proves create, list and the four transitions
- * against rows it creates itself and removes again.
+ * the program's campaigns, then proves create and list against rows it creates
+ * itself and removes again. The transitions are API behaviour, covered by
+ * `dialer-route-sweep.spec.ts`.
  *
  * `dialer_campaigns` rows are only ever created by tests — the seed has none —
  * and AD-12 grants no `DELETE` to any role, so the local stack's SQL endpoint is
@@ -14,10 +15,11 @@
  * ran green against the local stack.
  */
 
-import { expect, test, type Page } from "@playwright/test"
+import { expect, test, type Page } from "../fixtures/test"
 
 import { isLocalSupabaseUrl } from "../../scripts/local-supabase-target.mjs"
 import { readEnvValue } from "../fixtures/auth-users"
+import { calendarDay, campaignEndDate, listedDate, monthDate } from "../fixtures/calendar-dates"
 import { e2eProgramId, storageStatePath } from "../fixtures/roles"
 
 /** The UUID shape, checked before an id is interpolated into SQL. */
@@ -31,6 +33,9 @@ const ABSENT_CAMPAIGN_ID = "00000000-0000-4000-8000-000000000000"
  * from a leftover and the assertions never match another run's campaign.
  */
 const RUN_PREFIX = `e2e-campaign-${Date.now().toString(36)}`
+
+/** The end date every campaign created through the API carries. */
+const LISTED_END_DATE = campaignEndDate()
 
 function campaignName(label: string): string {
   return `${RUN_PREFIX} ${label}`
@@ -160,7 +165,7 @@ async function createCampaignViaApi(page: Page, label: string): Promise<string> 
     data: {
       name: campaignName(label),
       description: "Created by the campaign lifecycle spec.",
-      campaignDate: "2026-11-14",
+      campaignDate: LISTED_END_DATE,
       campaignTime: "18:30",
       gapDuration: 20,
       maxAttempts: 3,
@@ -179,22 +184,11 @@ async function createCampaignViaApi(page: Page, label: string): Promise<string> 
   return id
 }
 
-async function transitionViaApi(page: Page, campaignId: string, action: "start" | "complete" | "cancel"): Promise<void> {
-  const response = await page.request.post(`/api/dialer/admin/campaigns/${campaignId}/transition`, {
-    data: { action },
-  })
-
-  expect(response.status()).toBe(200)
-}
-
-/** Every lifecycle control a campaign screen may still render. */
+/** Lifecycle controls, none of which a refused reader may see. */
 const LIFECYCLE_LABELS = ["Start campaign", "Update campaign", "Complete", "Cancel"] as const
 
-async function expectNoLifecycleAction(
-  page: Page,
-  labels: readonly string[] = LIFECYCLE_LABELS,
-): Promise<void> {
-  for (const label of labels) {
+async function expectNoLifecycleAction(page: Page): Promise<void> {
+  for (const label of LIFECYCLE_LABELS) {
     await expect(page.getByRole("button", { name: label, exact: true })).toHaveCount(0)
   }
 }
@@ -244,6 +238,8 @@ test.describe("the new-campaign popover — an Admin", () => {
 
   test("creates a campaign in DRAFT and lands on assign-contacts", async ({ page }) => {
     const name = campaignName("Weekend Camp")
+    const endDate = monthDate(1, 14)
+    const movedEndDate = monthDate(1, 20)
     let campaignId: string | null = null
 
     try {
@@ -257,7 +253,8 @@ test.describe("the new-campaign popover — an Admin", () => {
 
       // The end date is a shadcn calendar, not a text input.
       await popover.getByRole("button", { name: /End date/ }).click()
-      await page.locator('button[data-day="11/14/2026"]').click()
+      await page.getByRole("button", { name: /next month/i }).click()
+      await page.locator(`button[data-day="${calendarDay(endDate)}"]`).click()
 
       // The popover is the whole create step: no description, time, gap or
       // attempts fields. The survey is on the assign-contacts screen now.
@@ -282,7 +279,7 @@ test.describe("the new-campaign popover — an Admin", () => {
       await headerName.fill(renamed)
       await headerName.blur()
       await page.getByRole("button", { name: "Campaign end date" }).click()
-      await page.locator('button[data-day="11/20/2026"]').click()
+      await page.locator(`button[data-day="${calendarDay(movedEndDate)}"]`).click()
 
       await expect
         .poll(async () => {
@@ -294,7 +291,7 @@ test.describe("the new-campaign popover — an Admin", () => {
           const body = (await read.json()) as { campaign: { name: string; campaign_date: string } }
           return `${body.campaign.name}|${body.campaign.campaign_date}`
         })
-        .toBe(`${renamed}|2026-11-20`)
+        .toBe(`${renamed}|${movedEndDate}`)
 
       // The list's Edit action is the campaign's only entry point: the campaign
       // detail and edit pages are gone, and the assign screen is where a
@@ -349,7 +346,7 @@ test.describe("the campaign list — an Admin with a campaign", () => {
       const row = page.getByRole("row").filter({ hasText: name })
       await expect(row).toHaveCount(1)
       await expect(row.getByText("DRAFT", { exact: true })).toBeVisible()
-      await expect(row.getByText("14 Nov 2026", { exact: true })).toBeVisible()
+      await expect(row.getByText(listedDate(LISTED_END_DATE), { exact: true })).toBeVisible()
 
       const detailLink = row.getByRole("link", { name })
       await expect(detailLink).toHaveAttribute("href", `/campaigns/${campaignId}/assign-contacts`)
@@ -362,7 +359,7 @@ test.describe("the campaign list — an Admin with a campaign", () => {
         await expect(page.getByRole("columnheader", { name: column, exact: true })).toBeVisible()
       }
 
-      for (const column of ["Campaign", "End Date", "Status"]) {
+      for (const column of ["Campaign", "Start Date", "End Date", "Status"]) {
         await expect(page.getByRole("columnheader", { name: column, exact: true })).toBeVisible()
       }
 
@@ -375,89 +372,7 @@ test.describe("the campaign list — an Admin with a campaign", () => {
 
       await detailLink.click()
       await expect(page).toHaveURL(new RegExp(`/campaigns/${campaignId}/assign-contacts$`))
-      await expect(page.getByRole("heading", { level: 1, name })).toBeVisible()
-      await expect(page.getByText("DRAFT", { exact: true })).toBeVisible()
-    } finally {
-      await deleteCampaign(campaignId)
-    }
-  })
-})
-
-// ---------------------------------------------------------------------------
-// The lifecycle transitions
-// ---------------------------------------------------------------------------
-
-test.describe("the campaign lifecycle — an Admin", () => {
-  test.use({ storageState: storageStatePath("admin") })
-
-  test("starts a DRAFT campaign from the assign screen's footer", async ({ page }) => {
-    const campaignId = await createCampaignViaApi(page, "Started Camp")
-
-    try {
-      await page.goto(`/campaigns/${campaignId}/assign-contacts`)
-      await page.getByRole("button", { name: "Call-outcome survey" }).click()
-
-      await expect(page.getByRole("button", { name: "Start campaign", exact: true })).toHaveCount(1)
-      await expect(page.getByRole("button", { name: "Update campaign", exact: true })).toHaveCount(0)
-
-      await page.getByRole("button", { name: "Start campaign", exact: true }).click()
-
-      // Starting is the footer's own write, with no confirm dialog: the label
-      // becoming Update is the page's report that the campaign is active.
-      await expect(page.getByRole("button", { name: "Update campaign", exact: true })).toHaveCount(1)
-      await expect(page.getByRole("button", { name: "Start campaign", exact: true })).toHaveCount(0)
-
-      const read = await page.request.get(`/api/dialer/admin/campaigns/${campaignId}`)
-      expect(read.status(), await read.text()).toBe(200)
-      const { campaign } = (await read.json()) as { campaign: { status: string } }
-      expect(campaign.status).toBe("ACTIVE")
-    } finally {
-      await deleteCampaign(campaignId)
-    }
-  })
-
-  test("offers Update campaign, not Start, once the campaign is active", async ({ page }) => {
-    const campaignId = await createCampaignViaApi(page, "Active Camp")
-    await transitionViaApi(page, campaignId, "start")
-
-    try {
-      await page.goto(`/campaigns/${campaignId}/assign-contacts`)
-      await page.getByRole("button", { name: "Call-outcome survey" }).click()
-
-      await expect(page.getByRole("button", { name: "Update campaign", exact: true })).toHaveCount(1)
-      await expect(page.getByRole("button", { name: "Start campaign", exact: true })).toHaveCount(0)
-
-      // Complete and Cancel left the UI with the campaign detail page: a
-      // campaign closes when its end date arrives, not when someone clicks.
-      await expectNoLifecycleAction(page, ["Complete", "Cancel"])
-    } finally {
-      await deleteCampaign(campaignId)
-    }
-  })
-
-  test("shows the server's 409 message when the campaign moved first", async ({ page }) => {
-    const campaignId = await createCampaignViaApi(page, "Stale Camp")
-
-    try {
-      await page.goto(`/campaigns/${campaignId}/assign-contacts`)
-      await page.getByRole("button", { name: "Call-outcome survey" }).click()
-      await expect(page.getByRole("button", { name: "Start campaign", exact: true })).toHaveCount(1)
-
-      // Move the row behind the rendered page's back: the footer still offers
-      // Start against the DRAFT it read, so the transition is a lost race.
-      await transitionViaApi(page, campaignId, "start")
-
-      await page.getByRole("button", { name: "Start campaign", exact: true }).click()
-
-      // Next's route announcer is also a `role="alert"` node, so the assertion
-      // filters to the message the page rendered.
-      const refusal = page.getByRole("alert").filter({ hasText: "The campaign is ACTIVE and cannot be started." })
-      await expect(refusal).toHaveText("The campaign is ACTIVE and cannot be started.")
-
-      // The status the page renders comes from the server and is not refreshed
-      // after a refusal, so the stale DRAFT stays until the next load.
-      await expect(page.getByRole("button", { name: "Start campaign", exact: true })).toHaveCount(1)
-      await expect(page.getByRole("button", { name: "Update campaign", exact: true })).toHaveCount(0)
+      await expect(page.getByLabel("Campaign name")).toHaveValue(name)
     } finally {
       await deleteCampaign(campaignId)
     }

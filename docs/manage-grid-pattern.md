@@ -751,7 +751,7 @@ the page scrolls again, and it reads as "the page scrolls again" rather than as 
 **A viewport fraction is a guess.** The offset above the grid moves with the page header height, with a
 tab row that wraps at narrow widths, and with a scope notice that renders only in preacher mode. So
 `max-h-[70vh]` is wrong in principle, and a `calc(100dvh - X)` substitute is the same guess with more
-arithmetic. `harness-guards.spec.ts` bans the `vh` **unit** under `components/grid/` — not the one
+arithmetic. `tests/source-guards.test.ts` bans the `vh` **unit** under `components/grid/` — not the one
 literal value, so the `calc` form cannot come back through the side door.
 
 ### Why the cap was not simply deleted

@@ -7,7 +7,7 @@
  * status; the call logs stay as they were.
  */
 
-import { expect, test } from "@playwright/test"
+import { expect, test } from "../fixtures/test"
 
 import {
   assignContacts,

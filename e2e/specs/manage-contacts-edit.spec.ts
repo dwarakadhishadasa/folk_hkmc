@@ -72,7 +72,7 @@
  * optimistic display it exists to cover.
  */
 
-import { expect, test, type Page } from "@playwright/test"
+import { expect, test, type Page } from "../fixtures/test"
 
 import { inScopeContacts, phoneSetContacts } from "../fixtures/bulk-contacts"
 import { e2eProgramId, storageStatePath } from "../fixtures/roles"
@@ -255,8 +255,10 @@ test.describe("inline cell editing", () => {
       await openCellEditor(cellIn(rowById(page, target.id), "name"))
       await expect(cellEditor(page)).toBeFocused()
 
-      // The editor selects its contents on mount, so typing replaces rather
-      // than appends.
+      // The caret opens after the existing text, so select it all to replace it.
+
+      await page.keyboard.press("ControlOrMeta+a")
+
       await page.keyboard.type(renamed)
       await page.keyboard.press("Enter")
 
@@ -303,6 +305,8 @@ test.describe("inline cell editing", () => {
 
       await openCellEditor(cellIn(rowById(page, target.id), "name"))
       await expect(cellEditor(page)).toBeFocused()
+      // The caret opens after the existing text, so select it all to replace it.
+      await page.keyboard.press("ControlOrMeta+a")
       await page.keyboard.type(renamed)
       await page.keyboard.press("Enter")
 
@@ -346,6 +350,8 @@ test.describe("inline cell editing", () => {
 
       await openCellEditor(cellIn(rowById(page, target.id), "name"))
       await expect(cellEditor(page)).toBeFocused()
+      // The caret opens after the existing text, so select it all to replace it.
+      await page.keyboard.press("ControlOrMeta+a")
       await page.keyboard.type(renamed)
       await page.keyboard.press("Enter")
 
@@ -393,6 +399,8 @@ test.describe("inline cell editing", () => {
     try {
       await openCellEditor(cellIn(rowById(page, target.id), "name"))
       await expect(cellEditor(page)).toBeFocused()
+      // The caret opens after the existing text, so select it all to replace it.
+      await page.keyboard.press("ControlOrMeta+a")
       await page.keyboard.type(`${original}-Rejected`)
       await page.keyboard.press("Enter")
 
@@ -506,6 +514,8 @@ test.describe("inline cell editing", () => {
     try {
       await openCellEditor(cellIn(rowById(page, target.id), "name"))
       await expect(cellEditor(page)).toBeFocused()
+      // The caret opens after the existing text, so select it all to replace it.
+      await page.keyboard.press("ControlOrMeta+a")
       await page.keyboard.type(`${original}-Unreachable`)
       await page.keyboard.press("Enter")
 

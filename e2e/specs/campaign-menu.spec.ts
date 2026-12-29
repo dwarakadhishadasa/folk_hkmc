@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test"
+import { expect, test, type Page } from "../fixtures/test"
 import { createClient, type SupabaseClient } from "@supabase/supabase-js"
 
 import { isLocalSupabaseUrl } from "../../scripts/local-supabase-target.mjs"

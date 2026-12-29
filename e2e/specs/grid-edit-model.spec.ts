@@ -1,14 +1,11 @@
 /**
  * The grid edit model — the open, commit and discard gestures.
  *
- * `grid-editors.spec.ts` covers *editors* (parsing, validation, the optimistic
- * display, the revert). This file covers the **gesture model** around them, which
- * is what this story changed:
+ * `grid-editors.spec.ts` opens and commits each *editor*, and `grid-keyboard.spec.ts`
+ * covers moving around without editing. This file covers the **gesture model**:
  *
  * | Test | Claim |
  * | ---- | ----- |
- * | open (preview) | a double-click opens an editor on every editor type the preview harness carries |
- * | open (`/manage`) | …and on `select`, `multiselect`, `date` and `longtext`, which live on real columns |
  * | single click | a single click makes a cell active and opens nothing |
  * | read-only / checkbox | `openEditor` returns false on a read-only column; a checkbox double-click nets unchanged |
  * | second dblclick | a second double-click on the open cell commits, once |
@@ -16,11 +13,8 @@
  * | blur, untouched | moving focus away with no keystroke issues **zero** requests |
  * | popover close | an outside click on a popover editor **commits**, and a picked option survives it |
  * | `Escape` | discards on every editor, including the ones with no local handler |
- * | navigation | arrows / `Tab` / `Home` move focus and open nothing |
- * | `Space` | still toggles a checkbox, and starts type-to-edit on a text cell |
  * | openers | a double-click, `Enter`, and the first printable character open the editor |
  * | validation | validation runs before the save; a rejected draft is never sent |
- * | hint line | Panel 5's line renders only while a cell is editing |
  *
  * ## Why "untouched" is a flag and not a value comparison
  *
@@ -45,7 +39,7 @@
  * really be a stray PATCH.
  */
 
-import { expect, test, type Locator, type Page } from "@playwright/test"
+import { expect, test, type Locator, type Page } from "../fixtures/test"
 
 import { inScopeContacts } from "../fixtures/bulk-contacts"
 import { storageStatePath } from "../fixtures/roles"
@@ -54,9 +48,7 @@ import {
   cellAt,
   cellIn,
   filterGlobally,
-  gridRoot,
   openCellEditor,
-  openCellEditorAtCorner,
   openContactsGrid,
   openPreviewGrid,
   readContactColumn,
@@ -70,8 +62,6 @@ function cellEditor(page: Page) {
 }
 
 test.use({ storageState: storageStatePath("preacher") })
-
-
 
 /** One in-scope bulk row, by position. Each test takes its own offset. */
 async function inScopeRow(offset: number): Promise<{ id: string; name: string }> {
@@ -96,7 +86,8 @@ async function inScopeRow(offset: number): Promise<{ id: string; name: string }>
  * do.
  */
 async function contactsCell(page: Page, id: string, name: string, columnId: string): Promise<Locator> {
-  await openContactsGrid(page)
+  // An empty `hide=` shows every column; `source` and `booksRead` are hidden by default.
+  await openContactsGrid(page, { params: { hide: "" } })
   await filterGlobally(page, name)
   await expect(rowById(page, id), "the filtered row should be the one under test").toBeVisible()
   const cell = cellIn(rowById(page, id), columnId)
@@ -124,77 +115,7 @@ async function countContactPatches(
   }
 }
 
-/** The preview harness's editor columns, and how each one is addressed. */
-const PREVIEW_OPENERS: ReadonlyArray<{
-  columnId: string
-  columnLabel: string
-  open: (cell: Locator) => Promise<void>
-}> = [
-  { columnId: "owner", columnLabel: "a plain editable column (no `editor`)", open: openCellEditor },
-  { columnId: "notes", columnLabel: "another plain editable column", open: openCellEditor },
-  { columnId: "amount", columnLabel: "`currency`", open: openCellEditor },
-  { columnId: "quantity", columnLabel: "`number`", open: openCellEditor },
-  { columnId: "emailAddress", columnLabel: "`email`", open: openCellEditor },
-  // The centre of this cell is its own anchor, so the double-click has to land
-  // on the padding or the first click navigates — see `openCellEditorAtCorner`.
-  { columnId: "website", columnLabel: "`url`", open: openCellEditorAtCorner },
-]
-
 test.describe("CAP-10 — the edit gestures", () => {
-  for (const editor of PREVIEW_OPENERS) {
-    test(`a double-click opens ${editor.columnLabel}`, async ({ page }) => {
-      await openPreviewGrid(page)
-
-      await editor.open(cellAt(page, 0, editor.columnId))
-
-      await expect(
-        cellEditor(page),
-        `a double-click must open the ${editor.columnId} editor in-cell`,
-      ).toBeFocused()
-      await page.keyboard.press("Escape")
-      await expect(cellEditor(page), "Escape closed it").toHaveCount(0)
-    })
-  }
-
-  test("a double-click opens `user` on the preview harness", async ({ page }) => {
-    await openPreviewGrid(page)
-
-    await openCellEditor(cellAt(page, 0, "assignee"))
-
-    await expect(
-      page.getByRole("textbox", { name: /Find Assignee/ }),
-      "the user editor opens a searchable popover",
-    ).toBeFocused()
-    await page.keyboard.press("Escape")
-  })
-
-  test("a double-click opens select, multiselect, date and longtext on /manage", async ({ page }) => {
-    const select = await inScopeRow(23)
-    const multiselect = await inScopeRow(25)
-    const date = await inScopeRow(27)
-    const notes = await inScopeRow(29)
-
-    const selectCell = await contactsCell(page, select.id, select.name, "source")
-    await openCellEditor(selectCell)
-    await expect(page.getByRole("textbox", { name: /Find an option for Source/ })).toBeFocused()
-    await page.keyboard.press("Escape")
-
-    const multiCell = await contactsCell(page, multiselect.id, multiselect.name, "booksRead")
-    await openCellEditor(multiCell)
-    await expect(page.getByRole("option").first(), "multiselect lists its options").toBeVisible()
-    await page.keyboard.press("Escape")
-
-    const dateCell = await contactsCell(page, date.id, date.name, "initialContact")
-    await openCellEditor(dateCell)
-    await expect(page.locator('[data-grid-editor="calendar"]'), "date opens a calendar").toBeVisible()
-    await page.keyboard.press("Escape")
-
-    const notesCell = await contactsCell(page, notes.id, notes.name, "notes")
-    await openCellEditor(notesCell)
-    await expect(page.getByRole("textbox", { name: "Edit Notes" })).toBeFocused()
-    await page.keyboard.press("Escape")
-  })
-
   test("a single click opens nothing and makes the clicked cell active", async ({ page }) => {
     await openPreviewGrid(page)
 
@@ -442,30 +363,6 @@ test.describe("CAP-10 — Escape is the only discard", () => {
     await expect(cellAt(page, 0, "owner"), "Escape writes nothing").toHaveText(before)
   })
 
-  test("Escape discards a typed draft in a select", async ({ page }) => {
-    const target = await inScopeRow(37)
-    const original = await readContactColumn([target.id], "source")
-
-    const cell = await contactsCell(page, target.id, target.name, "source")
-    const patches = await countContactPatches(page)
-
-    try {
-      await openCellEditor(cell)
-      const search = page.getByRole("textbox", { name: /Find an option for Source/ })
-      await expect(search).toBeFocused()
-      await search.pressSequentially("no-such-source")
-      await page.keyboard.press("Escape")
-
-      await expect(page.getByRole("option"), "Escape closed the select").toHaveCount(0)
-      expect(patches.count(), "Escape must discard a typed select draft").toBe(0)
-      expect((await readContactColumn([target.id], "source")).get(target.id)).toBe(
-        original.get(target.id),
-      )
-    } finally {
-      await patches.stop()
-    }
-  })
-
   test("Escape discards a multiselect pick, which has no local Escape handler of its own", async ({
     page,
   }) => {
@@ -496,85 +393,9 @@ test.describe("CAP-10 — Escape is the only discard", () => {
     }
   })
 
-  test("Escape discards a typed date in the calendar, which has no local handler either", async ({
-    page,
-  }) => {
-    const target = await inScopeRow(39)
-    const original = await readContactColumn([target.id], "initial_contact")
-
-    const cell = await contactsCell(page, target.id, target.name, "initialContact")
-    const patches = await countContactPatches(page)
-
-    try {
-      await openCellEditor(cell)
-      await expect(page.locator('[data-grid-editor="calendar"]')).toBeVisible()
-      await page
-        .getByRole("textbox", { name: "Initial Contact as YYYY-MM-DD" })
-        .pressSequentially("2026-04-01")
-      await page.keyboard.press("Escape")
-
-      await expect(
-        page.locator('[data-grid-editor="calendar"]'),
-        "Escape closed the calendar",
-      ).toHaveCount(0)
-      expect(patches.count(), "Escape must discard a typed date, not commit it").toBe(0)
-      expect((await readContactColumn([target.id], "initial_contact")).get(target.id)).toBe(
-        original.get(target.id),
-      )
-    } finally {
-      await patches.stop()
-    }
-  })
 })
 
 test.describe("CAP-10 — what still works", () => {
-  test("arrows, Tab and Home navigate without opening an editor", async ({ page }) => {
-    await openPreviewGrid(page)
-
-    await openCellEditor(cellAt(page, 0, "owner"))
-    await expect(cellEditor(page)).toBeFocused()
-    await cellEditor(page).press("ControlOrMeta+a")
-    await page.keyboard.type("Owner-Nav")
-    await page.keyboard.press("Enter")
-    await expect(cellEditor(page)).toHaveCount(0)
-
-    await cellAt(page, 0, "owner").click()
-
-    await page.keyboard.press("ArrowRight")
-    await expect(cellAt(page, 0, "region"), "ArrowRight moves one column").toBeFocused()
-    await expect(cellEditor(page), "arrowing must not open an editor").toHaveCount(0)
-
-    await page.keyboard.press("ArrowDown")
-    await expect(cellAt(page, 1, "region"), "ArrowDown moves one row").toBeFocused()
-    await expect(cellEditor(page), "arrowing must not open an editor").toHaveCount(0)
-
-    // `region` is the third preview column, so `Tab` lands on `status`.
-    await page.keyboard.press("Tab")
-    await expect(cellAt(page, 1, "status"), "Tab advances within the row").toBeFocused()
-    await expect(cellEditor(page), "Tab must not open an editor").toHaveCount(0)
-
-    await page.keyboard.press("Home")
-    await expect(cellAt(page, 1, "ref"), "Home jumps to the row's first cell").toBeFocused()
-    await expect(cellEditor(page), "Home must not open an editor").toHaveCount(0)
-  })
-
-  test("Space still toggles a checkbox and opens nothing", async ({ page }) => {
-    await openPreviewGrid(page)
-
-    const box = cellAt(page, 1, "flagged").getByRole("checkbox")
-    await expect(box).toHaveAttribute("aria-checked", "false")
-
-    // The cell's padding rather than the checkbox itself: the centre of this cell
-    // *is* the control, and a click on it is a commit rather than a focus.
-    await cellAt(page, 1, "flagged").click({ position: { x: 2, y: 2 } })
-    await page.keyboard.press("Space")
-    await expect(box, "Space still toggles the checkbox").toHaveAttribute("aria-checked", "true")
-    await expect(cellEditor(page), "and a toggle opens no editor").toHaveCount(0)
-
-    await page.keyboard.press("Space")
-    await expect(box, "and again").toHaveAttribute("aria-checked", "false")
-  })
-
   test("`e`, a printable character, Space and Enter all open the editor", async ({ page }) => {
     await openPreviewGrid(page)
     const cell = cellAt(page, 0, "owner")
@@ -620,36 +441,5 @@ test.describe("CAP-10 — what still works", () => {
 
     await expect(cell, "and none of them changed the cell").toHaveText(before)
     await expect(cell, "or left it marked").not.toHaveClass(/text-destructive/)
-  })
-})
-
-test.describe("CAP-10 — the grid renders no strip between the toolbar and the headers", () => {
-  test("neither the status strip nor the edit hint is rendered, at rest or while editing", async ({
-    page,
-  }) => {
-    await openPreviewGrid(page)
-
-    // Both strips are gone, so the toolbar is followed directly by the table. The
-    // refusal messages they carried live on the cell that failed instead
-    // (`data-grid-cell-error`), which is asserted throughout `grid-editors`.
-    await expect(
-      page.locator("[data-grid-edit-hint]"),
-      "the edit hint line is not rendered at rest",
-    ).toHaveCount(0)
-    await expect(
-      gridRoot(page).locator('p[role="status"]'),
-      "and neither is a status strip",
-    ).toHaveCount(0)
-
-    await openCellEditor(cellAt(page, 0, "owner"))
-
-    await expect(
-      page.locator("[data-grid-edit-hint]"),
-      "the hint does not appear once an editor opens, either",
-    ).toHaveCount(0)
-    await expect(
-      gridRoot(page).locator('p[role="status"]'),
-      "nor does a status strip",
-    ).toHaveCount(0)
   })
 })

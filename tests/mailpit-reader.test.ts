@@ -7,14 +7,14 @@
  * manual check only exercises the *network* branch; the *enumeration* branch is
  * what a real flake hits, and it only fires against a real Mailpit.
  *
- * So this spec injects the mailbox. No browser, no app, no Docker: the reader
+ * So this test injects the mailbox. No browser, no app, no Docker: the reader
  * takes a `fetchImpl`, so a fixed list and fixed bodies are enough to prove the
  * diagnostic names everything a human needs to debug a genuine timeout.
  */
 
-import { expect, test } from "@playwright/test"
-import { readOtpForRecipient } from "../fixtures/mailpit"
-import { fixtureEmail } from "../fixtures/roles"
+import { expect, test } from "vitest"
+import { readOtpForRecipient } from "../e2e/fixtures/mailpit"
+import { fixtureEmail } from "../e2e/fixtures/roles"
 
 // Read from the harness's own role table rather than spelled out, so a renamed
 // fixture address cannot leave this spec asserting against a mailbox nothing

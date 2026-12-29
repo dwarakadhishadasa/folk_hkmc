@@ -7,7 +7,7 @@
  * completed row must stay on the list rather than vanish.
  */
 
-import { expect, test } from "@playwright/test"
+import { expect, test } from "../fixtures/test"
 
 import {
   assignContacts,
@@ -132,13 +132,15 @@ test("returning to the tab opens the disposition screen with no I’m back tap",
 
   // The dialer takes the app out of the foreground; Playwright has no native
   // app to switch to, so the two window events that signal the same transition
-  // are dispatched directly. The blur is ignored inside the first second, the
-  // same guard a user gets after tapping Call.
-  await page.waitForTimeout(1_100)
-  await page.evaluate(() => window.dispatchEvent(new Event("blur")))
-  await page.evaluate(() => window.dispatchEvent(new Event("focus")))
-
-  await expect(page.getByRole("heading", { name: "How did it go?" })).toBeVisible()
+  // are dispatched directly. The app ignores a blur inside the first second
+  // after Call, so the pair repeats until one is accepted.
+  await expect(async () => {
+    await page.evaluate(() => {
+      window.dispatchEvent(new Event("blur"))
+      window.dispatchEvent(new Event("focus"))
+    })
+    await expect(page.getByRole("heading", { name: "How did it go?" })).toBeVisible({ timeout: 250 })
+  }).toPass({ timeout: 10_000 })
 })
 
 test("a second tab is refused loudly and the first tab keeps working", async ({ page, request }) => {

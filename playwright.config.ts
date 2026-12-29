@@ -20,6 +20,7 @@
 
 import { defineConfig } from "@playwright/test"
 import { isLocalSupabaseUrl } from "./scripts/local-supabase-target.mjs"
+import { readEnvValue } from "./e2e/fixtures/auth-users"
 import { storageStatePath } from "./e2e/fixtures/roles"
 
 const baseURL = process.env.E2E_BASE_URL ?? "http://127.0.0.1:3000"
@@ -42,9 +43,28 @@ if (!isLocalSupabaseUrl(baseURL)) {
 
 /**
  * The single `timeout` below must clear both budgets: the readiness gate's own
- * 120s `supabase status` (`STATUS_TIMEOUT_MS`) and `next dev`'s first compile.
+ * 120s `supabase status` (`STATUS_TIMEOUT_MS`) and a cold `next build`.
  */
 const APP_BOOT_TIMEOUT_MS = 600_000
+
+/**
+ * The local database, handed to the build by name. `next build` reads
+ * `.env.production*` files ahead of `.env.local`, so without this a pulled
+ * production file would build the app under test against the hosted project.
+ */
+const localSupabaseEnv = Object.fromEntries(
+  [
+    "SUPABASE_URL",
+    "SUPABASE_PUBLISHABLE_KEY",
+    "SUPABASE_SERVICE_ROLE_KEY",
+    "NEXT_PUBLIC_SUPABASE_URL",
+    "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY",
+    "NEXT_PUBLIC_SUPABASE_ANON_KEY",
+  ].flatMap((name) => {
+    const value = readEnvValue(name)
+    return value ? [[name, value]] : []
+  }),
+)
 
 /**
  * A setup project drives the worst-case path: up to `OTP_RETRY_LIMIT` attempts,
@@ -126,7 +146,16 @@ export default defineConfig({
   webServer: [
     {
       name: "folk",
-      command: "pnpm dev:folk",
+      // A built app, not `next dev`: pages answer in milliseconds instead of
+      // compiling on first visit, which makes the whole suite several times
+      // faster and far lighter on memory.
+      command: "pnpm --filter @hkmc/folk build && pnpm start",
+      env: {
+        ...localSupabaseEnv,
+        PORT: new URL(baseURL).port || "3000",
+        // The grid specs drive `/dev/grid-preview`, which a build hides by default.
+        MANAGE_GRID_PREVIEW: "1",
+      },
       url: `${baseURL}/login`,
       reuseExistingServer: !isCI,
       timeout: APP_BOOT_TIMEOUT_MS,

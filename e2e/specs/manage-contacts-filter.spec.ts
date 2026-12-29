@@ -26,9 +26,9 @@
  * `pnpm seed:local --wipe` owns, so restoring them matters.
  */
 
-import { expect, test } from "@playwright/test"
+import { expect, test } from "../fixtures/test"
 
-import { adminId, bulkFixtureClient, contactsByLocationName, listBulkContacts, preacherId } from "../fixtures/bulk-contacts"
+import { adminId, bulkFixtureClient, contactsByLocationName, preacherId } from "../fixtures/bulk-contacts"
 import {
   cellIn,
   expectVisibleCount,
@@ -42,15 +42,13 @@ import {
   restoreContactNames,
   toggleSort,
 } from "../fixtures/manage-grid"
+import { storageStatePath } from "../fixtures/roles"
 
-/** One of the five generated locations, addressed by the fragment that is unique to it. */
-const LOCATION_NEEDLE = "bulk-location-3"
-
-/** Global-filter needle covering roughly a hundred generated rows. */
-const BROAD_NEEDLE = "preview-fixture-bulk-folk-01"
+/** Global-filter needle: the phone numbers of a hundred generated contacts share it. */
+const BROAD_NEEDLE = "81000001"
 
 /** The name the row under test is renamed to; sorts ahead of every other row. */
-const SORTS_FIRST_NAME = "preview-fixture-bulk-folk-0000-AAA-Zero"
+const SORTS_FIRST_NAME = "AAA Zero"
 
 /** Ids of every contact in `program` assigned to `staffId`. */
 async function contactsAssignedTo(staffId: string): Promise<Array<{ id: string }>> {
@@ -61,55 +59,45 @@ async function contactsAssignedTo(staffId: string): Promise<Array<{ id: string }
   return (data ?? []) as Array<{ id: string }>
 }
 
-test.describe("filtering, sorting and the empty scope", () => {
+test.describe("filtering and sorting", () => {
+  test.use({ storageState: storageStatePath("preacher") })
+
   test("row 17 — the location column filter narrows on the joined name and combines with the global filter", async ({ page }) => {
-    const groups = await contactsByLocationName("folk")
-    const matching = groups.filter((group) => group.locationName.includes(LOCATION_NEEDLE))
+    // The expected rows are the **intersection** of the two filters, because both
+    // are active when the count is read.
+    const preacher = await preacherId("folk")
+    const [largest] = (await contactsByLocationName("folk"))
+      .map(({ locationName, contacts }) => ({
+        locationName,
+        count: contacts.filter(
+          (contact) => contact.assigned_preacher_id === preacher && contact.phone?.includes(BROAD_NEEDLE),
+        ).length,
+      }))
+      .sort((a, b) => b.count - a.count)
+    const { locationName, count: expected } = largest
 
-    expect(matching.length, `the generated set must offer a location matching "${LOCATION_NEEDLE}"`).toBeGreaterThan(0)
-
-    // The expected count is the **intersection** of the two filters, because both
-    // are active when the assertion runs. Deriving it from the location filter
-    // alone would overcount, and the row's count assertion would then be wrong by
-    // however many matching rows the global filter excludes.
-    const matchingIds = new Set(matching.flatMap((group) => group.contacts.map((contact) => contact.id)))
-    const rows = await listBulkContacts("folk")
-    const nameById = new Map(rows.map((row) => [row.id, row.name]))
-    const expected = new Set(
-      [...matchingIds].filter((id) => (nameById.get(id) ?? "").includes(BROAD_NEEDLE)),
-    )
-
-    expect(expected.size, "a filter with a single expected count proves nothing").toBeGreaterThan(5)
+    expect(expected, "a filter with a single expected row proves nothing").toBeGreaterThan(5)
 
     await openContactsGrid(page)
 
     // Narrow with the global filter first, so the per-column filter has to work
     // on top of another filter rather than on the whole set.
     const broadVisible = await filterGlobally(page, BROAD_NEEDLE)
-    expect(broadVisible).toBeGreaterThan(expected.size)
+    expect(broadVisible).toBeGreaterThan(expected)
 
-    // STILL DRIVEN THROUGH THE URL, and deliberately so. The header's per-column
-    // filter popover is gone (story 2, CAP-14) and the toolbar conditions popover
-    // that replaced it (story 6, CAP-12) does not offer `location` as a
-    // composition-driven control this spec could rely on. What this row covers is
-    // the narrowing semantics and the `f.location` round-trip, not the control
-    // that sets them — so the filter is driven the way a shared link drives it.
-    //
-    // `f.location` is now a bare-LEGACY token: story 6 puts the operator inside
-    // the value, and an operator-less token still reads as `contains`, which is
-    // exactly what this assertion and the counts below were written against.
-    // Nothing rewrites the URL on load, so the param keeps its literal spelling
-    // here — and that is the point: an existing shared link still works.
-    await page.goto(manageContactsUrl({ params: { q: BROAD_NEEDLE, "f.location": LOCATION_NEEDLE } }))
+    // Driven through the URL, as a link shared before the operator was part of the
+    // value: a bare `f.location=<text>` still reads as `contains`, and nothing
+    // rewrites it on load.
+    await page.goto(manageContactsUrl({ params: { q: BROAD_NEEDLE, "f.location": locationName } }))
     await expect
       .poll(() => new URL(page.url()).searchParams.get("f.location"), {
         message: "the per-column filter must reach the URL before the count is read",
       })
-      .toBe(LOCATION_NEEDLE)
+      .toBe(locationName)
 
     // Exactly the rows whose joined location names contain the text, on top of
     // the global filter that is still active.
-    await expectVisibleCount(page, expected.size)
+    await expectVisibleCount(page, expected)
     // The count comes from the row model; the rows themselves are virtualized
     // and can lag it by a paint after a fresh navigation, so wait for the
     // window before reading cells.
@@ -120,7 +108,7 @@ test.describe("filtering, sorting and the empty scope", () => {
     expect(await rendered.count()).toBeGreaterThan(0)
     const locationCells = await rendered.locator('[data-grid-cell$="~location"]').allInnerTexts()
     for (const cell of locationCells) {
-      expect(cell).toContain(LOCATION_NEEDLE)
+      expect(cell).toContain(locationName)
       expect(cell, "a raw uuid means the location name did not resolve").not.toMatch(/^[0-9a-f-]{36}$/)
     }
 
@@ -174,6 +162,8 @@ test.describe("filtering, sorting and the empty scope", () => {
       // story's "Non-goals" — so the double-click both focuses and opens.
       await openCellEditor(cellIn(target, "name"))
       await expect(page.getByRole("textbox", { name: "Edit cell value" })).toBeFocused()
+      // The caret opens after the existing text, so select it all to replace it.
+      await page.keyboard.press("ControlOrMeta+a")
       await page.keyboard.type(SORTS_FIRST_NAME)
       await page.keyboard.press("Enter")
 
@@ -187,9 +177,9 @@ test.describe("filtering, sorting and the empty scope", () => {
       // CONTRACT CHANGE (story 2 of spec-contacts-premium-grid, CAP-14 /
       // CAP-17): the label stopped being a sort button, so the old
       // `Sort by Name` click is now a menu item plus the sort popover. The
-      // renamed row sorts ahead of index 0000 and ahead of the seeded
-      // rows even though it was third in payload order — which can only be true if
-      // the sort read the committed value rather than the pre-edit one.
+      // renamed row sorts first even though it was third in payload order — which
+      // can only be true if the sort read the committed value rather than the
+      // pre-edit one.
       await toggleSort(page, "name", "Name", "asc")
 
       await expect(headerCell(page, "name")).toHaveAttribute("aria-sort", "ascending")
@@ -212,7 +202,9 @@ test.describe("filtering, sorting and the empty scope", () => {
       await restoreContactNames(originalNames)
     }
   })
+})
 
+test.describe("the empty scope", () => {
   test("row 19 — an empty scope renders the No records panel and no usable header checkbox", async ({ page }) => {
     const admin = await adminId("folk")
     const preacher = await preacherId("folk")

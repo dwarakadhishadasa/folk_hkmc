@@ -10,7 +10,7 @@
  * every request.
  */
 
-import { test, expect, type Page } from "@playwright/test"
+import { test, expect, type Page } from "../fixtures/test"
 
 import { serviceRoleClient } from "../fixtures/dialer-caller"
 import { filterGlobally, openContactsGrid } from "../fixtures/manage-grid"

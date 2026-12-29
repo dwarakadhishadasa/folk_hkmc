@@ -102,7 +102,8 @@ export function suggestSavedViewName(views: readonly Pick<SavedGridView, "name">
  * an autosave it raced with lands. Replacing the list wholesale would then put
  * the view's *old* configuration back in memory: the grid keeps showing what the
  * URL says, but the next switch to that view writes the stale copy over it.
- * Newest `updatedAt` wins. A view created moments ago and not yet in the payload
+ * Newest `updatedAt` wins, and on a tie the copy here does: it is the same stored
+ * version, perhaps with an edit whose save is still on its way. A view created moments ago and not yet in the payload
  * is kept; one deleted here is never resurrected by an older payload.
  */
 export function mergeSavedViews(
@@ -123,7 +124,7 @@ export function mergeSavedViews(
         return view
       }
 
-      return Date.parse(local.updatedAt) > Date.parse(view.updatedAt) ? local : view
+      return Date.parse(local.updatedAt) >= Date.parse(view.updatedAt) ? local : view
     })
 
   for (const view of current) {
