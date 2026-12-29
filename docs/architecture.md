@@ -129,6 +129,8 @@ Supabase migrations live under `supabase/migrations/`. The service-role key is u
 
 RLS is the authenticated-read scope layer; all writes are service-role only. Scope resolves through the caller's `public.users` row in the program the app names (`x-program-id`, set in `lib/supabase/server.ts`), and only when that row is `Active`. The per-role, per-table contract and the `public.caller_*()` helper functions are documented in `docs/data-models.md` and defined in `rls-policy-matrix.md`. `node scripts/verify-rls.mjs` checks every role in both programs, and one person who is staff in both.
 
+Keep nested tables few in a read through the reader's client. Each one brings its row rules, and the rules of every table those name, so the work of planning the read multiplies with depth even when the tables are empty. Where whoever may read a row may also read its deepest part, read that part separately with the service role, naming only ids the reader's client returned, as `loadManageContactHistory` does for the survey answers of a call.
+
 ## Key Flows
 
 ### Public Registration Without Session

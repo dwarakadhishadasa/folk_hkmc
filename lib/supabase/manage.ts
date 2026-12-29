@@ -1838,6 +1838,11 @@ interface SurveyAnswerRow {
   } | null
 }
 
+interface CallAnswersRow {
+  id: string
+  dialer_survey_responses: SurveyAnswerRow[]
+}
+
 interface CampaignHistoryRow {
   id: string
   status: string
@@ -1851,7 +1856,6 @@ interface CampaignHistoryRow {
     status_group: string
     follow_up_notes: string | null
     called_at: string
-    dialer_survey_responses?: SurveyAnswerRow[]
   }>
 }
 
@@ -1879,8 +1883,53 @@ function toSurveyAnswers(rows: SurveyAnswerRow[]): ManageContactSurveyAnswer[] {
     .map(({ questionId, question, answer }) => ({ questionId, question, answer }))
 }
 
+/**
+ * What people answered after these calls, by call.
+ *
+ * This checks nobody's scope, so name only calls the reader's own client
+ * returned: whoever may read a call may read its answers.
+ *
+ * Do not nest them in that client's read. Every nested table brings its row
+ * rules, which look through other tables that bring theirs: for one contact
+ * Postgres needed 50 MB just to plan it, and a few records opened together
+ * stalled the live database.
+ */
+async function loadSurveyAnswers(
+  programId: string,
+  callIds: string[],
+): Promise<Map<string, SurveyAnswerRow[]>> {
+  const answers = new Map<string, SurveyAnswerRow[]>()
+
+  if (callIds.length === 0) {
+    return answers
+  }
+
+  const supabaseAdmin = createSupabaseAdminClient()
+
+  for (let offset = 0; offset < callIds.length; offset += MANAGE_ROLLUP_CHUNK_SIZE) {
+    const { data, error } = await supabaseAdmin
+      .from("dialer_call_logs")
+      .select(`id, dialer_survey_responses(${SURVEY_ANSWER_COLUMNS})`)
+      .eq("program_id", programId)
+      .in("id", callIds.slice(offset, offset + MANAGE_ROLLUP_CHUNK_SIZE))
+
+    if (error) {
+      throw new AuthzError(500, "contact_history_read_failed", "Unable to read campaign history.")
+    }
+
+    for (const call of (data ?? []) as unknown as CallAnswersRow[]) {
+      answers.set(call.id, call.dialer_survey_responses)
+    }
+  }
+
+  return answers
+}
+
 /** One campaign's calls and its WhatsApp message, newest first. */
-function toCampaignEvents(row: CampaignHistoryRow): ManageContactCampaignEvent[] {
+function toCampaignEvents(
+  row: CampaignHistoryRow,
+  answers: Map<string, SurveyAnswerRow[]>,
+): ManageContactCampaignEvent[] {
   const calls = row.dialer_call_logs.map(
     (log): ManageContactCampaignEvent => ({
       kind: "call",
@@ -1889,7 +1938,7 @@ function toCampaignEvents(row: CampaignHistoryRow): ManageContactCampaignEvent[]
       dispositionStatus: log.disposition_status,
       statusGroup: log.status_group,
       notes: text(log.follow_up_notes),
-      answers: toSurveyAnswers(log.dialer_survey_responses ?? []),
+      answers: toSurveyAnswers(answers.get(log.id) ?? []),
     }),
   )
   const messages: ManageContactCampaignEvent[] = row.whatsapp_sent_at
@@ -1912,10 +1961,11 @@ function toCampaignEvents(row: CampaignHistoryRow): ManageContactCampaignEvent[]
  * caller's screen has an open assignment first, and passes the service role.
  *
  * Campaign history is every campaign the contact was assigned to, newest first,
- * each with every call made in it. The calls come nested in the one read, so
- * the record does not wait for the database a third time. Reports promises that
- * opening a person shows every call, so neither list is cut short, and a read
- * that fails is an error rather than a contact nobody has called.
+ * each with every call made in it. The calls come nested in the one read, and
+ * their survey answers in a second, beside the record's counts, so the record
+ * does not wait for the database a third time. Reports promises that opening a
+ * person shows every call, so neither list is cut short, and a read that fails
+ * is an error rather than a contact nobody has called.
  */
 export async function loadManageContactHistory(params: {
   staff: StaffContext
@@ -1926,9 +1976,6 @@ export async function loadManageContactHistory(params: {
 }): Promise<Omit<ManageContactHistory, "photoUrl">> {
   const { staff, contactId } = params
   const supabase = params.client ?? (await createSupabaseServerClient())
-  const callColumns = params.withSurveyAnswers
-    ? `${CALL_HISTORY_COLUMNS}, dialer_survey_responses(${SURVEY_ANSWER_COLUMNS})`
-    : CALL_HISTORY_COLUMNS
   const programId = staff.programId
 
   const [attendanceResponse, assignmentResponse] = await Promise.all([
@@ -1940,7 +1987,7 @@ export async function loadManageContactHistory(params: {
       .order("created_at", { ascending: false }),
     supabase
       .from("dialer_assignments")
-      .select(`${CAMPAIGN_HISTORY_COLUMNS}, dialer_call_logs(${callColumns})`)
+      .select(`${CAMPAIGN_HISTORY_COLUMNS}, dialer_call_logs(${CALL_HISTORY_COLUMNS})`)
       .eq("program_id", programId)
       .eq("contact_id", contactId)
       .order("created_at", { ascending: false }),
@@ -1969,7 +2016,13 @@ export async function loadManageContactHistory(params: {
     }
   })
 
-  const campaigns = ((assignmentResponse.data ?? []) as unknown as CampaignHistoryRow[]).map((row) => ({
+  const assignments = (assignmentResponse.data ?? []) as unknown as CampaignHistoryRow[]
+  const answers = await loadSurveyAnswers(
+    programId,
+    params.withSurveyAnswers ? assignments.flatMap((row) => row.dialer_call_logs.map((log) => log.id)) : [],
+  )
+
+  const campaigns = assignments.map((row) => ({
     id: row.id,
     campaignId: row.campaign_id,
     campaignName: row.dialer_campaigns?.name ?? "Campaign",
@@ -1977,7 +2030,7 @@ export async function loadManageContactHistory(params: {
     assignmentStatus: row.status,
     startDate: row.dialer_campaigns?.created_at ?? null,
     callerName: row.dialer_callers?.display_name ?? null,
-    events: toCampaignEvents(row),
+    events: toCampaignEvents(row, answers),
   }))
 
   return { attendance, campaigns }

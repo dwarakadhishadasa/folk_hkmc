@@ -280,12 +280,14 @@ are unit-tested in `components/contacts/contact-record-sequence.test.ts`.
 
 How fast a record opens is held by two unit tests and one spec.
 `lib/contacts/record.test.ts` runs the gateway against a database with a faked
-clock: however many reads the record needs, it may wait for the database twice in
-a row, and a refused contact is still the `403`/`404` with none of its figures or
-files asked for. FOLK's Contacts grid also opens the record on the row it already
-holds (`seedRecords`), so `manage-contacts-list.spec.ts` holds the record read
-and asserts the fields are there without it. The rules for merging that row with
-the server's answer are in `components/contacts/contact-record-view.test.ts`: an
+clock: however many reads the record needs, it may wait for the database twice
+in a row, and a refused contact is still the `403`/`404` with none of its
+figures or files asked for. It counts the waits, not how heavy a read is: for
+that, see the nesting rule under Row-Level Security in `docs/architecture.md`.
+FOLK's Contacts grid also opens the record on the row it already holds
+(`seedRecords`), so `manage-contacts-list.spec.ts` holds the record read and
+asserts the fields are there without it. The rules for merging that row with the
+server's answer are in `components/contacts/contact-record-view.test.ts`: an
 edit made meanwhile survives, a refusal takes the row away, and an outage keeps
 the row and says what is missing. Every other surface, and Gita Life's grid,
 opens the record on its loading state.
@@ -410,7 +412,7 @@ refuses by it, so a change there moves both.
 
 | Source | Spec | Tests |
 |---|---|---|
-| `loadManageContactHistory` in `lib/supabase/manage.ts` | `lib/contacts/record.test.ts` (unit) | 3 |
+| `loadManageContactHistory` in `lib/supabase/manage.ts` | `lib/contacts/record.test.ts` (unit) | 4 |
 | `lib/dialer/called-people.ts`, the people in `lib/dialer/reports.ts` | the `.test.ts` beside each (unit) | 9 |
 | `components/campaign/assign-contacts-select.tsx`, `onRowOpen` in `components/grid/**` | `e2e/specs/campaign-assign-select.spec.ts` | 3 |
 | `getCampaignReport` in `lib/dialer/progress.ts`, `components/campaign/reports/report-people-card.tsx` | `e2e/specs/campaign-reports.spec.ts`, `campaign-reports-mobile.spec.ts`, `campaign-export.spec.ts` | 7 |
