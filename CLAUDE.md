@@ -10,7 +10,7 @@ rules, the commands, the testing policy and the project's known pitfalls.
 
 ### Issue tracker
 
-Issues and specs live as markdown files under `.scratch/`. See `docs/agents/issue-tracker.md`.
+Issues and specs live as GitHub issues in this repository (`gh` CLI); outside pull requests are not triaged. See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 
