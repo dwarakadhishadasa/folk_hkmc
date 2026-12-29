@@ -53,11 +53,11 @@ pnpm exec playwright install chromium
 to prove nothing was provisioned, and it throws rather than skipping when either
 is missing.
 
-`pnpm test:e2e` then runs `pnpm local:readiness` as its own gate and boots the folk
-app via Playwright's `webServer`, so you do not need to start `pnpm dev` yourself.
-(If the app is already running from `pnpm dev:local`, Playwright reuses it and
-skips the boot — the readiness gate still runs, because it is not inside
-`webServer`. Run `pnpm test:e2e` rather than `pnpm exec playwright test`, which
+`pnpm test:e2e` then runs `pnpm local:readiness` as its own gate, builds the folk
+app and serves it, so stop `pnpm dev` first. (If something already answers on the
+port, Playwright uses that and skips the build; a dev server works, but makes the
+suite several times slower. The readiness gate still runs, because it is not
+inside `webServer`. Run `pnpm test:e2e` rather than `pnpm exec playwright test`, which
 skips the gate.)
 
 It signs in through the real `/login` → Mailpit OTP → `verifyOtp` path once per
@@ -71,14 +71,8 @@ each `storageState` file on every run.
 
 ### `test.fail` rows, and what they are for
 
-`pnpm test:e2e` reported `86 passed` and exited 0 with **no `✘` in the output**
-at revision `464b4ed`. It now carries eleven more tests, from
-`e2e/specs/manage-contacts-list.spec.ts` — the device-detected contact list,
-whose spec replaced the older five-test contact-surface one — and the combined
-total has not been re-measured — so treat `86` as the last *observed* figure
-rather than the current one. It used to print two.
-
-Those two were `test.fail` rows in `e2e/specs/manage-contacts-edit.spec.ts`, for
+A green `pnpm test:e2e` prints **no `✘` in the output**. It used to print two:
+`test.fail` rows in `e2e/specs/manage-contacts-edit.spec.ts`, for
 matrix rows 1 and 4: the grid did not show an edited value optimistically,
 because `renderCellNode` in `components/grid/use-grid-keyboard.ts` always
 rendered TanStack's default cell renderer and so bypassed the override that
@@ -127,16 +121,28 @@ each, is `docs/architecture/testing.md` §4.
 | Spec | Covers |
 |---|---|
 | `e2e/specs/smoke.spec.ts` | sign-in, `storageState` reuse, dead session vs role gate, unknown email, gitignored artifacts |
-| `e2e/specs/mailpit-reader.spec.ts` | the OTP reader's polling, recipient keying and timeout diagnostics |
-| `e2e/specs/harness-guards.spec.ts` | the suite's own guards: local-only target, readiness gate, ignored artifacts, `components/grid/` token and viewport bans |
-| `e2e/specs/bulk-fixtures.spec.ts` | `pnpm seed:bulk-local`: volume, idempotence, batching, refusals |
 | `e2e/specs/manage-contacts-api.spec.ts` | the 200-item cap and per-item `contactId` isolation, over real HTTP |
 | `e2e/specs/manage-contacts-edit.spec.ts` | inline editing: happy path, persistence, 400 revert, empty field, dropped fetch |
 | `e2e/specs/manage-contacts-selection.spec.ts` | selection, the indeterminate header, select-all then filter, and an empty selection offering **no** bulk chrome at all |
 | `e2e/specs/manage-contacts-bulk.spec.ts` | bulk outcomes: all succeed, partial success, an unreported row, a malformed envelope |
 | `e2e/specs/manage-contacts-filter.spec.ts` | the per-column location filter, sort-after-edit, the empty scope |
 | `e2e/specs/grid-toolbar.spec.ts` | the toolbar: the band order, *Hide fields* and CAP-18's default field set, the `hide=` encoding, the global Sort entry point, the contextual selection band |
-| `e2e/specs/suite-determinism.spec.ts` | the suite's own determinism: no sleeps, per-run regeneration, order independence, spec registration, and that a broken spec turns the gate red |
+
+The suite's own guards — local-only target, readiness gate, one worker, no fixed
+waits, theme tokens — are unit tests: `tests/source-guards.test.ts`,
+`tests/suite-determinism.test.ts` and `tests/mailpit-reader.test.ts`.
+
+### Does it need a browser?
+
+Playwright is the slow layer, so a test belongs there only when it needs a page, a
+session or a row. A rule that is a function of its arguments (an operator, a
+parser, a URL key) is a unit test next to its source. Before adding a browser
+test, look for the one that already opens that surface: a second test should make
+a different claim, not repeat the first on another column or field type.
+
+Import `test` and `expect` from `../fixtures/test`, not from `@playwright/test`.
+That one waits, after opening a page, until React has attached to it. Without it a
+click can land before anything is listening.
 
 ### Proving the suite is a gate
 
@@ -153,9 +159,7 @@ passes on a fresh stack is not deterministic, and every later run inherits the
 doubt. The recorded result in this file and in `docs/development-guide.md` comes
 from running it — a count no run produced is a claim, not a record.
 
-Most of the underlying checks run every time as ordinary tests in
-`e2e/specs/suite-determinism.spec.ts`; the double-run itself cannot, since a spec
-cannot re-run the suite it is inside of.
+The rules behind it run with the unit tests, in `tests/source-guards.test.ts`.
 
 To claim a matrix row is Covered, follow
 [`docs/claiming-a-matrix-row.md`](docs/claiming-a-matrix-row.md) — which layer to

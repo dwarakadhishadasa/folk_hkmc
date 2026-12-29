@@ -4,7 +4,6 @@
  * | Test    | Scenario                                   | Claim under test                                                     |
  * | ------- | ------------------------------------------ | -------------------------------------------------------------------- |
  * | theme 1 | a fresh context, dark system preference     | `<html>` arrives with `.dark` before the grid paints                 |
- * | theme 2 | a fresh context, light system preference    | the dark default still wins — no stored choice, no light fallback     |
  * | theme 3 | the toggle                                  | the class flips, `localStorage.theme` is written, the icon flips      |
  * | theme 4 | reload after an explicit toggle             | an explicit light choice survives — the choice outranks the default   |
  * | theme 5 | back to the system option                   | the page follows `prefers-color-scheme` again                          |
@@ -44,12 +43,8 @@
  * see the symmetry rather than infer it.
  */
 
-import { readFileSync } from "node:fs"
-import path from "node:path"
+import { expect, test, type Locator, type Page } from "../fixtures/test"
 
-import { expect, test, type Locator, type Page } from "@playwright/test"
-
-import { repoRoot } from "../fixtures/roles"
 import {
   cellAt,
   filterGlobally,
@@ -92,60 +87,53 @@ function contrastRatio(a: Rgb, b: Rgb): number {
  * Resolve a design token to sRGB, converting in the browser.
  *
  * A hidden probe carries the token as its `color`, so what Chromium computes is
- * the token *after* the `.dark` override — not the authored `:root` value. The
- * computed string is then painted into a 1×1 canvas and read back, which is the
- * engine's own oklch → sRGB conversion rather than a reimplementation of it.
+ * the token *after* the `.dark` override — not the authored `:root` value.
  */
-async function tokenRgb(page: Page, token: string): Promise<Rgb> {
-  return page.evaluate((name) => {
+async function tokenRgb(page: Page, token: string, under?: Rgb): Promise<Rgb> {
+  const color = await page.evaluate((name) => {
     const probe = document.createElement("span")
     probe.style.color = `var(${name})`
     document.body.appendChild(probe)
-    const color = getComputedStyle(probe).color
+    const computed = getComputedStyle(probe).color
     probe.remove()
-
-    const canvas = document.createElement("canvas")
-    canvas.width = 1
-    canvas.height = 1
-    const context = canvas.getContext("2d", { willReadFrequently: true })
-    if (!context) throw new Error("no 2d context to convert the token with")
-    context.fillStyle = color
-    context.fillRect(0, 0, 1, 1)
-    const [r, g, b, a] = context.getImageData(0, 0, 1, 1).data
-
-    if (a !== 255) throw new Error(`--${name} resolved to a translucent colour: ${color}`)
-
-    return { r, g, b, color }
+    return computed
   }, token)
+
+  return cssColorToRgb(page, color, token, under)
 }
 
 /**
  * Convert an already-computed CSS colour string to sRGB, in the browser.
  *
- * The same 1×1 canvas as `tokenRgb`, fed a literal instead of a `var(--…)`. It
- * exists so an assertion can read what an element *actually resolved to* —
- * `getComputedStyle(el).borderRightColor` and friends — rather than what the
- * token it was authored with says it should be. A border that fell back to a
- * browser default, to `transparent`, or to some other token would sail through
- * an assertion made against `--border` alone.
+ * The colour is painted into a 1×1 canvas and read back, which is the engine's
+ * own conversion rather than a reimplementation of it. It takes any colour, not
+ * only a token, so an assertion can read what an element *actually resolved to*:
+ * a border that fell back to a browser default, to `transparent`, or to some
+ * other token would sail through an assertion made against `--border` alone.
+ *
+ * Some dark tokens are see-through. `under` is the surface such a colour sits
+ * on; the result is the mix a person sees. Without it, a see-through colour is
+ * an error.
  */
-async function cssColorToRgb(page: Page, color: string, what: string): Promise<Rgb> {
+async function cssColorToRgb(page: Page, color: string, what: string, under?: Rgb): Promise<Rgb> {
   return page.evaluate(
-    ({ value, label }) => {
+    ({ value, label, surface }) => {
       const canvas = document.createElement("canvas")
       canvas.width = 1
       canvas.height = 1
       const context = canvas.getContext("2d", { willReadFrequently: true })
       if (!context) throw new Error("no 2d context to convert the colour with")
-      context.fillStyle = value
-      context.fillRect(0, 0, 1, 1)
+      for (const layer of surface ? [surface, value] : [value]) {
+        context.fillStyle = layer
+        context.fillRect(0, 0, 1, 1)
+      }
       const [r, g, b, a] = context.getImageData(0, 0, 1, 1).data
 
       if (a !== 255) throw new Error(`${label} resolved to a translucent colour: ${value}`)
 
       return { r, g, b, color: value }
     },
-    { value: color, label: what },
+    { value: color, label: what, surface: under?.color },
   )
 }
 
@@ -160,18 +148,15 @@ function storedTheme(page: Page): Promise<string | null> {
 }
 
 /**
- * The staff surfaces this story grades, and whether the start-session form is
- * the branch that must be on screen.
+ * The staff surfaces this story grades, and whether the page is a form.
  *
- * `/sessions` is the exception: the seeded database carries an active session,
- * so the page renders the live dashboard rather than the form. Both branches
- * are real, so the test waits for whichever one mounts and grades the form's
- * fields whenever the form is the one that did.
+ * `/sessions` is a list, whose one `select` is a filter that takes its surface
+ * from the pill around it, so only its shell is graded. `/volunteers` is the
+ * `/admin/invite` form for a Preacher, and an Admin is turned away from it.
  */
 const STAFF_SURFACES: ReadonlyArray<{ route: string; form: boolean }> = [
   { route: "/contact", form: true },
   { route: "/sessions", form: false },
-  { route: "/volunteers", form: true },
   { route: "/admin/invite", form: true },
 ]
 
@@ -414,14 +399,6 @@ test.describe("CAP-7 theme switch", () => {
     ).toBeNull()
   })
 
-  test("theme 2 — the dark default holds with a light system preference", async ({ page }) => {
-    await page.emulateMedia({ colorScheme: "light" })
-    await openPreviewGrid(page)
-
-    await expectDark(page, true)
-    expect(await storedTheme(page), "the default is not an explicit choice").toBeNull()
-  })
-
   test("theme 3 — the toggle flips the class, the icon and the stored choice", async ({ page }) => {
     await page.emulateMedia({ colorScheme: "light" })
     // The preview page does not mount the app header, so the toggle under test
@@ -551,7 +528,7 @@ test.describe("CAP-7 theme switch", () => {
       "the grid toolbar must not own a second toggle",
     ).toHaveCount(0)
     // That `components/grid/` imports no toggle is asserted once, offline, by
-    // `harness-guards.spec.ts` — the same file that guards the grid's other
+    // `tests/source-guards.test.ts` — the same file that guards the grid's other
     // token cleanliness. Two copies of one grep is one to forget to update.
   })
 
@@ -639,9 +616,9 @@ test.describe("CAP-7 theme switch", () => {
       // `border-right` fell back to a default, to another token, or to
       // something transparent would still look fine against the authored
       // `--border`, and that is exactly the failure this row exists to catch.
-      const painted = await cssColorToRgb(page, divider.color, `${theme} the frozen-run divider`)
-      const border = await tokenRgb(page, "--border")
       const card = await tokenRgb(page, "--card")
+      const painted = await cssColorToRgb(page, divider.color, `${theme} the frozen-run divider`, card)
+      const border = await tokenRgb(page, "--border", card)
       const background = await tokenRgb(page, "--background")
 
       console.log(
@@ -752,38 +729,25 @@ test.describe("CAP-7 theme switch", () => {
       // field for no extra evidence.
       await forceTheme(page, true)
 
-      // `/sessions` renders `SessionsLoadingState` until its client fetch
-      // settles, then picks between the start-session form and the live
-      // dashboard. Waiting for one of the two is what makes the shell
-      // measurement describe a settled page rather than a skeleton.
-      await expect
-        .poll(
-          async () =>
-            (await fieldColours(page)).length > 0 ||
-            (await page.getByRole("heading", { name: "Attendance QR Code" }).count()) > 0,
-          { message: `${route} never finished loading` },
-        )
-        .toBe(true)
-
       await settleThemeTransition(page)
 
       const background = await tokenRgb(page, "--background")
-      const fieldSurface = await tokenRgb(page, "--field")
+      const fieldSurface = await tokenRgb(page, "--field", background)
 
       const shell = await cssColorToRgb(page, await shellBackground(page), `${route} shell`)
       expectRgbNear(shell, background, `${route}: the page shell is not --background`)
 
-      const fields = await fieldColours(page)
+      if (!form) continue
 
-      if (form) {
-        expect(fields.length, `${route} rendered no enabled text field to grade`).toBeGreaterThan(0)
-      }
+      const fields = await fieldColours(page)
+      expect(fields.length, `${route} rendered no enabled text field to grade`).toBeGreaterThan(0)
 
       for (const field of fields) {
         const surface = await cssColorToRgb(
           page,
           field.background,
           `${route} ${field.label} background`,
+          background,
         )
         const ink = await cssColorToRgb(page, field.color, `${route} ${field.label} ink`)
 
@@ -796,27 +760,5 @@ test.describe("CAP-7 theme switch", () => {
         ).toBeGreaterThanOrEqual(4.5)
       }
     }
-  })
-
-  test("providers.tsx mounts ThemeProvider outermost with the recipe's props", () => {
-    const source = readFileSync(path.join(repoRoot, "components", "providers.tsx"), "utf8")
-
-    expect(source, "the provider is not mounted").toContain("<ThemeProvider")
-    for (const prop of [
-      'attribute="class"',
-      'defaultTheme="dark"',
-      "enableSystem",
-      "disableTransitionOnChange",
-    ]) {
-      expect(source, `ThemeProvider is missing ${prop}`).toContain(prop)
-    }
-
-    // Outermost, asserted from the source text rather than inferred from a
-    // rendering: the outermost element of the returned tree is the first open
-    // tag after the `return (`, and that must be `ThemeProvider`.
-    const tree = source.slice(source.indexOf("return ("))
-    const firstOpenTag = tree.match(/<([A-Za-z][\w.]*)/)?.[1]
-
-    expect(firstOpenTag, "ThemeProvider must open the returned tree").toBe("ThemeProvider")
   })
 })

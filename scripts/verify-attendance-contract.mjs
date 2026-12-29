@@ -118,6 +118,8 @@ if (!["folk", "gita-life"].includes(PROGRAM)) {
 }
 
 const TAG = "preview-fixture-"
+// The addresses `seed-preview-fixtures.mjs` gives its staff. They carry no tag.
+const STAFF_EMAIL_PATTERN = "%.fixture.test"
 const SEED_FILE = path.join(repoRoot, ".env.preview-seed.local")
 
 function requireEnv(name, purpose) {
@@ -304,7 +306,7 @@ async function loadFixtures() {
   if (!outOfScope) fail(`No out-of-scope fixture contact for ${PROGRAM}. Run scripts/seed-preview-fixtures.mjs first.`)
 
   const users = await unwrap(
-    db.from("users").select("id,auth_user_id,email,role,status,assigned_preacher_id,location_ids").eq("program_id", PROGRAM).like("email", `${TAG}%`),
+    db.from("users").select("id,auth_user_id,email,role,status,assigned_preacher_id,location_ids").eq("program_id", PROGRAM).like("email", STAFF_EMAIL_PATTERN),
     `reading ${PROGRAM} fixture staff`,
   )
   if (!users?.some((user) => user.role === "Preacher")) {

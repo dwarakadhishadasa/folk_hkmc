@@ -458,8 +458,7 @@ function phoneFor(program, index) {
  * Who recorded this contact, on a 70 / 25 / 5 split across the Preacher, the
  * Admin and nobody.
  *
- * Derived from the index rather than random, so a re-run is byte-identical — the
- * property `bulk-fixtures.spec.ts` asserts for the whole tagged set.
+ * Derived from the index rather than random, so a re-run is byte-identical.
  */
 function collectorFor(index, preacherId, adminId) {
   const bucket = index % 20
@@ -880,10 +879,8 @@ async function generateProgram(program, options) {
   const adminId = staff[ADMIN].id
 
   // --- locations ------------------------------------------------------------
-  // Real Chennai locations behind the fixture tag. `bulk-fixtures.spec.ts` finds
-  // these by the prefix and `listBulkLocations` in `e2e/fixtures/bulk-contacts.ts`
-  // selects on it, so the tag must stay the first token — the *name* is what
-  // changes, and it is what the grid's `linked` renderer puts on screen.
+  // Real Chennai locations, found again by name: the pool shares none with the
+  // preview seeder's two.
   const bulkLocations = []
   let locationsCreated = 0
   for (let n = 1; n <= options.locations; n += 1) {
@@ -898,12 +895,10 @@ async function generateProgram(program, options) {
   // --- the Preacher's scope -------------------------------------------------
   // Three or four locations, deliberately a SUBSET of the generated ones. The
   // Preacher previously received every generated location, because a contact
-  // outside a Preacher's scope renders its location as an unresolved marker and
-  // `bulk-fixtures.spec.ts` had no case for it.
+  // outside a Preacher's scope renders its location as an unresolved marker.
   //
   // That is a scope decision with teeth: it changes which rows a Preacher session
-  // can read at all, so `bulk-fixtures.spec.ts:345` is rewritten rather than
-  // deleted — see that spec's own header for what it now claims.
+  // can read at all.
   const widened = await widenPreacherLocations(
     preacher,
     locationsForPreacher(bulkLocations.map((row) => row.id), PROGRAM_INDEX[program] ?? 0),

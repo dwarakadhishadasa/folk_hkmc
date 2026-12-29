@@ -1,12 +1,15 @@
-import { test, expect, request as playwrightRequest } from "@playwright/test"
+import { test, expect, request as playwrightRequest } from "../fixtures/test"
 import { spawnSync } from "node:child_process"
 import { mkdirSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
+import { campaignEndDate } from "../fixtures/calendar-dates"
 import { createDisposableCampaign, deleteDisposableCampaign } from "../fixtures/dialer-campaign"
 import {
   createCallerAssignment,
   ensureActiveCaller,
   firstContactId,
+  fixtureStaffId,
+  giveCampaignToPreacher,
   type AssignmentFixture,
   type CallerFixture,
 } from "../fixtures/dialer-caller"
@@ -297,6 +300,7 @@ test.beforeAll(async () => {
 
   try {
     progressCampaignId = await createDisposableCampaign(adminRequest, "campaign progress")
+    await giveCampaignToPreacher(progressCampaignId, await fixtureStaffId(fixtureEmail("preacher")))
   } finally {
     await adminRequest.dispose()
   }
@@ -400,7 +404,7 @@ sweepRoute({
   method: "PATCH",
   kind: "admin",
   ownerStatuses: [404],
-  body: { name: "Sweep campaign", campaignDate: "2026-11-14" },
+  body: { name: "Sweep campaign", campaignDate: campaignEndDate() },
 })
 
 sweepRoute({
@@ -779,7 +783,7 @@ test.describe("Campaign list envelope", () => {
 test.describe("Campaign transition body: an action outside start|complete|cancel", () => {
   test("is a 400 invalid_campaign_action, mapped from the service", async ({ request }) => {
     const response = await request.post(
-      `${BASE_URL}/api/dialer/admin/campaigns/${ABSENT_CAMPAIGN_ID}/transition`,
+      `${BASE_URL}/api/dialer/admin/campaigns/${progressCampaignId}/transition`,
       { data: { action: "pause" } },
     )
 

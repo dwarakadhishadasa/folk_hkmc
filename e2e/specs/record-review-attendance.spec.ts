@@ -22,7 +22,7 @@
  * for the same fields would be the thing the grid pattern exists to prevent.
  */
 
-import { expect, test, type Locator, type Page } from "@playwright/test"
+import { expect, test, type Locator, type Page } from "../fixtures/test"
 
 import { listProgramContacts, listProgramLocations } from "../fixtures/bulk-contacts"
 

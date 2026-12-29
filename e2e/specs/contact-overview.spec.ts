@@ -11,7 +11,7 @@
  * is the only difference between this and an Admin's view.
  */
 
-import { expect, test, type Page } from "@playwright/test"
+import { expect, test, type Page } from "../fixtures/test"
 
 import { storageStatePath } from "../fixtures/roles"
 import { gridRoot, inScopeCounts } from "../fixtures/manage-grid"

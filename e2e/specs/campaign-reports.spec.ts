@@ -12,7 +12,7 @@
  * labelled and scoped.
  */
 
-import { expect, test, request as playwrightRequest, type Page } from "@playwright/test"
+import { expect, test, request as playwrightRequest, type Page } from "../fixtures/test"
 
 import { createDisposableCampaign, deleteDisposableCampaign } from "../fixtures/dialer-campaign"
 import { buildReportFixture, type ReportFixture } from "../fixtures/dialer-reports"
@@ -117,7 +117,7 @@ test("People called narrows by status, and a click anywhere in a row opens the p
   await expect(people).toHaveCount(1)
 })
 
-test("a Preacher sees only their own contacts, even though the campaign row is visible", async ({ browser }) => {
+test("a Preacher sees only their own contacts in a campaign that has others too", async ({ browser }) => {
   const context = await browser.newContext({ storageState: storageStatePath("preacher") })
   const page = await context.newPage()
 

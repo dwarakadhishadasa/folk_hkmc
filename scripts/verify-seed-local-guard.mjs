@@ -44,6 +44,7 @@ import { countFromContentRange, parseArgs } from "./verify-local-stack-readiness
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 const SEEDER = path.join(repoRoot, "scripts", "seed-preview-fixtures.mjs")
+const BULK_GENERATOR = path.join(repoRoot, "scripts", "bulk-contact-fixtures.mjs")
 const WRAPPER = path.join(repoRoot, "scripts", "seed-local-fixtures.mjs")
 
 // `.invalid` is reserved by RFC 6761 and never resolves, so a downstream
@@ -325,6 +326,26 @@ const envOutput = outputOf(envOverride)
 check("override run does NOT print the refusal", !envOutput.includes(REFUSAL_MARKER), "the guard was not skipped")
 check("override run fails downstream on the network", envOverride.status !== 0 && failedDownstream(envOutput), `exit ${envOverride.status}`)
 
+// The bulk generator writes hundreds of contacts and also wipes them, so it gets
+// the same three cases. Its banner prints just past the guard, which makes the
+// banner's absence the proof that a refused run touched nothing.
+section("Bulk generator: refuses a non-local target")
+const BULK_BANNER = "Bulk contact fixtures for"
+for (const [label, env] of [
+  ["both variables non-local", baseEnv],
+  ["only SUPABASE_URL non-local", { ...baseEnv, NEXT_PUBLIC_SUPABASE_URL: LOCAL_URL }],
+]) {
+  const bulk = run(process.execPath, [BULK_GENERATOR], { env })
+  const bulkOutput = outputOf(bulk)
+  check(`${label}: exits 1`, bulk.status === 1, `exit ${bulk.status}`)
+  check(`${label}: prints the refusal and the host`, bulkOutput.includes(REFUSAL_MARKER) && bulkOutput.includes("not-a-local-stack.invalid"))
+  check(`${label}: never reaches the database`, !bulkOutput.includes(BULK_BANNER))
+}
+const bulkOverride = run(process.execPath, [BULK_GENERATOR, "--allow-non-local"], { env: baseEnv })
+const bulkOverrideOutput = outputOf(bulkOverride)
+check("--allow-non-local gets past the guard", !bulkOverrideOutput.includes(REFUSAL_MARKER) && bulkOverrideOutput.includes(BULK_BANNER))
+check("the override run fails downstream on the network", bulkOverride.status !== 0 && failedDownstream(bulkOverrideOutput), `exit ${bulkOverride.status}`)
+
 // ===========================================================================
 // 10. Wrapper failure path and exit-code forwarding
 // ===========================================================================
@@ -350,7 +371,12 @@ writeFileSync(
   { mode: 0o755 },
 )
 chmodSync(stubPnpm, 0o755)
-const forwarded = run(process.execPath, [WRAPPER], { env: { ...process.env, PATH: `${stubDir}:${process.env.PATH ?? ""}` } })
+// Windows finds `pnpm.cmd`, not the shell script above.
+writeFileSync(
+  path.join(stubDir, "pnpm.cmd"),
+  `@echo off\r\nif not "%1"=="dlx" exit /b 127\r\necho API_URL="${FAKE_HOST_URL}"\r\necho SERVICE_ROLE_KEY="stub-key"\r\n`,
+)
+const forwarded = run(process.execPath, [WRAPPER], { env: { ...process.env, PATH: `${stubDir}${path.delimiter}${process.env.PATH ?? ""}` } })
 const forwardedOutput = outputOf(forwarded)
 check("wrapper forwards the child's non-zero exit", forwarded.status === 1, `exit ${forwarded.status}`)
 check("the forwarded failure is the seeder's refusal", forwardedOutput.includes(REFUSAL_MARKER))

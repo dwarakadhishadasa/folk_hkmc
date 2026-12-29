@@ -12,7 +12,7 @@
  * leaves it for the next run — and for the operator using the app.
  */
 
-import { expect, test, type Page } from "@playwright/test"
+import { expect, test, type Page } from "../fixtures/test"
 
 import {
   findInViewControl,
@@ -273,10 +273,25 @@ test.describe("contacts saved views", () => {
     await expect(page).toHaveURL(/sort=phone%3Aasc|sort=phone:asc/)
 
     // Leave inside the autosave window: the view being left still owes a write.
-    await switchTo(page, b)
-    await switchTo(page, a)
+    // It is held until the end, so coming back cannot lean on the server's answer.
+    let release = () => {}
+    const held = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    await page.route("**/api/manage/views/*", async (route) => {
+      if (route.request().method() === "PATCH") await held
+      await route.continue()
+    })
 
-    await expect(page).toHaveURL(/sort=phone%3Aasc|sort=phone:asc/)
+    try {
+      await switchTo(page, b)
+      await switchTo(page, a)
+
+      await expect(page).toHaveURL(/sort=phone%3Aasc|sort=phone:asc/)
+    } finally {
+      release()
+      await page.unrouteAll({ behavior: "wait" })
+    }
   })
 
   test("a personal view is invisible to other users, a collaborative one is shared", async ({
@@ -314,10 +329,13 @@ test.describe("contacts saved views", () => {
     const name = uniqueViewName("Follow")
 
     await openContactsGrid(page)
-    await createView(page, name)
 
-    // The preference write is fire-and-forget; give it a moment to land.
-    await page.waitForTimeout(1200)
+    // The page does not wait for the preference write, so the test does.
+    const remembered = page.waitForResponse(
+      (response) => /\/views\/[^/]+\/use$/.test(new URL(response.url()).pathname) && response.ok(),
+    )
+    await createView(page, name)
+    await remembered
 
     const otherContext = await browser.newContext({ storageState: storageStatePath("preacher") })
     const otherPage = await otherContext.newPage()

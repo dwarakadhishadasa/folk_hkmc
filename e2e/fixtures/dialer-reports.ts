@@ -22,6 +22,7 @@ import {
   createCallerAssignment,
   ensureActiveCaller,
   fixtureStaffId,
+  giveCampaignToPreacher,
   serviceRoleClient,
   type AssignmentFixture,
   type CallerFixture,
@@ -139,6 +140,7 @@ export async function buildReportFixture(
     expect(started.status(), `starting the reports fixture campaign: ${await started.text()}`).toBe(200)
 
     const preacherUserId = await fixtureStaffId(fixtureEmail("preacher"))
+    await giveCampaignToPreacher(campaignId, preacherUserId)
     const adminCaller = await ensureActiveCaller(fixtureEmail("admin"))
     const preacherCaller = await ensureActiveCaller(fixtureEmail("preacher"))
     callers.push(adminCaller, preacherCaller)

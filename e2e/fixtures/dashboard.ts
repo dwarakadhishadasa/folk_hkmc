@@ -13,14 +13,14 @@
  * removes attendance before its sessions because the FK has no cascade.
  */
 
-import type { APIRequestContext } from "@playwright/test"
+import { request as playwrightRequest } from "@playwright/test"
 import type { SupabaseClient } from "@supabase/supabase-js"
 
 import { isLocalSupabaseUrl } from "../../scripts/local-supabase-target.mjs"
 import { readEnvValue } from "./auth-users"
 import { createDisposableCampaign, deleteDisposableCampaign } from "./dialer-campaign"
 import { ensureActiveCaller, serviceRoleClient, type CallerFixture } from "./dialer-caller"
-import { e2eProgramId, fixtureEmail } from "./roles"
+import { e2eProgramId, fixtureEmail, storageStatePath } from "./roles"
 import {
   addDays,
   programDateToday,
@@ -255,7 +255,13 @@ async function activateCampaign(client: SupabaseClient, campaignId: string): Pro
   }
 }
 
-export async function buildDashboardFixture(request: APIRequestContext): Promise<DashboardFixture> {
+/**
+ * Its campaigns are created as the Preacher whoever the running test is, so they
+ * sit in the Preacher's patch and both the Preacher and an Admin see them. A
+ * spec's own `request` signs in as the role of the test that happens to run
+ * first, and a Volunteer may not create a campaign.
+ */
+export async function buildDashboardFixture(): Promise<DashboardFixture> {
   const tag = Date.now().toString(36)
   const client = serviceRoleClient()
   const program = e2eProgramId()
@@ -276,6 +282,10 @@ export async function buildDashboardFixture(request: APIRequestContext): Promise
     contactIds: [] as string[],
   }
   let caller: CallerFixture | null = null
+  const preacherRequest = await playwrightRequest.newContext({
+    baseURL: process.env.E2E_BASE_URL ?? "http://127.0.0.1:3000",
+    storageState: storageStatePath("preacher"),
+  })
 
   const cleanup = async () => {
     // Attendance first: it references both a session and a contact with no
@@ -310,7 +320,7 @@ export async function buildDashboardFixture(request: APIRequestContext): Promise
     caller = await ensureActiveCaller(fixtureEmail("preacher"))
 
     const campaignName = `ZDash ${tag} linked`
-    const campaignId = await createDisposableCampaign(request, `dashboard-linked-${tag}`)
+    const campaignId = await createDisposableCampaign(preacherRequest, `dashboard-linked-${tag}`)
     created.campaignIds.push(campaignId)
     await activateCampaign(client, campaignId)
     // The route names the campaign with its own prefix; use the fixture's own
@@ -322,7 +332,7 @@ export async function buildDashboardFixture(request: APIRequestContext): Promise
       .eq("program_id", program)
 
     const unlinkedCampaignName = `ZDash ${tag} unlinked`
-    const unlinkedCampaignId = await createDisposableCampaign(request, `dashboard-unlinked-${tag}`)
+    const unlinkedCampaignId = await createDisposableCampaign(preacherRequest, `dashboard-unlinked-${tag}`)
     created.campaignIds.push(unlinkedCampaignId)
     await activateCampaign(client, unlinkedCampaignId)
     await client
@@ -510,6 +520,8 @@ export async function buildDashboardFixture(request: APIRequestContext): Promise
   } catch (error) {
     await cleanup().catch(() => undefined)
     throw error
+  } finally {
+    await preacherRequest.dispose()
   }
 }
 

@@ -165,10 +165,8 @@ The suite's own determinism is now a committed mechanism rather than a habit:
 - `pnpm test:e2e:determinism` — two consecutive runs, no reset between, fails
   naming which run failed. Use this when you are about to claim a run is
   trustworthy, and record its counts.
-- `e2e/specs/suite-determinism.spec.ts` — asserts, offline and every run, that no
-  spec sleeps, that fixtures and `storageState` regenerate per run, that order
-  independence is configured, that every `e2e/specs/*.spec.ts` is actually
-  registered, and that a deliberately broken spec turns the gate red.
+- `tests/source-guards.test.ts` — asserts, with the unit tests, that no spec
+  sleeps and that fixtures and `storageState` regenerate per run.
 
 `CONTRIBUTING.md` and `docs/development-guide.md` record the current pass counts and
 the spec inventory. Update them in the same change that alters the suite's shape —

@@ -8,15 +8,15 @@
  * Own-scope only, and the URL must reproduce the view.
  */
 
-import { expect, test } from "@playwright/test"
+import { expect, test } from "../fixtures/test"
 
 import { buildDashboardFixture, cleanupDashboardFixture, type DashboardFixture } from "../fixtures/dashboard"
 import { storageStatePath } from "../fixtures/roles"
 
 let fixture: DashboardFixture
 
-test.beforeAll(async ({ request }) => {
-  fixture = await buildDashboardFixture(request)
+test.beforeAll(async () => {
+  fixture = await buildDashboardFixture()
 })
 
 test.afterAll(async () => {

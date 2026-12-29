@@ -19,6 +19,7 @@
 
 import fs from "node:fs"
 import path from "node:path"
+import { pathToFileURL } from "node:url"
 import ts from "typescript"
 
 const rootDir = process.cwd()
@@ -69,7 +70,8 @@ function assertNotEqual(actual, expected, message) {
 }
 
 function read(relPath) {
-  return fs.readFileSync(path.join(rootDir, relPath), "utf8")
+  // A Windows checkout has CRLF endings; the checks below match on "\n".
+  return fs.readFileSync(path.join(rootDir, relPath), "utf8").replaceAll("\r\n", "\n")
 }
 
 function exists(relPath) {
@@ -99,9 +101,9 @@ function walk(relDir, acc = []) {
   for (const entry of fs.readdirSync(path.join(rootDir, relDir), { withFileTypes: true })) {
     if (entry.isDirectory()) {
       if (skippedDirs.has(entry.name)) continue
-      walk(path.join(relDir, entry.name), acc)
+      walk(path.posix.join(relDir, entry.name), acc)
     } else if (/\.(ts|tsx|js|jsx|mjs|cjs|json|sql)$/.test(entry.name)) {
-      acc.push(path.join(relDir, entry.name))
+      acc.push(path.posix.join(relDir, entry.name))
     }
   }
   return acc
@@ -200,17 +202,17 @@ const ACCOUNTED_FOR = {
 }
 
 function accountedAllowanceFor(file) {
-  if (file.startsWith(`supabase${path.sep}migrations${path.sep}`)) return [new RegExp(SVC, "i")]
+  if (file.startsWith(`supabase/migrations/`)) return [new RegExp(SVC, "i")]
   // Design-provenance comments in the grid, manage, campaign and record-review
   // surfaces, plus saved-views. The runtime gate above still forbids any service
   // URL, env read or import in these files; only comment lines are exempt from
   // the word-level check.
   if (
-    file.startsWith(`components${path.sep}manage${path.sep}`) ||
-    file.startsWith(`components${path.sep}grid${path.sep}`) ||
-    file.startsWith(`components${path.sep}campaign${path.sep}`) ||
-    file.startsWith(`components${path.sep}record-review${path.sep}`) ||
-    file === `lib${path.sep}supabase${path.sep}saved-views.ts`
+    file.startsWith(`components/manage/`) ||
+    file.startsWith(`components/grid/`) ||
+    file.startsWith(`components/campaign/`) ||
+    file.startsWith(`components/record-review/`) ||
+    file === `lib/supabase/saved-views.ts`
   ) {
     return [new RegExp(`^\\s*(\\*|//)`)]
   }
@@ -611,7 +613,7 @@ ${preludeWithoutStubs}
     },
   ]
 
-  return import(harnessPath).then((mod) => {
+  return import(pathToFileURL(harnessPath).href).then((mod) => {
     try {
       for (const app of Object.values(mod.apps)) {
         for (const expectation of expectations) {

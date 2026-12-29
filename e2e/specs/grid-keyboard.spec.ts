@@ -37,7 +37,7 @@
  * the surface it is read through is.
  */
 
-import { expect, test, type Page } from "@playwright/test"
+import { expect, test, type Page } from "../fixtures/test"
 
 import {
   cellAt,
@@ -295,6 +295,7 @@ test.describe("grid keyboard completion", () => {
 
     await openCellEditor(cellAt(page, 0, "owner"))
     await expect(cellEditor(page)).toBeFocused()
+    await page.keyboard.press("ControlOrMeta+a")
     await page.keyboard.type("Owner-Tabbed")
     await page.keyboard.press("Tab")
 

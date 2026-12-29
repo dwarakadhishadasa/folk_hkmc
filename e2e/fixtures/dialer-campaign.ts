@@ -15,6 +15,7 @@
 import { expect, type APIRequestContext } from "@playwright/test"
 import { isLocalSupabaseUrl } from "../../scripts/local-supabase-target.mjs"
 import { readEnvValue } from "./auth-users"
+import { campaignEndDate } from "./calendar-dates"
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -65,7 +66,7 @@ export async function createDisposableCampaign(request: APIRequestContext, label
     data: {
       name: `${RUN_PREFIX} ${label}`,
       description: "Created by the dialer route sweep; removed in the same run.",
-      campaignDate: "2026-11-14",
+      campaignDate: campaignEndDate(),
       gapDuration: 20,
       maxAttempts: 3,
     },

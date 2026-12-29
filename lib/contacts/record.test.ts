@@ -99,7 +99,6 @@ function callLog(id: string, calledAt: string, more: Record<string, unknown> = {
     status_group: "CONFIRMED",
     follow_up_notes: null,
     called_at: calledAt,
-    dialer_survey_responses: [],
     ...more,
   }
 }
@@ -273,8 +272,10 @@ describe("loadContactRecord", () => {
       },
     })
 
-    answerWithCampaign([
-      callLog("call-1", "2026-12-20T06:00:00+00:00", {
+    answerWithCampaign([callLog("call-1", "2026-12-20T06:00:00+00:00"), callLog("call-2", "2026-12-19T06:00:00+00:00")])
+    db.answers["service:dialer_call_logs"] = ok([
+      {
+        id: "call-1",
         dialer_survey_responses: [
           answer(3, ["Which day suits you?", "DATE"], { answer: "2026-12-26" }),
           answer(1, ["Coming by bus?", "RADIO"], { answer: "yes" }, [["yes", "Yes, by bus"], ["no", "No"]]),
@@ -282,13 +283,15 @@ describe("loadContactRecord", () => {
           answer(4, ["Anything else?", "TEXT"], { answer: "Vegetarian" }),
           answer(5, ["Skipped", "TEXT"], { answer: "" }),
         ],
-      }),
+      },
+      { id: "call-2", dialer_survey_responses: [] },
     ])
 
-    const { payload } = await openRecord()
+    const { payload, waitedMs } = await openRecord()
 
     expect(payload?.history.campaigns[0].events).toEqual([
       expect.objectContaining({
+        id: "call-1",
         answers: [
           { questionId: "question-1", question: "Coming by bus?", answer: "Yes, by bus" },
           { questionId: "question-2", question: "Which days?", answer: "Saturday, removed" },
@@ -296,7 +299,19 @@ describe("loadContactRecord", () => {
           { questionId: "question-4", question: "Anything else?", answer: "Vegetarian" },
         ],
       }),
+      expect.objectContaining({ id: "call-2", answers: [] }),
     ])
+    expect(waitedMs).toBe(2 * db.TRIP_MS)
+  })
+
+  it("asks for survey answers only when the reader was shown a call", async () => {
+    answerWithCampaign([])
+
+    const { payload } = await openRecord()
+
+    expect(payload?.history.campaigns).toHaveLength(1)
+    // The answers are read without the row rules, so only a call that came through them may be named.
+    expect(db.calls).not.toContain("service:dialer_call_logs")
   })
 
   it("refuses a contact outside the reader's scope, whatever else was read", async () => {
@@ -335,10 +350,11 @@ describe("loadContactRecord", () => {
   })
 
   it.each([
-    ["attendance", "Unable to read attendance."],
-    ["dialer_assignments", "Unable to read campaign history."],
-  ])("fails the record when its %s cannot be read, rather than showing none", async (table, message) => {
-    db.answers[`reader:${table}`] = failed
+    ["reader:attendance", "Unable to read attendance."],
+    ["reader:dialer_assignments", "Unable to read campaign history."],
+    ["service:dialer_call_logs", "Unable to read campaign history."],
+  ])("fails the record when %s cannot be read, rather than showing none", async (target, message) => {
+    db.answers[target] = failed
 
     const { payload, error } = await openRecord()
 

@@ -38,6 +38,16 @@ export const STATUS_COMMAND = ["dlx", "supabase@2.98.2", "status", "-o", "env"]
 export const STATUS_TIMEOUT_MS = 120000
 
 /**
+ * `spawnSync` for `pnpm`. On Windows `pnpm` is a `.cmd` file, which can only be
+ * started through a shell; without one the call fails with ENOENT. The arguments
+ * are joined into the command line, so pass only fixed strings.
+ */
+export function spawnPnpmSync(args, options) {
+  if (process.platform === "win32") return spawnSync(["pnpm", ...args].join(" "), { ...options, shell: true })
+  return spawnSync("pnpm", args, options)
+}
+
+/**
  * A `spawnSync` that was killed by `timeout` reports `status === null` and
  * `signal` set. Printing that as "exited null" would be a lie, so the case is
  * named for what it is.
@@ -58,7 +68,7 @@ function describeExit(result, timeoutMs) {
  * which one they hit.
  */
 export function readLocalSupabaseCredentials({ cwd = repoRoot, timeoutMs = STATUS_TIMEOUT_MS } = {}) {
-  const status = spawnSync("pnpm", STATUS_COMMAND, { cwd, encoding: "utf8", timeout: timeoutMs })
+  const status = spawnPnpmSync(STATUS_COMMAND, { cwd, encoding: "utf8", timeout: timeoutMs })
   if (status.error || status.status !== 0) {
     throw new Error(
       [

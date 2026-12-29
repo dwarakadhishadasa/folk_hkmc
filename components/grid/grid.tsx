@@ -2344,7 +2344,7 @@ export function Grid<TData extends RowData>({
    * viewport-height-capped inner scroller inside a page that also scrolls gives
    * a viewport-dependent frame, and the last column's right edge is exactly
    * where the horizontal scrollbar's thumb sits. The fraction is deliberately
-   * unrecoverable — `harness-guards.spec.ts` scans this directory as text and
+   * unrecoverable — `source-guards.test.ts` scans this directory as text and
    * bans the viewport unit outright, so it cannot be quietly reinstated here and
    * neither can a `calc` of one against a hardcoded offset. (That guard matches
    * the unit, so this comment deliberately spells neither, or it would fail its

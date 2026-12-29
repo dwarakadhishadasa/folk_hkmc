@@ -23,7 +23,7 @@
  * same note.
  */
 
-import { expect, test } from "@playwright/test"
+import { expect, test } from "../fixtures/test"
 
 import { inScopeContacts, outOfScopeContacts } from "../fixtures/bulk-contacts"
 import { readFavoriteFlags, restoreFavoriteFlags } from "../fixtures/manage-grid"

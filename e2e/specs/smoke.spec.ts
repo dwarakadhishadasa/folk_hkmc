@@ -16,7 +16,7 @@ import { spawnSync } from "node:child_process"
 import { existsSync } from "node:fs"
 import { rm } from "node:fs/promises"
 import path from "node:path"
-import { expect, test, type BrowserContext } from "@playwright/test"
+import { expect, test, type BrowserContext } from "../fixtures/test"
 import { listAuthUsersMatching } from "../fixtures/auth-users"
 import { writeDeadSessionStorageState } from "../fixtures/auth"
 import {
@@ -161,9 +161,10 @@ test.describe("anonymous", () => {
     await page.getByRole("button", { name: "Send Code" }).click()
 
     // The app's own message, not a timeout.
-    const error = page.locator(".text-red-700").first()
-    await expect(error).toBeVisible({ timeout: 20_000 })
-    await expect(error).toContainText(/not linked to an active staff account/i)
+    // Next's route announcer is a `role="alert"` too, hence the filter.
+    await expect(
+      page.getByRole("alert").filter({ hasText: /not linked to an active staff account/i }),
+    ).toBeVisible({ timeout: 20_000 })
 
     // Still on step 1 — no code field was ever offered.
     await expect(page.getByLabel("Email code")).toHaveCount(0)

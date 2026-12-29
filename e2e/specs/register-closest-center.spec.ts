@@ -11,7 +11,7 @@
  * worker is blocked because it would answer that request first.
  */
 
-import { expect, test, type Page } from "@playwright/test"
+import { expect, test, type Page } from "../fixtures/test"
 
 import { readFixtureLocations, sessionsFixtureClient } from "../fixtures/sessions"
 import { chooseCenter, closestCenter } from "./register-form-helpers"

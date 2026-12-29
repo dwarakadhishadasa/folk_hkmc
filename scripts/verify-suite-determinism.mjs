@@ -32,10 +32,9 @@
  *   --runs <n>         How many consecutive gated runs (default: 2, minimum 2 —
  *                      one run cannot demonstrate determinism).
  *   --gate <command>   Run something other than `pnpm test:e2e`. Exists only so
- *                      `e2e/specs/suite-determinism.spec.ts` can exercise this
- *                      script's own logic offline; a spec must not re-run the
- *                      suite it is inside of. Never used by `pnpm
- *                      test:e2e:determinism`.
+ *                      `tests/suite-determinism.test.ts` can exercise this
+ *                      script's own logic without a database. Never used by
+ *                      `pnpm test:e2e:determinism`.
  *   --timeout-ms <n>   Per-run ceiling (default: 1800000 — a full run is
  *                      minutes, and an unbounded wait would hang the gate that
  *                      story 2's `webServer` and every developer waits on).
@@ -44,6 +43,7 @@
 import { spawnSync } from "node:child_process"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
+import { spawnPnpmSync } from "./local-supabase-credentials.mjs"
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 
@@ -201,7 +201,9 @@ function runOnce(label, options) {
   console.log("")
   console.log(`── ${label}: ${[command, ...args].join(" ")}`)
 
-  const result = spawnSync(command, args, { cwd: repoRoot, encoding: "utf8", timeout: options.timeoutMs })
+  const spawnOptions = { cwd: repoRoot, encoding: "utf8", timeout: options.timeoutMs }
+  const result =
+    command === "pnpm" ? spawnPnpmSync(args, spawnOptions) : spawnSync(command, args, spawnOptions)
   const output = `${result.stdout ?? ""}${result.stderr ?? ""}`
   const summary = summarizeRun(output)
   const green = !result.error && result.status === 0

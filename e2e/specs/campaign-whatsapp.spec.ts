@@ -6,8 +6,9 @@
  * a phone does with the link after that is outside what a browser can show.
  */
 
-import { expect, test, type APIRequestContext, type Page } from "@playwright/test"
+import { expect, test, type APIRequestContext, type Page } from "../fixtures/test"
 
+import { calendarDay, monthDate } from "../fixtures/calendar-dates"
 import { messageFirstName } from "../../lib/dialer/whatsapp-message"
 import { storageStatePath } from "../fixtures/roles"
 import {
@@ -74,9 +75,6 @@ test.beforeEach(async ({ context }) => {
 })
 
 test("the message is written with the campaign and changed from its page", async ({ page }) => {
-  const endDate = new Date()
-  endDate.setMonth(endDate.getMonth() + 1, 15)
-
   await page.goto("/campaigns")
   await page.getByRole("button", { name: "New campaign" }).click()
 
@@ -84,7 +82,7 @@ test("the message is written with the campaign and changed from its page", async
   await form.getByLabel("Campaign name").fill(`e2e-whatsapp-${Date.now().toString(36)}`)
   await form.getByRole("button", { name: /End date/ }).click()
   await page.getByRole("button", { name: /next month/i }).click()
-  await page.locator(`button[data-day="${endDate.toLocaleDateString("en-US")}"]`).click()
+  await page.locator(`button[data-day="${calendarDay(monthDate(1, 15))}"]`).click()
 
   // The preview is what a contact would get, so a name shows as a name.
   await form.getByLabel("WhatsApp message").fill("Hare Krishna")
@@ -105,7 +103,7 @@ test("the message is written with the campaign and changed from its page", async
   await box.fill("See you on {date}")
   await editor.getByRole("button", { name: "Save message" }).click()
   await expect(editor.getByRole("alert")).toHaveText(
-    "{date} is not a name FOLK can fill in. Use the two buttons above.",
+    "{date} is not a name the app can fill in. Use the two buttons above.",
   )
 
   await box.fill("")

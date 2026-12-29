@@ -6,7 +6,7 @@
  * the existing form.
  */
 
-import { expect, test } from "@playwright/test"
+import { expect, test } from "../fixtures/test"
 
 import { storageStatePath } from "../fixtures/roles"
 import { openContactsGrid, gridRoot, inScopeCounts } from "../fixtures/manage-grid"

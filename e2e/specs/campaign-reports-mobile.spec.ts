@@ -11,7 +11,7 @@
  * layout is the other branch, not a second screen shipped to phones.
  */
 
-import { expect, test, request as playwrightRequest } from "@playwright/test"
+import { expect, test, request as playwrightRequest } from "../fixtures/test"
 
 import { buildReportFixture, type ReportFixture } from "../fixtures/dialer-reports"
 import { storageStatePath } from "../fixtures/roles"

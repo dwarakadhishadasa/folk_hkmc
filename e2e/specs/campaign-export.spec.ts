@@ -10,7 +10,7 @@
  * scoped by the same predicate as assignment, not merely by the campaign id.
  */
 
-import { expect, test, request as playwrightRequest } from "@playwright/test"
+import { expect, test, request as playwrightRequest } from "../fixtures/test"
 
 import { buildReportFixture, type ReportFixture } from "../fixtures/dialer-reports"
 import { storageStatePath } from "../fixtures/roles"

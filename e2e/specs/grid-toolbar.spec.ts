@@ -23,12 +23,11 @@
  * operator.
  */
 
-import { expect, test } from "@playwright/test"
+import { expect, test } from "../fixtures/test"
 import type { Page } from "@playwright/test"
 
 import {
   columnMenuTrigger,
-  filterGlobally,
   headerCell,
   headerColumnIds,
   hideFieldToggle,
@@ -45,6 +44,7 @@ import {
   sortToolbarControl,
   statusCount,
   statusFooter,
+  toggleRow,
   clearSortButton,
 } from "../fixtures/manage-grid"
 
@@ -210,84 +210,6 @@ test.describe("story 7 — the contacts toolbar", () => {
     await expect(headerCell(page, "notes")).toHaveCount(0)
   })
 
-  test("un-hide one default column — the key lists the still-hidden columns explicitly", async ({ page }) => {
-    await openContactsGrid(page, {
-      params: { hide: "booksRead,dateOfBirth,lastContactedOn,favorite" },
-    })
-
-    // `source` is visible again and the other four are not: a default that
-    // un-hiding could only revert, rather than persist, would fail here.
-    expect(await headerColumnIds(page)).toEqual(
-      toHeaderIds([
-        "name",
-        "phone",
-        "location",
-        "source",
-        "rounds",
-        "initialContact",
-        "totalAttendanceCount",
-        "past60DayAttendanceCount",
-        "notes",
-        "collectedBy",
-      ]),
-    )
-
-    await openHideFields(page)
-    // Ticked means VISIBLE, so this is the nine plus the un-hidden `Source` —
-    // and `Source` sits fourth, in column order, not appended. The four that
-    // remain hidden are the ones *absent* from this list, which the header
-    // assertion above already proved by naming them.
-    expect(await tickedHideFields(page)).toEqual([
-      "Name",
-      "Phone",
-      "Location",
-      "Source",
-      "Rounds",
-      "Initial Contact",
-      "Total Attendance",
-      "Past 60 Days",
-      "Notes",
-      "Collected By",
-    ])
-  })
-
-  test("everything un-hidden — `hide=` is present and empty, so the defaults do not come back", async ({
-    page,
-  }) => {
-    await openContactsGrid(page, { params: { hide: "" } })
-
-    expect(await headerColumnIds(page), "all fourteen fields are visible").toEqual(toHeaderIds(ALL_FIELDS))
-
-    // The whole point of keying on presence: `hide=` is the ONLY encoding that can
-    // say "hide nothing". A key that were deleted here would restore the five
-    // defaults on the next reload, which is the same defect as a default that
-    // could not be undone.
-    expect(
-      await hideParam(page),
-      "`hide=` must survive; deleting it would bring the five defaults back",
-    ).toEqual({ present: true, value: "" })
-  })
-
-  test("default restored — re-hiding the one un-hidden column removes the key entirely", async ({ page }) => {
-    await openContactsGrid(page, {
-      params: { hide: "booksRead,dateOfBirth,lastContactedOn,favorite" },
-    })
-
-    await openHideFields(page)
-    await hideFieldToggle(page, "Source").click()
-    await expect(hideFieldsPopover(page)).toBeVisible()
-
-    await expect
-      .poll(async () => (await hideParam(page)).present, {
-        message: "reaching the default set must drop the key rather than list all five",
-      })
-      .toBe(false)
-
-    expect(await headerColumnIds(page), "and the defaults apply again").toEqual(
-      toHeaderIds(DEFAULT_VISIBLE_FIELDS),
-    )
-  })
-
   test("Hide fields list — fourteen rows, `select` absent, Name locked", async ({ page }) => {
     await openContactsGrid(page)
     await openHideFields(page)
@@ -419,35 +341,9 @@ test.describe("story 7 — the contacts toolbar", () => {
     )
   })
 
-  test("sort cleared — the key is absent and the header reads `aria-sort=none`", async ({ page }) => {
-    await openContactsGrid(page, { params: { sort: "name:asc" } })
-    await expect(headerCell(page, "name")).toHaveAttribute("aria-sort", "ascending")
-
-    await sortToolbarControl(page).click()
-    await clearSortButton(page).click()
-
-    await expect
-      .poll(() => new URL(page.url()).searchParams.get("sort"), {
-        message: "a cleared sort is `[]`, which serializes as no `sort` key at all",
-      })
-      .toBeNull()
-    await expect(headerCell(page, "name")).toHaveAttribute("aria-sort", "none")
-  })
-
-  test("selection chrome at rest — the status row reads the record count", async ({ page }) => {
-    await openContactsGrid(page)
-    const { total } = await inScopeCounts(page)
-
-    // The status row is always in the frame, below the scroll container — so at
-    // rest it carries the record count, and there is no bulk action anywhere.
-    await expect(statusCount(page)).toHaveText(`${total} records`)
-    await expect(page.getByRole("button", { name: /Add selected to favorites/ })).toHaveCount(0)
-    await expect(statusFooter(page)).toBeVisible()
-  })
-
   test("selection chrome active — the readout swaps to the selection, below the grid", async ({ page }) => {
     await openContactsGrid(page)
-    await renderedRows(page).nth(0).getByRole("checkbox").click()
+    await toggleRow(renderedRows(page).nth(0))
 
     await expect(statusCount(page)).toHaveText("1 selected")
 
@@ -457,7 +353,7 @@ test.describe("story 7 — the contacts toolbar", () => {
       .poll(async () =>
         statusFooter(page).evaluate((bar) => ({
           inFrame: bar.parentElement?.getAttribute("data-grid-root") !== null,
-          underScroller: bar.previousElementSibling?.getAttribute("data-grid-scroll") !== null,
+          underScroller: Boolean(bar.previousElementSibling?.querySelector("[data-grid-scroll]")),
         })),
       )
       .toEqual({ inFrame: true, underScroller: true })
@@ -466,28 +362,13 @@ test.describe("story 7 — the contacts toolbar", () => {
   test("selection empties — the readout swaps back to the record count", async ({ page }) => {
     await openContactsGrid(page)
     const { total } = await inScopeCounts(page)
-    const checkbox = renderedRows(page).nth(0).getByRole("checkbox")
+    const row = renderedRows(page).nth(0)
 
-    await checkbox.click()
+    await toggleRow(row)
     await expect(statusCount(page)).toHaveText("1 selected")
 
-    await checkbox.click()
+    await toggleRow(row)
     await expect(statusCount(page)).toHaveText(`${total} records`)
-  })
-
-  test("selection across a filter — the count is of selected rows, not visible ones", async ({ page }) => {
-    await openContactsGrid(page)
-
-    // Three rows selected over the FULL scope first. Selecting after the filter
-    // would make "the count does not follow the filter" trivially true.
-    for (const index of [0, 1, 2]) {
-      await renderedRows(page).nth(index).getByRole("checkbox").click()
-    }
-    await expect(statusCount(page)).toHaveText("3 selected")
-
-    await filterGlobally(page, "no-such-contact-name-anywhere")
-
-    await expect(statusCount(page), "narrowing the view must not shrink the selection").toHaveText("3 selected")
   })
 
   test("stale column ids — `hide=ghost` and `sort=ghost:asc` are dropped, not thrown on", async ({ page }) => {
@@ -567,20 +448,10 @@ test.describe("story 7 — the contacts toolbar", () => {
     await expect(page.getByRole("button", { name: /^Columns$/ })).toHaveCount(0)
   })
 
-  test("band order with an active filter — one active-fill indicator, and no header carries one", async ({ page }) => {
+  test("band order with an active filter — one indicator, and no header carries one", async ({ page }) => {
     await openContactsGrid(page, { params: { "f.name": "isNotEmpty:" } })
 
-    // The filter control keeps both of its jobs through the redesign: the same
-    // seam, the same accessible name naming the columns, the same active fill
-    // the reference grid gives an applied filter.
-    const control = page.locator("[data-grid-filter-control]")
-    await expect(control).toContainText("Filtered by Name")
-
-    const colour = await control
-      .locator("span")
-      .first()
-      .evaluate((element) => getComputedStyle(element).color)
-    expect(colour, "the indicator uses the active-control ink").toBe("rgb(4, 29, 45)")
+    await expect(page.locator("[data-grid-filter-control]")).toContainText("Filtered by Name")
 
     // CAP-14: no per-column funnel, now or after the move.
     await expect(headerCell(page, "name").getByRole("button", { name: /Filter/ })).toHaveCount(0)

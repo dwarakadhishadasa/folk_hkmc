@@ -439,28 +439,26 @@ describe("loadCallerContactRecord", () => {
   })
 
   it("lists other callers' calls and notes, but not what the person answered in their surveys", async () => {
-    db.tables.dialer_assignments[1].dialer_call_logs = [
-      {
-        id: "earlier-call",
-        disposition_status: "MAY_COME",
-        status_group: "MAY_COME",
-        follow_up_notes: "After her exams",
-        called_at: "2026-12-15T09:10:00+00:00",
-        dialer_survey_responses: [
-          {
-            question_id: "question",
-            answer: "Yes",
-            answer_values: null,
-            dialer_survey_questions: {
-              question_title: "Coming by bus?",
-              question_type: "TEXT",
-              sort_order: 0,
-              dialer_survey_options: [],
-            },
+    const earlierCall = {
+      ...call("earlier-call", "2026-12-15T09:10:00+00:00"),
+      follow_up_notes: "After her exams",
+      dialer_survey_responses: [
+        {
+          question_id: "question",
+          answer: "Yes",
+          answer_values: null,
+          dialer_survey_questions: {
+            question_title: "Coming by bus?",
+            question_type: "TEXT",
+            sort_order: 0,
+            dialer_survey_options: [],
           },
-        ],
-      },
-    ]
+        },
+      ],
+    }
+    // Contact details reads the answers from the calls, not from the assignment.
+    db.tables.dialer_assignments[1].dialer_call_logs = [earlierCall]
+    db.tables.dialer_call_logs = [earlierCall]
 
     const { history } = await loadCallerContactRecord(staff, NOW_ASSIGNMENT)
 

@@ -79,7 +79,7 @@ function buildPreviewRows(count: number): GridPreviewRow[] {
       // One row in three is `site-missing`, which the `site` accessor resolves to
       // nothing, so the unresolved marker is on screen without a fixture planting
       // a dangling reference. The contacts table cannot be tested this way \u2014
-      // `bulk-fixtures.spec.ts` asserts every seeded location resolves.
+      // every seeded location resolves, and other specs rely on that.
       site: index % 3 === 0 ? "site-missing" : `site-${index % 2 === 0 ? "north" : "quarry-road"}`,
     })
   }

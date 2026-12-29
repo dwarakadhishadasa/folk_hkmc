@@ -10,7 +10,7 @@
  * behind leaves it for the next run and for the operator using the app.
  */
 
-import { expect, test, type Page } from "@playwright/test"
+import { expect, test, type Page } from "../fixtures/test"
 
 import { createDisposableCampaign, deleteDisposableCampaign } from "../fixtures/dialer-campaign"
 import { storageStatePath } from "../fixtures/roles"

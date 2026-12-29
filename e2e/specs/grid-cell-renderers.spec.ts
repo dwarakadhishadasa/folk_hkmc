@@ -17,9 +17,8 @@
  *
  * ## Why the preview harness carries the linked cases
  *
- * `bulk-fixtures.spec.ts:571` asserts that every seeded contact's `locationIds`
- * resolve to a real row. Planting a dangling id in `/manage` to prove a *display*
- * rule would break a live data invariant, so the preview harness supplies its own
+ * Every seeded contact's `locationIds` resolve to a real row. Planting a dangling
+ * id there to prove a *display* rule would break that for every other spec, so the preview harness supplies its own
  * `site` column: `SITE_NAMES` resolves two ids and omits `site-missing`, which one
  * row in three carries. The contacts table is still exercised — tests 8, 11 and 12
  * run against `/manage` — for the three things that need no dangling row: the
@@ -39,7 +38,7 @@
  * because it is structural; the rendering is for the recorded manual pass.
  */
 
-import { expect, test } from "@playwright/test"
+import { expect, test } from "../fixtures/test"
 
 import type { Page } from "@playwright/test"
 
@@ -213,7 +212,8 @@ test.describe("CAP-3 and CAP-4 — type-keyed cell renderers", () => {
   })
 
   test("type 8 — a custom-control column is untouched by both", async ({ page }) => {
-    await openContactsGrid(page)
+    // `favorite` is hidden by default; an empty `hide=` shows it.
+    await openContactsGrid(page, { params: { hide: "" } })
 
     // `favorite` supplies its own `cell` widget. Note this is NOT the
     // same case as the preview's `flagged`, which draws its checkbox from the

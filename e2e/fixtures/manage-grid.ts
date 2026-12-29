@@ -478,9 +478,10 @@ export function headerSelectAll(page: Page): Locator {
   return headerCell(page, "select").getByRole("checkbox")
 }
 
-/** A row's checkbox, addressed by the row's name so no id plumbing is needed. */
-export function rowCheckbox(page: Page, contactName: string): Locator {
-  return gridRoot(page).getByRole("checkbox", { name: `Select ${contactName}` })
+/** Tick or untick a row. Its checkbox takes the row number's place only while the row is hovered. */
+export async function toggleRow(row: Locator): Promise<void> {
+  await row.hover()
+  await row.getByRole("checkbox").click()
 }
 
 /**
@@ -527,11 +528,6 @@ export function statusCount(page: Page): Locator {
 /** One aggregate total in the status row, addressed by its column id. */
 export function statusAggregate(page: Page, columnId: string): Locator {
   return page.locator(`[data-manage-status-aggregate="${columnId}"]`)
-}
-
-/** The grid's contextual `+ Add record` control. Disabled, never hidden. */
-export function addRecordButton(page: Page): Locator {
-  return page.getByRole("button", { name: /Add record/ })
 }
 
 /** A row's delete control, addressed by row id. */

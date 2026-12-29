@@ -7,7 +7,7 @@
  * accident.
  */
 
-import { expect, test, type Page } from "@playwright/test"
+import { expect, test, type Page } from "../fixtures/test"
 
 import { buildDashboardFixture, cleanupDashboardFixture, type DashboardFixture } from "../fixtures/dashboard"
 import { serviceRoleClient } from "../fixtures/dialer-caller"
@@ -61,8 +61,8 @@ function candidateRows(page: Page) {
   return page.locator("[data-dashboard-candidate]")
 }
 
-test.beforeAll(async ({ request }) => {
-  fixture = await buildDashboardFixture(request)
+test.beforeAll(async () => {
+  fixture = await buildDashboardFixture()
   await createPageContacts()
 })
 

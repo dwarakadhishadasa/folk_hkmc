@@ -7,7 +7,7 @@
  * campaign are rejected as named 400s, not as a 500 or a silent null.
  */
 
-import { expect, test, type Page } from "@playwright/test"
+import { expect, test, type Page } from "../fixtures/test"
 
 import { createDisposableCampaign, deleteDisposableCampaign } from "../fixtures/dialer-campaign"
 import { buildDashboardFixture, cleanupDashboardFixture, type DashboardFixture } from "../fixtures/dashboard"
@@ -69,8 +69,8 @@ async function startSessionFromPopover(page: Page, name: string, campaignId: str
 test.describe("a session's campaign link", () => {
   test.use({ storageState: storageStatePath("preacher") })
 
-  test.beforeAll(async ({ request }) => {
-    fixture = await buildDashboardFixture(request)
+  test.beforeAll(async () => {
+    fixture = await buildDashboardFixture()
   })
 
   test.afterAll(async () => {

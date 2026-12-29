@@ -4,7 +4,7 @@
  * `scripts/bulk-contact-fixtures.mjs` (`pnpm seed:bulk-local`) writes the row
  * volume `matrix-coverage-map.md` says 16 of story 2's 19 rows need. This module
  * is how a spec *reads* those rows back: the shared shapes story 4's rows select
- * from, and the cleanup helper a spec uses on a row it created itself.
+ * from, and the helpers that create and clean up a row a spec owns itself.
  *
  * Credentials come from `readEnvValue` (process env first, then
  * `apps/folk/.env.local`) and the target is checked with the repo's own loopback
@@ -31,32 +31,6 @@ import { e2eProgramId, fixtureEmail, repoRoot } from "./roles"
 import { STAFF_EMAILS } from "../../scripts/fixture-reference-data.mjs"
 
 /**
- * The Chennai locations `bulk-contact-fixtures.mjs` owns.
- *
- * Duplicated from `scripts/fixture-reference-data.mjs` on purpose: this is the
- * fixture client the specs read through, and importing the generator's own pool
- * would let a spec and the thing it is checking agree with each other while
- * disagreeing with the database. `bulk-fixtures.spec.ts` asserts both against the
- * same list, so a change to one and not the other shows up as a failure rather
- * than as a silent pass.
- */
-export const BULK_LOCATION_NAMES = [
-  "Triplicane Temple",
-  "Mylapore Temple",
-  "Adyar Temple",
-  "Nanganallur Temple",
-  "Perungalathur Temple",
-  "Koyambedu Temple",
-  "Tambaram Temple",
-  "Chennai Central Temple",
-  "Washermanpet Temple",
-  "Royapettah Temple",
-] as const
-
-/** The two locations `seed-preview-fixtures.mjs` owns — the other slice of the pool. */
-export const PREVIEW_LOCATION_NAMES = ["T. Nagar Temple", "Velachery Temple"] as const
-
-/**
  * The value in `contacts.source` on every row `bulk-contact-fixtures.mjs` creates.
  *
  * ## Why this replaced a name prefix
@@ -71,43 +45,8 @@ export const PREVIEW_LOCATION_NAMES = ["T. Nagar Temple", "Velachery Temple"] as
  */
 export const BULK_TAG = "preview-fixture-bulk"
 
-/**
- * The `source` a **spec-created** row carries.
- *
- * Suffix-distinct from `BULK_TAG` on purpose: the cleanup helper deletes rows whose
- * `source` starts with `BULK_TAG`, which is how it keeps a spec from deleting a row
- * it does not own. If a spec-created row carried the bare marker, that check would
- * accept it and the guard would prove nothing — the helper would be deleting the
- * very rows it exists to refuse.
- */
-export const BULK_SPEC_SOURCE = `${BULK_TAG}-spec-created`
-
-/**
- * The preview seeder's contact-name prefix, which it still uses.
- *
- * Its two fixed contacts, two sessions and their attendance keep the tag: they are
- * addressed by name throughout the `manage-contacts` suite, and a rename there
- * would rewrite a dozen specs for two rows of fixture. The bulk set does not, and
- * the bulk set is the one an operator scrolls through.
- */
-export const SEEDER_TAG = "preview-fixture-"
-
-/**
- * The generator, as `pnpm seed:bulk-local` runs it.
- *
- * Exported so `global-setup.ts` and `bulk-fixtures.spec.ts` spawn the *same* path
- * this module documents. Two copies of an absolute path are two things to keep in
- * step, and a stale one would leave a spec asserting against a script the suite
- * never runs.
- */
+/** The generator, as `pnpm seed:bulk-local` runs it. */
 export const GENERATOR = path.join(repoRoot, "scripts", "bulk-contact-fixtures.mjs")
-
-/**
- * The hosted project the whole toolchain refuses to touch. Named here so the
- * refusal rows in `bulk-fixtures.spec.ts` and the provenance check in
- * `auth-users.ts` cannot drift onto different hosts.
- */
-export const HOSTED_SUPABASE_URL = "https://etwunirahuucodcxydgs.supabase.co"
 
 const PAGE_SIZE = 1000
 
@@ -242,26 +181,6 @@ export async function listProgramContacts(program: string = e2eProgramId()): Pro
 }
 
 /**
- * The rows the generator created, from its own Chennai pool.
- *
- * Located by name rather than by prefix: the generator's locations carry plain
- * names now, and the pool is disjoint from the preview seeder's two, so the names
- * are an unambiguous discriminator on their own. `locations` has no uniqueness
- * constraint, which is why the disjointness is a real requirement rather than a
- * convenience — two rows may legitimately share a name.
- */
-export async function listBulkLocations(program: string = e2eProgramId()): Promise<BulkLocation[]> {
-  return collectPaged<BulkLocation>(() =>
-    bulkFixtureClient()
-      .from("locations")
-      .select("id,program_id,name,status")
-      .eq("program_id", program)
-      .in("name", BULK_LOCATION_NAMES)
-      .order("name"),
-  )
-}
-
-/**
  * The seeded staff address for `role` **in `program`**.
  *
  * The address is derived from `program`, not taken from `fixtureEmail(role)`:
@@ -349,26 +268,10 @@ export async function outOfScopeContacts(program: string = e2eProgramId()): Prom
   return contacts.filter((contact) => contact.assigned_preacher_id === id)
 }
 
-/**
- * The one row with a blank phone. `contacts.phone` is `NOT NULL` and
- * `UNIQUE (phone, program_id)`, so the empty string is the only possible
- * "contact with no phone" and exactly one can exist per program.
- */
-export async function blankPhoneContact(program: string = e2eProgramId()): Promise<BulkContact | null> {
-  const contacts = await listBulkContacts(program)
-  return contacts.find((contact) => contact.phone === "") ?? null
-}
-
 /** Any row with a phone set — row 4's "empty required field" needs one to edit. */
 export async function phoneSetContacts(program: string = e2eProgramId(), limit = 5): Promise<BulkContact[]> {
   const contacts = await listBulkContacts(program)
   return contacts.filter((contact) => contact.phone !== "").slice(0, limit)
-}
-
-/** The distinct `name` values in the generated set — row 18's sort input. */
-export async function distinctContactNames(program: string = e2eProgramId()): Promise<string[]> {
-  const contacts = await listBulkContacts(program)
-  return [...new Set(contacts.map((contact) => contact.name))]
 }
 
 /**
@@ -408,29 +311,15 @@ export async function contactsByLocationName(
  *
  * Deliberately **not** `BULK_TAG`: the generated set's invariants (one row with a
  * blank phone, every row assigned to the program's Preacher or Admin, every
- * name distinct) are asserted by `bulk-fixtures.spec.ts` and re-asserted by the
- * generator on the next run, so a spec's leftover row must not land inside that
- * set. Its own tag gives `cleanupRowLifecycleContacts` the same "refuse anything
- * you did not create" guarantee `cleanupTaggedContacts` gives.
+ * name distinct) are asserted by the generator on the next run, so a spec's leftover row must not land inside that
+ * set. It is also what lets `cleanupRowLifecycleContacts` refuse to delete
+ * anything a spec did not create.
  */
 export const ROW_LIFECYCLE_TAG = "preview-fixture-rowlife-"
 
 // ---------------------------------------------------------------------------
 // Row-lifecycle fixtures
 // ---------------------------------------------------------------------------
-
-/**
- * A phone that is unique per program and cannot collide with the generator's
- * `PHONE_PREFIX` range or the seeder's `9000000001-4`.
- *
- * `contacts.phone` is `NOT NULL` and `UNIQUE (phone, program_id)`, so a spec
- * that creates a record needs a phone it owns, and a second spec in the same run
- * needs a different one.
- */
-export function rowLifecyclePhone(runId: string, index: number): string {
-  const suffix = `${runId.replace(/[^0-9a-z]/gi, "").slice(-6)}${String(index).padStart(2, "0")}`
-  return `7${suffix}`.slice(0, 15)
-}
 
 /**
  * Insert one contact this suite owns, bypassing the app.
@@ -473,10 +362,9 @@ export async function createRowLifecycleContact(params: {
 /**
  * Delete the contacts a spec created itself, in the same test.
  *
- * Same contract as `cleanupTaggedContacts`, different tag: ids are **checked
- * against the tag before anything is deleted**, and the helper throws naming the
- * offending ids rather than removing a row another spec owns. A missing id is
- * not an error — a `finally` re-runs after a successful delete.
+ * Ids are **checked against the tag before anything is deleted**, and the helper
+ * throws naming the offending ids rather than removing a row another spec owns.
+ * A missing id is not an error — a `finally` re-runs after a successful delete.
  *
  * Returns the ids actually deleted, so a caller can assert the cleanup did
  * something rather than silently matching nothing.
@@ -509,68 +397,5 @@ export async function cleanupRowLifecycleContacts(ids: readonly string[]): Promi
 
   const { data, error } = await db.from("contacts").delete().in("id", present).select("id")
   if (error) throw new Error(`Cleaning up ${present.length} row-lifecycle contact(s) failed: ${error.message}`)
-  return (data as Array<{ id: string }> | null)?.map((row) => row.id) ?? []
-}
-
-// ---------------------------------------------------------------------------
-// Cleanup
-// ---------------------------------------------------------------------------
-
-/**
- * Delete contacts a spec created itself, in the same test.
- *
- * The ids are **checked against the tag before anything is deleted**, and the
- * helper throws naming the offending ids. A spec handed a seeded row's id by
- * mistake must not be able to remove an untagged row through a helper whose whole
- * contract is that it only ever removes `preview-fixture-bulk-` rows — the
- * seeder's own data is shared with every other spec.
- *
- * Reading the rows first is what makes the tag check possible at all: the delete
- * itself carries no filter, so the ids have to be checked against the tag before
- * any of them is passed to it. A missing id is *not* an error — a spec's `finally`
- * legitimately re-runs the cleanup after a successful delete, and reporting that
- * as a caller bug would make the helper impossible to use defensively.
- *
- * A spec that wants the *shared* generated set leaves it alone: it is removed by
- * `pnpm seed:bulk-local --wipe`, which selects on `source` in the same way.
- *
- * Returns the ids actually deleted, so a caller can assert the delete did
- * something rather than silently matching nothing.
- */
-export async function cleanupTaggedContacts(ids: readonly string[]): Promise<string[]> {
-  if (ids.length === 0) return []
-
-  const db = bulkFixtureClient()
-
-  // CHANGED 2026-10-13: ownership is read from `source`, not from a name prefix.
-  // The guard is the same guarantee — "never deletes a row this suite does not
-  // own" — and it had to move with the wipe, because a generated name is now
-  // `Rukmini Devi` and a prefix test would refuse every row it is meant to clean.
-  const { data: rows, error: readError } = await db
-    .from("contacts")
-    .select("id,name,source")
-    .in("id", [...ids])
-  if (readError) throw new Error(`Reading the ${ids.length} contact(s) to clean up failed: ${readError.message}`)
-
-  const found = new Map((rows ?? []).map((row) => [row.id as string, row]))
-  const untagged = ids
-    .filter((id) => {
-      const row = found.get(id)
-      return row !== undefined && !String(row.source ?? "").startsWith(BULK_TAG)
-    })
-    .map((id) => `${id} (${found.get(id)?.name})`)
-
-  if (untagged.length) {
-    throw new Error(
-      `cleanupTaggedContacts refuses to delete ${untagged.length} contact(s) it does not own: ${untagged.join(", ")}. ` +
-        `It only removes rows whose source starts with "${BULK_TAG}".`,
-    )
-  }
-
-  const present = ids.filter((id) => found.has(id))
-  if (present.length === 0) return []
-
-  const { data, error } = await db.from("contacts").delete().in("id", present).select("id")
-  if (error) throw new Error(`Cleaning up ${present.length} tagged contact(s) failed: ${error.message}`)
   return (data as Array<{ id: string }> | null)?.map((row) => row.id) ?? []
 }

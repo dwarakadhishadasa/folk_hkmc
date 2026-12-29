@@ -8,7 +8,7 @@
  * the actionable state rather than a screen of zeroes.
  */
 
-import { expect, test, request as playwrightRequest } from "@playwright/test"
+import { expect, test, request as playwrightRequest } from "../fixtures/test"
 
 import {
   assignContacts,

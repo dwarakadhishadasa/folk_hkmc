@@ -17,7 +17,7 @@
  * with its own `202`, which would hide the payloads and outcomes asserted here.
  */
 
-import { expect, test, type Page } from "@playwright/test"
+import { expect, test, type Page } from "../fixtures/test"
 
 import { storageStatePath } from "../fixtures/roles"
 import { chooseCenter } from "./register-form-helpers"

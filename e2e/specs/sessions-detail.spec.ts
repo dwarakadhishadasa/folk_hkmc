@@ -19,7 +19,7 @@
  * an Admin sees it, so it cannot prove the scope boundary.
  */
 
-import { expect, test } from "@playwright/test"
+import { expect, test } from "../fixtures/test"
 
 import {
   addAttendanceFixture,

@@ -81,6 +81,21 @@ function requireUuid(value: string, what: string): string {
   return value
 }
 
+/**
+ * Put an Admin's fixture campaign in a Preacher's patch. A Preacher opens only
+ * the campaigns in their own patch; any other one is a 404 to them.
+ */
+export async function giveCampaignToPreacher(campaignId: string, preacherUserId: string): Promise<void> {
+  const { error } = await serviceRoleClient()
+    .from("dialer_campaigns")
+    .update({ owner_preacher_id: preacherUserId })
+    .eq("id", campaignId)
+
+  if (error) {
+    throw new Error(`Giving the fixture campaign to the Preacher failed: ${error.message}`)
+  }
+}
+
 /** The seeded staff row for an e2e address. */
 export async function fixtureStaffId(email: string): Promise<string> {
   const { data, error } = await serviceRoleClient()
