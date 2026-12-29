@@ -226,3 +226,17 @@ it describes.
 
 Clear context with `/clear` at the unit boundaries the
 `hedgehog-orchestrating` skill states.
+
+## Agent skills
+
+### Issue tracker
+
+Issues and specs live as markdown files under `.scratch/`. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+The five default labels. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context. See `docs/agents/domain.md`.
