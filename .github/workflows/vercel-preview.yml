@@ -1,9 +1,6 @@
 name: Vercel Preview Deploy
 
 on:
-  push:
-    branches:
-      - main
   workflow_dispatch:
 
 permissions:
@@ -58,7 +55,7 @@ jobs:
         run: npm install --global vercel@54.14.0
 
       - name: Pull Vercel preview settings
-        run: vercel pull --yes --environment=preview --git-branch=main --project "$VERCEL_PROJECT_ID" --token "$VERCEL_TOKEN"
+        run: vercel pull --yes --environment=preview --git-branch=preview --project "$VERCEL_PROJECT_ID" --token "$VERCEL_TOKEN"
 
       - name: Build Vercel preview output
         run: vercel build --target=preview --project "$VERCEL_PROJECT_ID" --token "$VERCEL_TOKEN"

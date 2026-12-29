@@ -193,6 +193,7 @@ Committed files can guide collaborators and fail bad PR branches, but full enfor
 - Require pull requests before merging into `main` and `dev`.
 - Require review from `@dwarakadhishadasa` or code-owner review.
 - Restrict direct pushes to `main` and `dev`.
+- Let only whoever promotes bypass the `main` rules, because a promotion is a fast-forward push and not a pull request.
 - Require the `PR Branch Policy` status check after the workflow has run at least once.
 - Create the `production-review-approved` label for exceptional owner-approved PRs targeting `main`.
 - Keep production environment secrets and deployment controls owner-only.

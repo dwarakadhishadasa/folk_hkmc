@@ -140,7 +140,7 @@ try {
     ]
 
     if (!isProduction) {
-      pullArgs.splice(3, 0, "--git-branch=main")
+      pullArgs.splice(3, 0, "--git-branch=preview")
     }
 
     console.log(`\nDeploying ${app.label} to Vercel ${pullEnvironment}...`)

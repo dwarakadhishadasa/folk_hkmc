@@ -13,15 +13,17 @@ There are two Vercel projects for FOLK. They are not interchangeable.
 
 | Vercel project | Project ID | Domain | Production branch | Role |
 |---|---|---|---|---|
-| `folk-hkmc` | `prj_WznI3QJcjHtFokLejDhIyZ6gj4Uw` | `folk-hkmc-rho.vercel.app` | `master` | **Current production** |
-| `folk-hkmc-bdnv` | `prj_7PJ9LJdWsXe7lUpLTvg6svaaa6V2` | `folk-hkmc-bdnv.vercel.app` | `main` | Legacy preview; do not change |
+| `folk-hkmc` | `prj_WznI3QJcjHtFokLejDhIyZ6gj4Uw` | `folk-hkmc-rho.vercel.app` | `main` | **Current production** |
+| `folk-hkmc-bdnv` | `prj_7PJ9LJdWsXe7lUpLTvg6svaaa6V2` | `folk-hkmc-bdnv.vercel.app` | — | Legacy preview; must not follow `main` |
 
 `folk-hkmc` builds from the repository root with the project root directory set
 to `apps/folk`, build command `pnpm build`, and Node 24.x. It serves the app at
 `https://folk-hkmc-rho.vercel.app`.
 
-`folk-hkmc-bdnv` is the earlier preview project. Its `main` branch and its
-Production environment are not part of this runbook. Leave both untouched.
+`folk-hkmc-bdnv` is the earlier preview project and runs on the preview
+database. Its Production environment is not part of this runbook; leave it
+untouched. It used to build from `main`, so it has to be disconnected from Git;
+see [Moving production from `master` to `main`](#moving-production-from-master-to-main).
 
 The Vercel organization/team is `team_VyUTSoRnf2uz8IBsMVyZhOS4`.
 
@@ -47,17 +49,45 @@ If the databases ever move, this moves with them.
 
 | Branch | Use |
 |---|---|
-| `master` | Vercel production branch for `folk-hkmc`; promoted by fast-forward from `dev` with owner approval |
+| `main` | Vercel production branch for `folk-hkmc` and `gita-life`, so one push publishes both live sites; promoted by fast-forward from `dev` with owner approval |
 | `dev` | Shared integration branch; never push directly |
-| `main` | Production branch for the legacy `folk-hkmc-bdnv` project; do not modify |
 | `preview` | Deployment-only branch for the Vercel Preview environment; tracks `dev`, never a PR source |
 | `feature/*`, `fix/*` | Normal code review branches; PRs target `dev` |
 
-Do not push `main` or `dev`. Preview work is merged through `feature/*` into
-`dev`, then fast-forwarded to `preview`; see
-[Preview Environment](./preview-environment.md). Do not treat `main` as the
-current production branch; the Vercel production branch is `master`. Production
-promotion is an owner-approved fast-forward of `master` to the `dev` tip.
+Do not push `dev` directly, and push `main` only as a promotion. Preview work is
+merged through `feature/*` into `dev`, then fast-forwarded to `preview`; see
+[Preview Environment](./preview-environment.md). Production promotion is an
+owner-approved fast-forward of `main` to the `dev` tip.
+
+### Moving production from `master` to `main`
+
+**Status 2026-12-29: the files in this repository are ready; the steps below are
+not done yet.** Until they are, both live sites still follow `master`. Every step
+needs owner approval. In this order the live sites keep running throughout:
+
+1. GitHub, Settings, Rules, "Protect main": it requires a pull request, a
+   code-owner review and the `Validate PR branches` check, so it refuses the
+   fast-forward push that a promotion is. Add whoever promotes to its bypass list.
+2. Vercel, `folk-hkmc-bdnv`, Settings, Git: disconnect the repository. Otherwise
+   every push to `main` also rebuilds that old site.
+3. Fast-forward `main` to the release commit and push it. Vercel builds it as a
+   preview, because production still follows `master`. Do this before step 4: the
+   `main` of October 2026 holds the old Airtable-based app, which must not become
+   the production branch.
+4. Vercel, `folk-hkmc` and then `gita-life`, Settings, Environments, Production,
+   Branch Tracking: change `master` to `main`.
+5. In both projects, create a deployment from `main` (or push the next release).
+   Confirm that it is a Production deployment from `main`, then run
+   [Verify](#verify).
+6. Check that nothing is left behind, then delete the old branch:
+
+   ```bash
+   git fetch --prune origin
+   git merge-base --is-ancestor origin/master origin/main && git push origin --delete master
+   ```
+
+Afterwards, delete this section. Nobody should push `master` again: that would only
+recreate a branch that publishes nothing.
 
 ### Data stores
 
@@ -104,7 +134,7 @@ redact known secret values from their own output.
 
 ## Pre-deploy gates
 
-Run these before promoting `master` or deploying production:
+Run these before promoting `main` or deploying production:
 
 | Command | Expected |
 |---|---|
@@ -307,7 +337,7 @@ skipped; compress the source attachment and re-run if the photo is required.
 ## Vercel environment
 
 Only the `folk-hkmc` project's **Production** environment changes for this
-cutover. `folk-hkmc-bdnv` and `main` stay untouched.
+cutover. `folk-hkmc-bdnv` stays untouched.
 
 Required production values:
 
@@ -374,20 +404,20 @@ The production Auth settings are:
 Before promoting, confirm the target has every migration the release calls:
 `node scripts/apply-migrations.mjs --dry-run` must report no pending versions
 other than the documented single-location deferral. If it reports one, apply it
-and verify the object exists before the code reaches `master`.
+and verify the object exists before the code reaches `main`.
 
 ```bash
-git checkout master
+git checkout main
 git merge --ff-only dev
-git push origin master
+git push origin main
 ```
 
-The push to `master` triggers the `folk-hkmc` production build. Wait for the
-deployment to reach `READY` and for the `folk-hkmc-rho.vercel.app` alias to be
-promoted.
+The push to `main` triggers the `folk-hkmc` and `gita-life` production builds.
+Wait for both deployments to reach `READY` and for the
+`folk-hkmc-rho.vercel.app` alias to be promoted.
 
-Do not push `main` or `dev`. Do not use a PR into `main` as the production
-promotion; `main` is the legacy preview branch.
+Do not use a PR into `main` as the production promotion: GitHub adds a commit of
+its own when it merges, and `main` can then no longer be fast-forwarded to `dev`.
 
 ### Manual path (when Git authentication is unavailable)
 
@@ -404,7 +434,7 @@ npx --yes vercel@54.14.0 deploy --prod \
 
 This deploys the local working tree and aliases `folk-hkmc-rho.vercel.app`. It
 is the fallback when the GitHub push cannot run; it does not update
-`origin/master`.
+`origin/main`.
 
 **Do not use `pnpm deploy:folk:prod` for this production project.**
 `scripts/deploy-vercel.mjs` targets `folk-hkmc-bdnv`
@@ -424,7 +454,7 @@ curl -sS "https://folk-hkmc-rho.vercel.app/api/auth/me"
 # expected: {"staff":null} for an unauthenticated request
 ```
 
-Confirm the production alias is `READY` and promoted from the expected `master`
+Confirm the production alias is `READY` and promoted from the expected `main`
 commit, and that a client chunk contains `etwunirahuucodcxydgs`. Then run the
 human smoke test with real staff accounts: sign-in, dashboard, contacts,
 sessions, attendance, registration, manage, and PWA offline replay.
@@ -523,9 +553,9 @@ node scripts/migrate-airtable-data.mjs --dry-run --program folk
 node scripts/migrate-airtable-data.mjs --program folk
 
 # production deploy (Git path)
-git checkout master
+git checkout main
 git merge --ff-only dev
-git push origin master
+git push origin main
 
 # production deploy (manual path)
 VERCEL_ORG_ID=team_VyUTSoRnf2uz8IBsMVyZhOS4 \

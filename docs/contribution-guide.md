@@ -4,21 +4,20 @@
 
 This repository uses a branch-and-review workflow.
 
-- `master` is the Vercel production branch for the `folk-hkmc` project (`folk-hkmc-rho.vercel.app`). It is promoted by an owner-approved fast-forward from `dev`.
-- `main` is the production branch for the legacy `folk-hkmc-bdnv` preview project. It is not the current production branch and must not be modified.
+- `main` is the Vercel production branch for the `folk-hkmc` and `gita-life` projects, so a push to it publishes both live sites. It is promoted by an owner-approved fast-forward from `dev`. It replaces `master`; see [Moving production from `master` to `main`](./deployment-guide.md#moving-production-from-master-to-main).
 - `dev` is the shared development branch.
 - `preview` is deployment-only: it tracks `dev`, deploys the Vercel Preview environment, and is never a PR source or target. See [Preview Environment](./preview-environment.md).
 - Normal work must happen on `feature/*` or `fix/*` branches.
-- Do not push directly to `main`, `dev`, or `master`.
+- Do not push directly to `main` or `dev`.
 - Production secrets and production deploy controls are owner-only.
 
 ## Pull Requests
 
 Open PRs from `feature/*` into `dev` unless Dwaraka explicitly asks for a production-review PR into `main`.
 
-PRs into `main` require Dwaraka to apply the `production-review-approved` label before the branch policy workflow passes.
+PRs into `main` require Dwaraka to apply the `production-review-approved` label before the branch policy workflow passes. After such a PR is merged, merge `main` back into `dev`, or the next fast-forward of `main` fails.
 
-Production promotion is an owner-run fast-forward of `master` to the `dev` tip after the release gates in the [Deployment Guide](./deployment-guide.md) pass. Do not open a PR into `main` as the production promotion path.
+Production promotion is an owner-run fast-forward of `main` to the `dev` tip after the release gates in the [Deployment Guide](./deployment-guide.md) pass. Do not open a PR into `main` as the production promotion path.
 
 ## Required Review
 
@@ -33,7 +32,7 @@ Production promotion is an owner-run fast-forward of `master` to the `dev` tip a
 - PR source must be `feature/*` or `fix/*`.
 - `main` target requires `production-review-approved`.
 
-`master` is promoted by the owner outside the PR flow; the policy workflow does not gate it.
+The owner's fast-forward of `main` happens outside the PR flow; the policy workflow does not gate it.
 
 `.github/workflows/quality-gates.yml` enforces:
 

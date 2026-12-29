@@ -52,7 +52,7 @@ to the cutover window and no longer applies to this project.
 
 - `folk-hkmc` **Production** environment stays on `etwunirahuucodcxydgs`.
 - `folk-hkmc` **Preview** environment points at `cparpinmalqsimninyfw`.
-- `folk-hkmc-bdnv` and the `main` branch are legacy and untouched.
+- `folk-hkmc-bdnv` is legacy and untouched.
 - `scripts/verify-preview-environment.mjs` fails when the served preview bundle
   does not contain `cparpinmalqsimninyfw`, when the project is paused, or when a
   migration is missing.
@@ -249,7 +249,7 @@ Gita Life one is described next.
 
 ## Gita Life preview
 
-**Status 2026-12-25: the code is ready; the Vercel project is not connected to Git yet.**
+**Status 2026-12-29: set up and in use. The steps below are kept for a rebuild.**
 
 Gita Life previews from the same `preview` branch and the same preview database
 as FOLK. Its fixture staff (`@gita-life.fixture.test`), locations and sessions are
@@ -258,10 +258,10 @@ already seeded there, separated by `program_id`.
 It follows FOLK's pattern: one Vercel project, `gita-life`
 (`prj_HEapC71lBCRZg0rv7DICEKpVs18h`), for both live and preview.
 
-That project also serves the live site, which is still the older Airtable-based
-app. Its production branch must therefore **not** be `master` or `main`: a push
-there would replace the live site before Gita Life's data is moved. Move it to
-`master` only as part of that cutover (see `docs/deployment-guide.md`).
+That project also serves the live site. Its production branch is the same as
+FOLK's, `main`, so a promotion publishes both live sites (see
+`docs/deployment-guide.md`). When rebuilding the project, keep it off `main`, as in
+step 1, until the rest is set up.
 
 1. Connect the `gita-life` project to the `folk_hkmc` repository. Straight away,
    set its production branch to a branch nobody pushes to, such as
